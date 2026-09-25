@@ -1,0 +1,273 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import { and, count, eq, inArray } from "drizzle-orm";
+import type { Db } from "../client";
+import { chapterCatalog, chapters, events, ieeeMembers, roleAssignments, studentBranches, tasks, teams, users, type User } from "../schema";
+import { chapterDisplayName } from "./catalog";
+import { parseCsv, type ColumnMapping } from "@/lib/csv";
+import { suggestHandle } from "@/lib/handle";
+import { hashPassword } from "@/lib/password";
+import { applyRosterToUser, importRoster } from "@/lib/roster";
+import { slugify } from "@/lib/utils";
+
+export const SLIIT = {
+  slug: "sliit",
+  name: "IEEE Student Branch of SLIIT",
+  university: "Sri Lanka Institute of Information Technology",
+  registryMatch: "Sri Lanka Institute of Information Technology, SLIIT",
+  websiteUrl: "https://ieee.sliit.lk",
+  description: "The IEEE Student Branch of the Sri Lanka Institute of Information Technology, Malabe.",
+};
+
+/** The one branch this deployment serves. Created once; later edits in Settings are kept. */
+export async function ensureSliitBranch(db: Db) {
+  const [existing] = await db.select().from(studentBranches).where(eq(studentBranches.slug, SLIIT.slug)).limit(1);
+  if (existing) return existing;
+  const [branch] = await db.insert(studentBranches).values(SLIIT).returning();
+  console.log("[pilott] created branch /b/sliit");
+  return branch;
+}
+
+/** Make the platform admin the branch Chair (idempotent). */
+export async function ensureBranchChair(db: Db, branchId: string, userId: string) {
+  await db
+    .insert(roleAssignments)
+    .values({ userId, scopeType: "branch", scopeId: branchId, branchId, role: "admin", positionTitle: "Chair" })
+    .onConflictDoNothing();
+}
+
+const ROSTER_MAPPING: ColumnMapping = {
+  memberNumber: "Member/Customer Number",
+  firstName: "First Name",
+  lastName: "Last Name",
+  email: "Email Address",
+  grade: "Grade",
+  status: "IEEE Status",
+  paidThrough: "Renew Year",
+  region: "School Region",
+  section: "School Section",
+  university: "School Name",
+  fieldOfStudy: "Field of Study",
+  program: "Program",
+  degree: "Degree",
+  graduationDate: "Proposed Graduation Date",
+  studentType: "Student Type",
+  societies: "Societies",
+};
+
+/** Load data/sliit-roster.csv into the registry the first time the app boots with an empty roster. */
+export async function seedSliitRoster(db: Db, branchId: string) {
+  const [{ n }] = await db.select({ n: count() }).from(ieeeMembers);
+  if (n > 0) return 0;
+  const file = path.join(process.cwd(), "data", "sliit-roster.csv");
+  let text: string;
+  try {
+    text = await fs.readFile(file, "utf8");
+  } catch {
+    console.warn("[pilott] no data/sliit-roster.csv found; roster left empty");
+    return 0;
+  }
+  const { rows } = parseCsv(text);
+  const result = await importRoster(db, rows, ROSTER_MAPPING, { branchId, keepRaw: false });
+  console.log(`[pilott] roster seeded: ${result.inserted} members (${result.skipped} skipped)`);
+  return result.inserted;
+}
+
+/** Link an account to the roster by email alone (used for the seeded admin). */
+export async function linkByEmail(db: Db, user: User) {
+  if (user.ieeeMemberId) return;
+  const [m] = await db.select().from(ieeeMembers).where(eq(ieeeMembers.email, user.email.toLowerCase())).limit(1);
+  if (m) await applyRosterToUser(db, user.id, m);
+}
+
+/**
+ * Optional sample content so the workspace is not empty on first login:
+ * chapters, standing teams, four demo volunteers, a few events and tasks. Runs once.
+ */
+export async function seedSliitSamples(db: Db, branch: { id: string; university: string | null }, admin: User) {
+  const [{ n: teamCount }] = await db.select({ n: count() }).from(teams).where(eq(teams.branchId, branch.id));
+  if (teamCount > 0) return;
+
+  // Chapters common at SLIIT (from the society memberships in the roster).
+  const catalog = await db.select().from(chapterCatalog).where(inArray(chapterCatalog.code, ["WIE", "CS", "RAS", "IAS", "ComSoc"]));
+  const existingChapters = await db.select().from(chapters).where(eq(chapters.branchId, branch.id));
+  const have = new Set(existingChapters.map((c) => c.catalogId));
+  const missing = catalog.filter((c) => !have.has(c.id));
+  if (missing.length) {
+    await db.insert(chapters).values(missing.map((c) => ({ branchId: branch.id, catalogId: c.id, name: chapterDisplayName(c, branch.university), slug: slugify(c.code) })));
+  }
+  const chapterRows = await db.select().from(chapters).where(eq(chapters.branchId, branch.id));
+  const byCode = (code: string) => chapterRows.find((ch) => ch.catalogId === catalog.find((c) => c.code === code)?.id);
+
+  // Demo volunteers (not real people; safe to delete from Members).
+  const password = await hashPassword("Pilott@2026");
+  const demo = [
+    { email: "kavindu@demo.pilott.local", firstName: "Kavindu", lastName: "Perera", headline: "Program Team Lead · Software Engineering 2027", degreeProgram: "Software Engineering", graduationYear: 2027, verified: true },
+    { email: "sachini@demo.pilott.local", firstName: "Sachini", lastName: "Fernando", headline: "WIE Chair · Information Technology 2026", degreeProgram: "Information Technology", graduationYear: 2026, verified: true },
+    { email: "ravindu@demo.pilott.local", firstName: "Ravindu", lastName: "Silva", headline: "Publicity · Computer Systems Engineering 2028", degreeProgram: "Computer Systems Engineering", graduationYear: 2028, verified: false },
+    { email: "dilini@demo.pilott.local", firstName: "Dilini", lastName: "Jayasuriya", headline: "Volunteer · Data Science 2028", degreeProgram: "Data Science", graduationYear: 2028, verified: false },
+  ];
+  const created: User[] = [];
+  for (const d of demo) {
+    const [u] = await db
+      .insert(users)
+      .values({
+        email: d.email,
+        passwordHash: password,
+        firstName: d.firstName,
+        lastName: d.lastName,
+        handle: await suggestHandle(db, d.firstName, d.lastName),
+        headline: d.headline,
+        bio: "Sample account seeded by Pilott so the workspace is not empty. Safe to remove.",
+        university: branch.university,
+        degreeProgram: d.degreeProgram,
+        graduationYear: d.graduationYear,
+        verifiedAt: d.verified ? new Date() : null,
+        memberStatus: d.verified ? "active" : "unknown",
+      })
+      .onConflictDoNothing()
+      .returning();
+    if (u) created.push(u);
+  }
+  const [kavindu, sachini, ravindu, dilini] = created;
+  if (!kavindu || !sachini || !ravindu || !dilini) return;
+
+  const [program, publicity, finance] = await db
+    .insert(teams)
+    .values([
+      { branchId: branch.id, name: "Program Team", description: "Plans the yearly calendar and runs sessions.", color: "indigo" },
+      { branchId: branch.id, name: "Publicity Team", description: "Posters, socials and the newsletter.", color: "orange" },
+      { branchId: branch.id, name: "Finance Team", description: "Budgets, sponsors and reimbursements.", color: "mint" },
+    ])
+    .returning();
+
+  const wie = byCode("WIE");
+  const cs = byCode("CS");
+  const ras = byCode("RAS");
+  const roles: (typeof roleAssignments.$inferInsert)[] = [
+    { userId: kavindu.id, scopeType: "branch", scopeId: branch.id, branchId: branch.id, role: "volunteer" },
+    { userId: sachini.id, scopeType: "branch", scopeId: branch.id, branchId: branch.id, role: "admin", positionTitle: "Secretary", termStart: "2026-01-01", termEnd: "2026-12-31" },
+    { userId: ravindu.id, scopeType: "branch", scopeId: branch.id, branchId: branch.id, role: "volunteer" },
+    { userId: dilini.id, scopeType: "branch", scopeId: branch.id, branchId: branch.id, role: "volunteer" },
+    { userId: kavindu.id, scopeType: "team", scopeId: program.id, branchId: branch.id, role: "lead" },
+    { userId: dilini.id, scopeType: "team", scopeId: program.id, branchId: branch.id, role: "member" },
+    { userId: ravindu.id, scopeType: "team", scopeId: publicity.id, branchId: branch.id, role: "lead" },
+    { userId: sachini.id, scopeType: "team", scopeId: finance.id, branchId: branch.id, role: "lead" },
+  ];
+  if (wie) roles.push({ userId: sachini.id, scopeType: "chapter", scopeId: wie.id, branchId: branch.id, role: "manager", positionTitle: "Chair" });
+  if (cs) roles.push({ userId: kavindu.id, scopeType: "chapter", scopeId: cs.id, branchId: branch.id, role: "manager", positionTitle: "Secretary" });
+  await db.insert(roleAssignments).values(roles).onConflictDoNothing();
+
+  const now = Date.now();
+  const day = 86_400_000;
+  const [visit, workshop, orientation, panel] = await db
+    .insert(events)
+    .values([
+      {
+        branchId: branch.id,
+        chapterId: cs?.id ?? null,
+        title: "Industry Visit: WSO2 Colombo",
+        type: "industry_visit",
+        status: "planning",
+        description: "Half-day visit to WSO2 for 40 members. Transport and lunch sponsored. Sample event seeded by Pilott.",
+        startsAt: new Date(now + 18 * day),
+        endsAt: new Date(now + 18 * day + 5 * 3_600_000),
+        venue: "WSO2, Bauddhaloka Mawatha, Colombo 04",
+        budgetEstimate: "45000.00",
+        leadUserId: kavindu.id,
+        createdById: admin.id,
+      },
+      {
+        branchId: branch.id,
+        chapterId: ras?.id ?? null,
+        title: "Intro to ROS 2 Workshop",
+        type: "workshop",
+        status: "approved",
+        description: "Hands-on robotics workshop for first and second years. Sample event seeded by Pilott.",
+        startsAt: new Date(now + 34 * day),
+        endsAt: new Date(now + 34 * day + 4 * 3_600_000),
+        venue: "New Building B301, SLIIT Malabe",
+        budgetEstimate: "20000.00",
+        leadUserId: ravindu.id,
+        createdById: admin.id,
+      },
+      {
+        branchId: branch.id,
+        chapterId: null,
+        title: "Freshers' IEEE Orientation",
+        type: "outreach",
+        status: "completed",
+        description: "Introducing IEEE membership benefits to the new intake. Sample event seeded by Pilott.",
+        startsAt: new Date(now - 12 * day),
+        endsAt: new Date(now - 12 * day + 2 * 3_600_000),
+        venue: "Main Auditorium, SLIIT Malabe",
+        budgetEstimate: "12000.00",
+        budgetActual: "9850.00",
+        attendeeCount: 140,
+        guestCount: 25,
+        leadUserId: sachini.id,
+        createdById: admin.id,
+      },
+      {
+        branchId: branch.id,
+        chapterId: wie?.id ?? null,
+        title: "Women in Tech Panel",
+        type: "technical_session",
+        status: "proposed",
+        description: "Panel with SLIIT alumni working at WSO2, Sysco LABS and 99x. Sample proposal seeded by Pilott.",
+        startsAt: new Date(now + 50 * day),
+        isOnline: false,
+        venue: "TBD",
+        leadUserId: dilini.id,
+        createdById: dilini.id,
+      },
+    ])
+    .returning();
+
+  const [visitOc, workshopOc, orientationOc, panelOc] = await db
+    .insert(teams)
+    .values([
+      { branchId: branch.id, kind: "event", eventId: visit.id, chapterId: visit.chapterId, name: `${visit.title} OC`, color: "peach" },
+      { branchId: branch.id, kind: "event", eventId: workshop.id, chapterId: workshop.chapterId, name: `${workshop.title} OC`, color: "cyan" },
+      { branchId: branch.id, kind: "event", eventId: orientation.id, chapterId: null, name: `${orientation.title} OC`, color: "yellow" },
+      { branchId: branch.id, kind: "event", eventId: panel.id, chapterId: panel.chapterId, name: `${panel.title} OC`, color: "purple" },
+    ])
+    .returning();
+  await db
+    .insert(roleAssignments)
+    .values([
+      { userId: kavindu.id, scopeType: "team", scopeId: visitOc.id, branchId: branch.id, role: "lead" },
+      { userId: dilini.id, scopeType: "team", scopeId: visitOc.id, branchId: branch.id, role: "member" },
+      { userId: ravindu.id, scopeType: "team", scopeId: visitOc.id, branchId: branch.id, role: "member" },
+      { userId: ravindu.id, scopeType: "team", scopeId: workshopOc.id, branchId: branch.id, role: "lead" },
+      { userId: kavindu.id, scopeType: "team", scopeId: workshopOc.id, branchId: branch.id, role: "member" },
+      { userId: sachini.id, scopeType: "team", scopeId: orientationOc.id, branchId: branch.id, role: "lead" },
+      { userId: dilini.id, scopeType: "team", scopeId: panelOc.id, branchId: branch.id, role: "lead" },
+    ])
+    .onConflictDoNothing();
+
+  const d = (n: number) => new Date(now + n * day).toISOString().slice(0, 10);
+  await db.insert(tasks).values([
+    { branchId: branch.id, eventId: visit.id, teamId: visitOc.id, title: "Confirm visit date with WSO2 HR", status: "done", priority: "high", assigneeUserId: kavindu.id, dueDate: d(-3), createdById: admin.id, completedAt: new Date(now - 2 * day) },
+    { branchId: branch.id, eventId: visit.id, teamId: visitOc.id, title: "Book 40-seater bus from Malabe", status: "in_progress", priority: "high", assigneeUserId: ravindu.id, dueDate: d(5), createdById: kavindu.id },
+    { branchId: branch.id, eventId: visit.id, teamId: visitOc.id, title: "Open registration form", status: "todo", priority: "medium", assigneeUserId: kavindu.id, dueDate: d(7), createdById: kavindu.id },
+    { branchId: branch.id, eventId: visit.id, teamId: visitOc.id, title: "Collect student IDs for the gate pass", status: "todo", priority: "medium", assigneeUserId: null, dueDate: d(12), createdById: kavindu.id },
+    { branchId: branch.id, eventId: workshop.id, teamId: workshopOc.id, title: "Reserve lab PCs with ROS 2 installed", status: "in_progress", priority: "high", assigneeUserId: ravindu.id, dueDate: d(10), createdById: ravindu.id },
+    { branchId: branch.id, eventId: workshop.id, teamId: workshopOc.id, title: "Design the workshop poster", status: "todo", priority: "medium", assigneeUserId: ravindu.id, dueDate: d(14), createdById: ravindu.id },
+    { branchId: branch.id, eventId: null, teamId: finance.id, title: "Submit Q3 expense claims to the Section", status: "todo", priority: "high", assigneeUserId: sachini.id, dueDate: d(2), createdById: admin.id },
+    { branchId: branch.id, eventId: null, teamId: program.id, title: "Publish the 2026/27 event calendar", status: "in_progress", priority: "medium", assigneeUserId: kavindu.id, dueDate: d(9), createdById: admin.id },
+    { branchId: branch.id, eventId: null, teamId: publicity.id, title: "Membership drive reel for Instagram", status: "todo", priority: "low", assigneeUserId: dilini.id, dueDate: d(16), createdById: ravindu.id },
+    { branchId: branch.id, eventId: orientation.id, teamId: orientationOc.id, title: "File the vTools event report", status: "todo", priority: "high", assigneeUserId: sachini.id, dueDate: d(1), createdById: admin.id },
+    { branchId: branch.id, eventId: null, teamId: null, title: "Welcome new sign-ups this week", status: "todo", priority: "medium", assigneeUserId: admin.id, dueDate: d(3), createdById: admin.id },
+  ]);
+
+  console.log("[pilott] sample teams, events and tasks seeded for /b/sliit");
+}
+
+export async function branchHasAdmin(db: Db, branchId: string) {
+  const [{ n }] = await db
+    .select({ n: count() })
+    .from(roleAssignments)
+    .where(and(eq(roleAssignments.scopeType, "branch"), eq(roleAssignments.scopeId, branchId), eq(roleAssignments.role, "admin")));
+  return n > 0;
+}

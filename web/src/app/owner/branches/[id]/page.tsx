@@ -1,0 +1,138 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { and, eq } from "drizzle-orm";
+import { ExternalLink, ShieldCheck, Trash2 } from "lucide-react";
+import { addBranchAdmin, deleteBranch, removeBranchAdmin } from "@/actions/owner";
+import { getDb } from "@/db/client";
+import { roleAssignments, users } from "@/db/schema";
+import { branchStats, getBranchById } from "@/data/branches";
+import { publicUserColumns } from "@/data/people";
+import { ActionForm, FormError } from "@/components/ui/action-form";
+import { Avatar } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { ButtonLink } from "@/components/ui/button";
+import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
+import { ConfirmButton } from "@/components/ui/confirm-button";
+import { Field } from "@/components/ui/field";
+import { Input, Select } from "@/components/ui/input";
+import { PageHeader, StatCard } from "@/components/ui/page-header";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { BRANCH_POSITIONS } from "@/lib/constants";
+import { fullName } from "@/lib/utils";
+
+export default async function OwnerBranchPage(props: PageProps<"/owner/branches/[id]">) {
+  const { id } = await props.params;
+  const branch = await getBranchById(id);
+  if (!branch) notFound();
+  const db = await getDb();
+  const [stats, admins] = await Promise.all([
+    branchStats(branch.id),
+    db
+      .select({ role: roleAssignments, user: publicUserColumns })
+      .from(roleAssignments)
+      .innerJoin(users, eq(users.id, roleAssignments.userId))
+      .where(and(eq(roleAssignments.scopeType, "branch"), eq(roleAssignments.scopeId, branch.id), eq(roleAssignments.role, "admin"))),
+  ]);
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Branch"
+        title={branch.name}
+        description={[branch.university, branch.ieeeCode].filter(Boolean).join(" · ") || "No university or IEEE code set yet."}
+        actions={
+          <>
+            <ButtonLink href={`/b/${branch.slug}/settings`} variant="outline" pill>
+              Settings
+            </ButtonLink>
+            <ButtonLink href={`/b/${branch.slug}`} variant="gradient" pill>
+              Open workspace <ExternalLink />
+            </ButtonLink>
+          </>
+        }
+      />
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="IEEE members (roster)" value={stats.roster.total} hint={`${stats.roster.paid} paid · ${stats.roster.unpaid} unpaid`} tone="primary" icon={<ShieldCheck />} />
+        <StatCard label="Accounts" value={stats.accounts.total} hint={`${stats.accounts.verified} verified`} />
+        <StatCard label="Chapters" value={stats.chapters} />
+        <StatCard label="Open tasks" value={stats.openTasks} hint={`${stats.upcomingEvents} upcoming events`} />
+      </div>
+
+      <div className="mt-6 grid gap-4 lg:grid-cols-5">
+        <Card className="lg:col-span-3 animate-fade-up">
+          <CardHeader title="ExCom / admins" description="Admins manage chapters, officers, teams and events for this branch." />
+          <CardContent className="space-y-1 pt-0">
+            {admins.length ? (
+              admins.map(({ role, user }) => (
+                <div key={role.id} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-hover">
+                  <Avatar user={user} size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <Link href={`/u/${user.handle ?? user.id}`} className="block truncate text-sm font-semibold hover:text-primary-text">
+                      {fullName(user)}
+                    </Link>
+                    <div className="truncate text-xs text-ink-muted">{user.email}</div>
+                  </div>
+                  {role.positionTitle ? <Badge color="indigo">{role.positionTitle}</Badge> : null}
+                  <ConfirmButton action={removeBranchAdmin} payload={{ branchId: branch.id, userId: user.id }} confirm={`Remove admin access from ${fullName(user)}? They stay in the branch as a volunteer.`} variant="ghost" size="icon-sm" aria-label="Remove admin">
+                    <Trash2 />
+                  </ConfirmButton>
+                </div>
+              ))
+            ) : (
+              <p className="px-2 py-4 text-sm text-ink-secondary">No admins yet. Add one on the right.</p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-2 animate-fade-up stagger-1">
+          <CardHeader title="Add an admin" />
+          <ActionForm action={addBranchAdmin} resetOnSuccess>
+            <input type="hidden" name="branchId" value={branch.id} />
+            <CardContent className="space-y-4 pt-0">
+              <FormError />
+              <Field name="adminEmail" label="Email">
+                <Input type="email" required />
+              </Field>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field name="adminFirstName" label="First name" hint="For new accounts.">
+                  <Input />
+                </Field>
+                <Field name="adminLastName" label="Last name">
+                  <Input />
+                </Field>
+              </div>
+              <Field name="adminPassword" label="Temporary password" hint="Only for new accounts.">
+                <Input type="text" autoComplete="off" />
+              </Field>
+              <Field name="positionTitle" label="Position" optional>
+                <Select defaultValue="">
+                  <option value="">No title</option>
+                  {BRANCH_POSITIONS.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </CardContent>
+            <CardFooter>
+              <SubmitButton pendingText="Adding…">Add admin</SubmitButton>
+            </CardFooter>
+          </ActionForm>
+        </Card>
+      </div>
+
+      <Card className="mt-6 border-danger-bg animate-fade-up stagger-2">
+        <CardHeader title="Danger zone" description="Deleting a branch removes its chapters, teams, events and tasks. Accounts and roster rows are kept." />
+        <CardContent className="pt-0">
+          <ConfirmButton action={deleteBranch} payload={{ branchId: branch.id }} confirm={`Delete "${branch.name}" and all of its data? This cannot be undone.`} variant="danger" pill>
+            <Trash2 /> Delete branch
+          </ConfirmButton>
+        </CardContent>
+      </Card>
+    </>
+  );
+}
+
+export const metadata = { title: "Branch" };

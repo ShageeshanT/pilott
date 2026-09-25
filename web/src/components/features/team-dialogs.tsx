@@ -1,0 +1,165 @@
+"use client";
+
+import * as React from "react";
+import { Plus, UserPlus } from "lucide-react";
+import { addToTeam } from "@/actions/roles";
+import { createTeam, updateTeam } from "@/actions/teams";
+import type { Team } from "@/db/schema";
+import { ActionForm, FormError } from "@/components/ui/action-form";
+import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
+import { Field } from "@/components/ui/field";
+import { Checkbox, Input, Select, Textarea } from "@/components/ui/input";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { CHIP_COLORS } from "@/lib/constants";
+import { chipClass } from "@/components/ui/badge";
+import { cn, fullName } from "@/lib/utils";
+
+type Person = { id: string; firstName: string; lastName: string; email: string; avatarUrl?: string | null };
+
+export function TeamDialog({
+  branchId,
+  branchSlug,
+  chapters,
+  people,
+  team,
+  lockedChapterId,
+  trigger,
+}: {
+  branchId: string;
+  branchSlug: string;
+  chapters: { id: string; name: string }[];
+  people: Person[];
+  team?: Team;
+  lockedChapterId?: string;
+  trigger?: React.ReactNode;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [color, setColor] = React.useState(team?.color ?? "sky");
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        {trigger ?? (
+          <Button variant="gradient" pill>
+            <Plus /> New team
+          </Button>
+        )}
+      </DialogTrigger>
+      <DialogContent title={team ? "Edit team" : "Create a team"} description={team ? undefined : "Standing teams like Finance, Program or Publicity. Event OCs are created with their event."}>
+        <ActionForm key={String(open)} action={team ? updateTeam : createTeam} className="space-y-4" onSuccess={() => setOpen(false)} silent={!team}>
+          <input type="hidden" name="branchId" value={branchId} />
+          <input type="hidden" name="branchSlug" value={branchSlug} />
+          {team ? <input type="hidden" name="teamId" value={team.id} /> : null}
+          {lockedChapterId ? <input type="hidden" name="chapterId" value={lockedChapterId} /> : null}
+          <FormError />
+          <Field name="name" label="Team name">
+            <Input defaultValue={team?.name ?? ""} required placeholder="Finance Team" autoFocus />
+          </Field>
+          <Field name="description" label="What this team does" optional>
+            <Textarea defaultValue={team?.description ?? ""} rows={2} />
+          </Field>
+          {!team && !lockedChapterId && chapters.length ? (
+            <Field name="chapterId" label="Chapter" optional hint="Chapter officers can manage teams under their chapter.">
+              <Select defaultValue="">
+                <option value="">Branch-level team</option>
+                {chapters.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : null}
+          {!team ? (
+            <Field name="leadUserId" label="Team lead" optional>
+              <Select defaultValue="">
+                <option value="">Decide later</option>
+                {people.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {fullName(p)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : null}
+          <div>
+            <span className="mb-1.5 block text-[13px] font-semibold">Colour</span>
+            <input type="hidden" name="color" value={color} />
+            <div className="flex flex-wrap gap-1.5">
+              {CHIP_COLORS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setColor(c)}
+                  aria-label={c}
+                  aria-pressed={color === c}
+                  className={cn("size-7 rounded-full transition-transform", chipClass(c), color === c ? "scale-110 ring-2 ring-ink ring-offset-2" : "hover:scale-105")}
+                />
+              ))}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <SubmitButton pendingText="Saving…">{team ? "Save" : "Create team"}</SubmitButton>
+          </DialogFooter>
+        </ActionForm>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function AddMembersDialog({ teamId, people, existingIds, trigger }: { teamId: string; people: Person[]; existingIds: string[]; trigger?: React.ReactNode }) {
+  const [open, setOpen] = React.useState(false);
+  const [q, setQ] = React.useState("");
+  const existing = new Set(existingIds);
+  const candidates = people.filter((p) => !existing.has(p.id) && `${p.firstName} ${p.lastName} ${p.email}`.toLowerCase().includes(q.toLowerCase()));
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        {trigger ?? (
+          <Button variant="secondary" size="sm" pill>
+            <UserPlus /> Add people
+          </Button>
+        )}
+      </DialogTrigger>
+      <DialogContent title="Add people to the team" description="Tick everyone who should join. They must already be in the branch.">
+        <ActionForm key={String(open)} action={addToTeam} className="space-y-4" onSuccess={() => setOpen(false)}>
+          <input type="hidden" name="teamId" value={teamId} />
+          <FormError />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people" />
+          <div className="scrollbar-thin max-h-72 space-y-1 overflow-y-auto rounded-xl border border-line p-1.5">
+            {candidates.length ? (
+              candidates.map((p) => (
+                <label key={p.id} className="flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 hover:bg-hover has-[:checked]:bg-primary-soft">
+                  <Checkbox name="userId" value={p.id} />
+                  <Avatar user={p} size="xs" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold">{fullName(p)}</span>
+                    <span className="block truncate text-xs text-ink-muted">{p.email}</span>
+                  </span>
+                </label>
+              ))
+            ) : (
+              <p className="px-2 py-6 text-center text-sm text-ink-muted">Everyone in the branch is already on this team.</p>
+            )}
+          </div>
+          <Field name="role" label="Add as">
+            <Select defaultValue="member">
+              <option value="member">Team member</option>
+              <option value="lead">Team lead</option>
+            </Select>
+          </Field>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <SubmitButton pendingText="Adding…">Add selected</SubmitButton>
+          </DialogFooter>
+        </ActionForm>
+      </DialogContent>
+    </Dialog>
+  );
+}

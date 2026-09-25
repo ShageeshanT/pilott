@@ -1,0 +1,193 @@
+/* eslint-disable @next/next/no-img-element */
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { CalendarDays, UserPlus, UsersRound } from "lucide-react";
+import { updateChapter } from "@/actions/chapters";
+import { getChapter } from "@/data/chapters";
+import { branchPeopleOptions } from "@/data/people";
+import { ActionForm, FormError } from "@/components/ui/action-form";
+import { Avatar } from "@/components/ui/avatar";
+import { Badge, chipClass } from "@/components/ui/badge";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
+import { Input, Textarea } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { AppointDialog } from "@/components/features/appoint-dialog";
+import { RemoveRoleButton } from "@/components/features/role-buttons";
+import { TeamDialog } from "@/components/features/team-dialogs";
+import { getBranchContext } from "@/lib/branch-context";
+import { chapterLogo } from "@/lib/chapter-logos";
+import { EVENT_STATUS_COLORS, EVENT_STATUS_LABELS, EVENT_TYPE_LABELS, type ChipColor } from "@/lib/constants";
+import { canManageChapter } from "@/lib/permissions";
+import { cn, formatDate, fullName } from "@/lib/utils";
+
+export default async function ChapterPage({ params }: PageProps<"/b/[slug]/chapters/[chapterSlug]">) {
+  const { slug, chapterSlug } = await params;
+  const ctx = await getBranchContext(slug);
+  const { branch, base, user } = ctx;
+  const data = await getChapter(branch.id, chapterSlug);
+  if (!data) notFound();
+  const { chapter, catalog, officers, teams, events } = data;
+  const canManage = canManageChapter(user, branch.id, chapter.id);
+  const people = canManage ? await branchPeopleOptions(branch.id) : [];
+  const logo = chapterLogo(catalog.code);
+
+  return (
+    <>
+      <PageHeader
+        eyebrow={
+          <Link href={`${base}/chapters`} className="hover:underline">
+            Chapters
+          </Link>
+        }
+        title={
+          <span className="inline-flex items-center gap-3">
+            {logo ? (
+              <img src={logo.src} alt={logo.alt} className="h-10 w-auto max-w-[220px] object-contain" />
+            ) : (
+              <span className="brand-gradient-cool flex h-9 min-w-9 items-center justify-center rounded-lg px-2 font-display text-xs font-bold text-white">{catalog.code}</span>
+            )}
+            <span>{catalog.name}</span>
+          </span>
+        }
+        description={chapter.description ?? chapter.name}
+        actions={
+          canManage ? (
+            <AppointDialog
+              mode="chapter"
+              branchId={branch.id}
+              chapterId={chapter.id}
+              people={people}
+              trigger={
+                <Button variant="gradient" pill>
+                  <UserPlus /> Appoint officer
+                </Button>
+              }
+            />
+          ) : null
+        }
+      />
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="lg:col-span-2 animate-fade-up">
+          <CardHeader title="Officers" description="Chapter officers can manage this chapter's teams and events." />
+          <CardContent className="space-y-1 pt-0">
+            {officers.length ? (
+              officers.map(({ role, user: u }) => (
+                <div key={role.id} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-hover">
+                  <Avatar user={u} size="md" />
+                  <div className="min-w-0 flex-1">
+                    <Link href={`/u/${u.handle ?? u.id}`} className="block truncate text-sm font-semibold hover:text-primary-text">
+                      {fullName(u)}
+                    </Link>
+                    <div className="truncate text-xs text-ink-muted">{u.headline ?? u.email}</div>
+                  </div>
+                  <Badge color="purple">{role.positionTitle ?? "Officer"}</Badge>
+                  {canManage ? <RemoveRoleButton assignmentId={role.id} label="Remove officer" confirm={`Remove ${fullName(u)} as ${role.positionTitle ?? "officer"}?`} /> : null}
+                </div>
+              ))
+            ) : (
+              <p className="px-2 py-4 text-sm text-ink-secondary">No officers appointed yet.</p>
+            )}
+          </CardContent>
+        </Card>
+
+        <div className="space-y-4">
+          <Card className="animate-fade-up stagger-1">
+            <CardHeader
+              title="Teams"
+              actions={
+                canManage ? (
+                  <TeamDialog
+                    branchId={branch.id}
+                    branchSlug={branch.slug}
+                    chapters={[]}
+                    people={people}
+                    lockedChapterId={chapter.id}
+                    trigger={
+                      <Button variant="secondary" size="sm" pill>
+                        <UsersRound /> New
+                      </Button>
+                    }
+                  />
+                ) : null
+              }
+            />
+            <CardContent className="space-y-2 pt-0">
+              {teams.length ? (
+                teams.map((t) => (
+                  <Link key={t.id} href={`${base}/teams/${t.id}`} className="flex items-center gap-2.5 rounded-xl border border-line px-3 py-2.5 text-sm transition-colors hover:bg-hover">
+                    <span className={cn("size-2.5 rounded-full ring-2 ring-surface", chipClass(t.color as ChipColor))} />
+                    <span className="truncate font-semibold">{t.name}</span>
+                    {t.kind === "event" ? (
+                      <Badge size="xs" className="ml-auto">
+                        OC
+                      </Badge>
+                    ) : null}
+                  </Link>
+                ))
+              ) : (
+                <p className="text-sm text-ink-secondary">No teams under this chapter.</p>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="animate-fade-up stagger-2">
+            <CardHeader
+              title="Events"
+              actions={
+                ctx.canContribute ? (
+                  <ButtonLink href={`${base}/events/new`} variant="secondary" size="sm" pill>
+                    <CalendarDays /> New
+                  </ButtonLink>
+                ) : null
+              }
+            />
+            <CardContent className="space-y-2 pt-0">
+              {events.length ? (
+                events.map((e) => (
+                  <Link key={e.id} href={`${base}/events/${e.id}`} className="flex items-center gap-2 rounded-xl border border-line px-3 py-2.5 text-sm transition-colors hover:bg-hover">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{e.title}</span>
+                      <span className="block text-xs text-ink-muted">
+                        {EVENT_TYPE_LABELS[e.type]} · {formatDate(e.startsAt)}
+                      </span>
+                    </span>
+                    <Badge color={EVENT_STATUS_COLORS[e.status]} size="xs">
+                      {EVENT_STATUS_LABELS[e.status]}
+                    </Badge>
+                  </Link>
+                ))
+              ) : (
+                <p className="text-sm text-ink-secondary">No events yet.</p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      {canManage ? (
+        <Card className="mt-6 animate-fade-up stagger-3">
+          <ActionForm action={updateChapter}>
+            <input type="hidden" name="chapterId" value={chapter.id} />
+            <CardHeader title="Chapter details" />
+            <CardContent className="space-y-4 pt-0">
+              <FormError />
+              <Field name="name" label="Display name">
+                <Input defaultValue={chapter.name} required />
+              </Field>
+              <Field name="description" label="Description" optional>
+                <Textarea defaultValue={chapter.description ?? ""} rows={3} />
+              </Field>
+            </CardContent>
+            <CardFooter>
+              <SubmitButton pendingText="Saving…">Save</SubmitButton>
+            </CardFooter>
+          </ActionForm>
+        </Card>
+      ) : null}
+    </>
+  );
+}
