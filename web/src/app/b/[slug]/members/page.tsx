@@ -43,9 +43,7 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
   return (
     <>
       <PageHeader
-        eyebrow={branch.name}
         title="People"
-        description={ctx.isManager ? "Everyone who signed up, and the IEEE roster the branch imports each week." : "Everyone in the branch. Open a profile to see roles and teams."}
       />
       {ctx.isManager ? (
         <LinkTabs

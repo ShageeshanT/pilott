@@ -25,9 +25,7 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/b
   return (
     <>
       <PageHeader
-        eyebrow={branch.name}
         title="Events"
-        description="Sessions, visits, workshops and competitions. Every event gets a lead, an organizing committee and its own tasks."
         actions={
           ctx.canContribute ? (
             <ButtonLink href={`${base}/events/new`} variant="gradient" pill>

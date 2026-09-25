@@ -159,6 +159,8 @@ export const users = pgTable(
     verifiedAt: timestamp("verified_at", { withTimezone: true }),
     // Copy of the linked roster row's status so lists can show paid/unpaid without a join.
     memberStatus: membershipStatusEnum("member_status").notNull().default("unknown"),
+    // Set once the person has seen the welcome / profile step after signing up.
+    onboardedAt: timestamp("onboarded_at", { withTimezone: true }),
     isOwner: boolean("is_owner").notNull().default(false),
     ...timestamps,
   },
@@ -168,6 +170,17 @@ export const users = pgTable(
     index("users_member_number_idx").on(t.ieeeMemberNumber),
   ],
 );
+
+// Profile photos live in their own table so the image bytes never ride along with user queries.
+export const userAvatars = pgTable("user_avatars", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  contentType: text("content_type").notNull(),
+  // Base64 of a small (<= 320px) square image; resized in the browser before upload.
+  data: text("data").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const sessions = pgTable(
   "sessions",

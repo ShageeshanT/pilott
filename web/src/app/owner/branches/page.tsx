@@ -14,9 +14,7 @@ export default async function BranchesPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Platform"
         title="Branches"
-        description="Each branch is its own workspace with officers, chapters, teams and events."
         actions={
           <ButtonLink href="/owner/branches/new" variant="outline" pill>
             <Building2 /> Register a branch

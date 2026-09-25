@@ -43,16 +43,16 @@ export default async function ChapterPage({ params }: PageProps<"/b/[slug]/chapt
           </Link>
         }
         title={
-          <span className="inline-flex items-center gap-3">
-            {logo ? (
-              <img src={logo.src} alt={logo.alt} className="h-10 w-auto max-w-[220px] object-contain" />
-            ) : (
-              <span className="brand-gradient-cool flex h-9 min-w-9 items-center justify-center rounded-lg px-2 font-display text-xs font-bold text-white">{catalog.code}</span>
-            )}
-            <span>{catalog.name}</span>
-          </span>
+          logo ? (
+            <>
+              <img src={logo.src} alt="" aria-hidden className="h-14 w-auto max-w-[320px] object-contain" />
+              <span className="sr-only">{catalog.name}</span>
+            </>
+          ) : (
+            catalog.name
+          )
         }
-        description={chapter.description ?? chapter.name}
+        description={chapter.description ?? undefined}
         actions={
           canManage ? (
             <AppointDialog
@@ -72,7 +72,7 @@ export default async function ChapterPage({ params }: PageProps<"/b/[slug]/chapt
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2 animate-fade-up">
-          <CardHeader title="Officers" description="Chapter officers can manage this chapter's teams and events." />
+          <CardHeader title="Officers" />
           <CardContent className="space-y-1 pt-0">
             {officers.length ? (
               officers.map(({ role, user: u }) => (
@@ -169,10 +169,14 @@ export default async function ChapterPage({ params }: PageProps<"/b/[slug]/chapt
       </div>
 
       {canManage ? (
-        <Card className="mt-6 animate-fade-up stagger-3">
+        <Card className="mt-4 animate-fade-up stagger-3">
+          <details className="group">
+          <summary className="flex cursor-pointer select-none items-center justify-between px-4 py-3 text-[14px] font-semibold marker:content-none [&::-webkit-details-marker]:hidden">
+            Edit chapter
+            <span className="text-[12px] font-medium text-ink-muted group-open:hidden">Show</span>
+          </summary>
           <ActionForm action={updateChapter}>
             <input type="hidden" name="chapterId" value={chapter.id} />
-            <CardHeader title="Chapter details" />
             <CardContent className="space-y-4 pt-0">
               <FormError />
               <Field name="name" label="Display name">
@@ -186,6 +190,7 @@ export default async function ChapterPage({ params }: PageProps<"/b/[slug]/chapt
               <SubmitButton pendingText="Saving…">Save</SubmitButton>
             </CardFooter>
           </ActionForm>
+          </details>
         </Card>
       ) : null}
     </>

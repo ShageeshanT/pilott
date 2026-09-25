@@ -36,9 +36,7 @@ export default async function BacklogPage({ params, searchParams }: PageProps<"/
   return (
     <>
       <PageHeader
-        eyebrow="Tasks"
-        title="List"
-        description="Every task in one list. Click a title to edit it."
+        title="Tasks"
         actions={
           ctx.canContribute ? (
             <TaskDialog

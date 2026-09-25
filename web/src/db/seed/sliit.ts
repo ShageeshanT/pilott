@@ -124,6 +124,7 @@ export async function seedSliitSamples(db: Db, branch: { id: string; university:
         graduationYear: d.graduationYear,
         verifiedAt: d.verified ? new Date() : null,
         memberStatus: d.verified ? "active" : "unknown",
+        onboardedAt: new Date(),
       })
       .onConflictDoNothing()
       .returning();

@@ -15,9 +15,7 @@ export default async function OwnerHome() {
   return (
     <>
       <PageHeader
-        eyebrow="Platform"
         title="Admin console"
-        description="The roster, imports and branch registration. Day-to-day work happens inside the branch workspace."
         actions={
           <ButtonLink href="/owner/imports" variant="gradient" pill>
             <Upload /> Import roster

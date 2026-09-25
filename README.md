@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/logo.png" alt="Pilott" width="300" />
+<img src="docs/logo.png" alt="Pilott" width="320" />
 
 ### The calm way to run an IEEE student branch
 

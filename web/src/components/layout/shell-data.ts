@@ -1,11 +1,13 @@
 import "server-only";
-import { and, count, eq, inArray } from "drizzle-orm";
+import { cookies } from "next/headers";
+import { and, count, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { events, studentBranches } from "@/db/schema";
+import { events } from "@/db/schema";
 import type { CurrentUser } from "@/lib/auth";
-import { branchIdsOf, branchRole, canManageBranch, ROLE_RANK } from "@/lib/permissions";
+import { branchRole, canManageBranch, ROLE_RANK } from "@/lib/permissions";
 import { listBranches } from "@/data/branches";
-import type { NavGroup, ShellBranch, ShellContext, ShellUser } from "./app-shell";
+import { SIDEBAR_COOKIE } from "@/lib/sidebar";
+import type { NavGroup, ShellUser } from "./app-shell";
 
 export function toShellUser(u: CurrentUser): ShellUser {
   return {
@@ -21,23 +23,20 @@ export function toShellUser(u: CurrentUser): ShellUser {
   };
 }
 
-/** Branches shown in the switcher: all of them for the owner, otherwise the ones the user belongs to. */
-export async function shellBranches(u: CurrentUser): Promise<ShellBranch[]> {
-  if (u.isOwner) {
-    return (await listBranches()).map((b) => ({ slug: b.slug, name: b.name, university: b.university }));
-  }
-  const ids = branchIdsOf(u);
-  if (!ids.length) return [];
-  const db = await getDb();
-  return db
-    .select({ slug: studentBranches.slug, name: studentBranches.name, university: studentBranches.university })
-    .from(studentBranches)
-    .where(inArray(studentBranches.id, ids));
+/** The sidebar remembers whether it was collapsed. */
+export async function sidebarCollapsed() {
+  return (await cookies()).get(SIDEBAR_COOKIE)?.value === "collapsed";
+}
+
+/** Short name for a branch in the sidebar: "IEEE Student Branch of SLIIT" → "SLIIT". */
+export function branchShortName(name: string) {
+  return name.replace(/^IEEE\s+Student Branch\s+of\s+/i, "");
 }
 
 /**
  * Sidebar for a branch, trimmed to what the person can actually use:
- * everyone gets Home / Events / Tasks / Teams / People; officers also get Chapters and Settings.
+ * everyone gets Home / Events / Tasks / Teams / People; officers also get Manage;
+ * the platform admin also gets a link to the admin console.
  */
 export async function branchNav(user: CurrentUser, branch: { id: string; slug: string }): Promise<NavGroup[]> {
   const base = `/b/${branch.slug}`;
@@ -68,27 +67,30 @@ export async function branchNav(user: CurrentUser, branch: { id: string; slug: s
   ];
   if (isManager) {
     const manage: NavGroup = { label: "Manage", items: [{ href: `${base}/chapters`, label: "Chapters", icon: "layers" }] };
-    if (isAdmin) manage.items.push({ href: `${base}/settings`, label: "Branch settings", icon: "settings" });
+    if (isAdmin) manage.items.push({ href: `${base}/settings`, label: "Settings", icon: "settings" });
     groups.push(manage);
+  }
+  if (user.isOwner) {
+    groups.push({ label: "Admin", items: [{ href: "/owner", label: "Admin console", icon: "shield" }] });
   }
   return groups;
 }
 
-export function branchContext(branch: { slug: string; name: string; university: string | null }): ShellContext {
-  const title = branch.name.replace(/^IEEE\s+Student Branch\s+of\s+/i, "");
-  const words = title.split(/\s+/).filter(Boolean);
-  const initials = words.length === 1 && words[0].length <= 5 ? words[0].toUpperCase() : words.slice(0, 2).map((w) => w[0]).join("").toUpperCase();
-  return { eyebrow: "Student branch", title, href: `/b/${branch.slug}`, initials };
+/** Sidebar for the admin console, with a way back into each branch workspace. */
+export async function ownerNav(): Promise<NavGroup[]> {
+  const branches = await listBranches();
+  return [
+    {
+      items: [
+        { href: "/owner", label: "Overview", icon: "home", exact: true },
+        { href: "/owner/members", label: "IEEE registry", icon: "database" },
+        { href: "/owner/imports", label: "Roster imports", icon: "upload" },
+        { href: "/owner/branches", label: "Branches", icon: "building" },
+      ],
+    },
+    {
+      label: "Workspace",
+      items: branches.map((b) => ({ href: `/b/${b.slug}`, label: branchShortName(b.name), icon: "layers" as const })),
+    },
+  ];
 }
-
-export const OWNER_NAV: NavGroup[] = [
-  {
-    label: "Platform",
-    items: [
-      { href: "/owner", label: "Overview", icon: "home", exact: true },
-      { href: "/owner/members", label: "IEEE registry", icon: "database" },
-      { href: "/owner/imports", label: "Roster imports", icon: "upload" },
-      { href: "/owner/branches", label: "Branches", icon: "building" },
-    ],
-  },
-];

@@ -37,9 +37,7 @@ export default async function RegistryPage(props: PageProps<"/owner/members">) {
   return (
     <>
       <PageHeader
-        eyebrow="Platform"
         title="IEEE registry"
-        description="Every member from the imported rosters. Accounts link to a row by email, or by member number and email."
         actions={
           <ButtonLink href="/owner/imports" variant="outline" pill>
             Import roster

@@ -15,7 +15,7 @@ export default async function NoBranchPage() {
   const only = branches.length === 1 ? branches[0] : null;
   return (
     <div className="mx-auto max-w-lg">
-      <PageHeader eyebrow="Welcome" title="Join your student branch" description="Join as a volunteer. Officers can give you more access later." />
+      <PageHeader title="Join your student branch" />
       <Card className="animate-fade-up">
         <CardHeader title={only ? only.name : "Pick a branch"} icon={<Building2 />} />
         <JoinRedirect>

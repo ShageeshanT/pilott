@@ -2,15 +2,32 @@
 
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { users } from "@/db/schema";
+import { userAvatars, users } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { fail, fromZod, str, succeed, type ActionState } from "@/lib/action-state";
 import { HANDLE_RE, handleTaken, normalizeHandle } from "@/lib/handle";
 import { hashPassword, verifyPassword } from "@/lib/password";
+import { homeFor } from "@/lib/routing";
+import { SOCIALS, toSocialUrl, toWebsiteUrl } from "@/lib/socials";
 
-const url = z.string().url("Enter a full URL, starting with https://").max(200).optional().or(z.literal(""));
+/** Reads the social link fields (handles or URLs) into full URLs, with a field error for anything unusable. */
+function readSocials(fd: FormData) {
+  const values: Record<string, string | null> = {};
+  const errors: Record<string, string> = {};
+  for (const s of SOCIALS) {
+    const raw = str(fd, s.field);
+    const url = toSocialUrl(s.kind, raw);
+    if (raw && !url) errors[s.field] = `That doesn't look like a ${s.label} handle`;
+    values[s.field] = url;
+  }
+  const site = str(fd, "websiteUrl");
+  values.websiteUrl = toWebsiteUrl(site);
+  if (site && !values.websiteUrl) errors.websiteUrl = "Enter a web address like example.com";
+  return { values, errors };
+}
 
 const profileSchema = z.object({
   firstName: z.string().min(1, "Required").max(60),
@@ -22,12 +39,6 @@ const profileSchema = z.object({
   university: z.string().max(120).optional().or(z.literal("")),
   degreeProgram: z.string().max(120).optional().or(z.literal("")),
   graduationYear: z.string().regex(/^(19|20)\d{2}$/, "Enter a 4-digit year").optional().or(z.literal("")),
-  linkedinUrl: url,
-  githubUrl: url,
-  websiteUrl: url,
-  twitterUrl: url,
-  instagramUrl: url,
-  avatarUrl: url,
 });
 
 export async function updateProfile(_prev: ActionState, fd: FormData): Promise<ActionState> {
@@ -43,14 +54,10 @@ export async function updateProfile(_prev: ActionState, fd: FormData): Promise<A
     university: str(fd, "university"),
     degreeProgram: str(fd, "degreeProgram"),
     graduationYear: str(fd, "graduationYear"),
-    linkedinUrl: str(fd, "linkedinUrl"),
-    githubUrl: str(fd, "githubUrl"),
-    websiteUrl: str(fd, "websiteUrl"),
-    twitterUrl: str(fd, "twitterUrl"),
-    instagramUrl: str(fd, "instagramUrl"),
-    avatarUrl: str(fd, "avatarUrl"),
   });
   if (!parsed.success) return fromZod(parsed.error);
+  const socials = readSocials(fd);
+  if (Object.keys(socials.errors).length) return fail("Please fix the highlighted fields.", socials.errors);
   const p = parsed.data;
   const db = await getDb();
 
@@ -72,18 +79,101 @@ export async function updateProfile(_prev: ActionState, fd: FormData): Promise<A
       university: p.university || null,
       degreeProgram: p.degreeProgram || null,
       graduationYear: p.graduationYear ? Number(p.graduationYear) : null,
-      linkedinUrl: p.linkedinUrl || null,
-      githubUrl: p.githubUrl || null,
-      websiteUrl: p.websiteUrl || null,
-      twitterUrl: p.twitterUrl || null,
-      instagramUrl: p.instagramUrl || null,
-      avatarUrl: p.avatarUrl || null,
+      linkedinUrl: socials.values.linkedinUrl,
+      githubUrl: socials.values.githubUrl,
+      twitterUrl: socials.values.twitterUrl,
+      instagramUrl: socials.values.instagramUrl,
+      websiteUrl: socials.values.websiteUrl,
       updatedAt: new Date(),
     })
     .where(eq(users.id, me.id));
   revalidatePath("/", "layout");
   return succeed("Profile saved.");
 }
+
+const onboardingSchema = z.object({
+  headline: z.string().max(120).optional().or(z.literal("")),
+  degreeProgram: z.string().max(120).optional().or(z.literal("")),
+  graduationYear: z.string().regex(/^(19|20)\d{2}$/, "Enter a 4-digit year").optional().or(z.literal("")),
+});
+
+/** The welcome step after sign-up: a few optional details, then into the branch. */
+export async function completeOnboarding(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const me = await getCurrentUser();
+  if (!me) return fail("Sign in first.");
+  const db = await getDb();
+  if (fd.get("skip") !== "1") {
+    const parsed = onboardingSchema.safeParse({ headline: str(fd, "headline"), degreeProgram: str(fd, "degreeProgram"), graduationYear: str(fd, "graduationYear") });
+    if (!parsed.success) return fromZod(parsed.error);
+    const socials = readSocials(fd);
+    if (Object.keys(socials.errors).length) return fail("Please fix the highlighted fields.", socials.errors);
+    const p = parsed.data;
+    await db
+      .update(users)
+      .set({
+        headline: p.headline || me.headline,
+        degreeProgram: p.degreeProgram || me.degreeProgram,
+        graduationYear: p.graduationYear ? Number(p.graduationYear) : me.graduationYear,
+        linkedinUrl: socials.values.linkedinUrl,
+        githubUrl: socials.values.githubUrl,
+        twitterUrl: socials.values.twitterUrl,
+        instagramUrl: socials.values.instagramUrl,
+        websiteUrl: socials.values.websiteUrl,
+      })
+      .where(eq(users.id, me.id));
+  }
+  await db.update(users).set({ onboardedAt: new Date(), updatedAt: new Date() }).where(eq(users.id, me.id));
+  revalidatePath("/", "layout");
+  redirect(await homeFor(me));
+}
+
+// ---------- Profile photo ----------
+
+const MAX_AVATAR_BYTES = 700 * 1024;
+
+/** Checks the file really is a PNG, JPEG or WebP, whatever the browser claimed. */
+function sniffImage(bytes: Uint8Array): string | null {
+  if (bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png";
+  if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes.length > 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP") return "image/webp";
+  return null;
+}
+
+export async function uploadAvatar(fd: FormData): Promise<ActionState> {
+  const me = await getCurrentUser();
+  if (!me) return fail("Sign in first.");
+  const file = fd.get("avatar");
+  if (!(file instanceof File) || file.size === 0) return fail("Choose a photo.");
+  if (file.size > MAX_AVATAR_BYTES) return fail("That photo is too large. Try a smaller one.");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const contentType = sniffImage(bytes);
+  if (!contentType) return fail("Use a JPG, PNG or WebP image.");
+
+  const db = await getDb();
+  const now = new Date();
+  const data = Buffer.from(bytes).toString("base64");
+  await db
+    .insert(userAvatars)
+    .values({ userId: me.id, contentType, data, updatedAt: now })
+    .onConflictDoUpdate({ target: userAvatars.userId, set: { contentType, data, updatedAt: now } });
+  // The version suffix lets browsers cache each photo forever and still see a new one immediately.
+  const url = `/api/avatar/${me.id}?v=${now.getTime().toString(36)}`;
+  await db.update(users).set({ avatarUrl: url, updatedAt: now }).where(eq(users.id, me.id));
+  revalidatePath("/", "layout");
+  return succeed("Photo updated.", { url });
+}
+
+export async function removeAvatar(): Promise<ActionState> {
+  const me = await getCurrentUser();
+  if (!me) return fail("Sign in first.");
+  const db = await getDb();
+  await db.delete(userAvatars).where(eq(userAvatars.userId, me.id));
+  await db.update(users).set({ avatarUrl: null, updatedAt: new Date() }).where(eq(users.id, me.id));
+  revalidatePath("/", "layout");
+  return succeed("Photo removed.");
+}
+
+// ---------- Password ----------
 
 const passwordSchema = z
   .object({

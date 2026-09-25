@@ -33,7 +33,7 @@ export default async function SettingsPage({ params }: PageProps<"/b/[slug]/sett
 
   return (
     <>
-      <PageHeader eyebrow={branch.name} title="Branch settings" description="The branch profile, how roster rows are matched, and the executive committee." />
+      <PageHeader title="Settings" />
       <div className="grid gap-4 lg:grid-cols-5">
         <div className="lg:col-span-3">
           <BranchSettingsForm branch={branch} />
@@ -41,7 +41,6 @@ export default async function SettingsPage({ params }: PageProps<"/b/[slug]/sett
         <Card className="lg:col-span-2 animate-fade-up stagger-1">
           <CardHeader
             title="Executive committee"
-            description="Officers get admin access to the whole branch."
             icon={<Award />}
             actions={
               <AppointDialog

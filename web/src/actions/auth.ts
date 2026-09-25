@@ -95,7 +95,7 @@ export async function signUp(_prev: ActionState, fd: FormData): Promise<ActionSt
   });
 
   await createSession(user.id);
-  redirect(note && !member ? `/profile?notice=${encodeURIComponent(note)}` : `/b/${branch.slug}?welcome=1`);
+  redirect(note && !member ? `/welcome?notice=${encodeURIComponent(note)}` : "/welcome");
 }
 
 const signInSchema = z.object({

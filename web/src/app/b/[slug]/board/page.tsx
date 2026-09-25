@@ -27,9 +27,8 @@ export default async function BoardPage({ params, searchParams }: PageProps<"/b/
   return (
     <>
       <PageHeader
-        eyebrow="Tasks"
-        title="Board"
-        description={`${open} open · drag cards between columns, or use the arrows.`}
+        title="Tasks"
+        description={`${open} open`}
         actions={
           ctx.canContribute ? (
             <TaskDialog

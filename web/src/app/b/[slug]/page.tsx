@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { StatCard } from "@/components/ui/page-header";
 import { TaskCard } from "@/components/features/task-card";
 import { getBranchContext } from "@/lib/branch-context";
-import { EVENT_STATUS_COLORS, EVENT_STATUS_LABELS, EVENT_TYPE_LABELS, ROLE_LABELS, type ChipColor } from "@/lib/constants";
+import { EVENT_STATUS_COLORS, EVENT_STATUS_LABELS, EVENT_TYPE_LABELS, type ChipColor } from "@/lib/constants";
 import { canEditTask, isTeamMember } from "@/lib/permissions";
 import { chapterShort, cn, formatDate, formatRelative, fullName, pluralize } from "@/lib/utils";
 
@@ -24,12 +24,10 @@ function greeting() {
   return "Good evening";
 }
 
-export default async function BranchDashboard({ params, searchParams }: PageProps<"/b/[slug]">) {
+export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">) {
   const { slug } = await params;
-  const sp = await searchParams;
   const ctx = await getBranchContext(slug);
   const { branch, user, base } = ctx;
-  const welcome = sp.welcome === "1";
 
   const [stats, upcoming, proposed, myTasks, activity, options, teams] = await Promise.all([
     ctx.isManager ? branchStats(branch.id) : null,
@@ -41,40 +39,17 @@ export default async function BranchDashboard({ params, searchParams }: PageProp
     listTeams(branch.id),
   ]);
   const myTeams = teams.filter((t) => isTeamMember(user, t.team.id));
-  const position = user.roles.find((r) => r.scopeType === "branch" && r.scopeId === branch.id && r.positionTitle)?.positionTitle;
-  const roleLine = position ?? (ctx.role && ctx.role !== "owner" ? ROLE_LABELS[ctx.role] : "Platform admin");
   const paidPct = stats && stats.roster.total ? Math.round((stats.roster.paid / stats.roster.total) * 100) : 0;
 
   return (
     <>
-      {welcome ? (
-        <div className="mb-6 flex items-start gap-3 rounded-[var(--radius-card)] border border-primary-ring bg-primary-soft px-4 py-3 animate-fade-up">
-          <Sparkles className="mt-0.5 size-5 text-primary" />
-          <div className="text-sm">
-            <div className="font-semibold text-primary-text">Welcome to {branch.name}.</div>
-            <div className="mt-0.5 text-ink-secondary">
-              {user.verifiedAt ? "You are verified as an IEEE member." : "Add your IEEE member number on your profile to get verified."}{" "}
-              <Link href="/profile" className="font-semibold text-primary-text hover:underline">
-                Finish your profile
-              </Link>
-              .
-            </div>
-          </div>
-        </div>
-      ) : null}
 
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3 animate-fade-up">
-        <div className="flex items-center gap-4">
-          <Avatar user={user} size="md" />
-          <div>
-            <div className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-primary-text">{formatDate(new Date(), "EEEE, d MMMM")}</div>
-            <h1 className="mt-0.5">
-              {greeting()}, {user.firstName}
-            </h1>
-            <p className="mt-0.5 text-[12.5px] text-ink-secondary">
-              {roleLine} · {branch.name}
-            </p>
-          </div>
+        <div>
+          <div className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-primary-text">{formatDate(new Date(), "EEEE, d MMMM")}</div>
+          <h1 className="mt-0.5">
+            {greeting()}, {user.firstName}
+          </h1>
         </div>
         {ctx.canContribute ? (
           <ButtonLink href={`${base}/events/new`} variant="gradient" pill>
@@ -84,11 +59,11 @@ export default async function BranchDashboard({ params, searchParams }: PageProp
       </div>
 
       {stats ? (
-        <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
           <StatCard label="IEEE members" value={stats.roster.total} hint={`${paidPct}% paid · ${stats.roster.unpaid} unpaid`} icon={<ShieldCheck />} tone="primary" href={`${base}/members?tab=registry`} className="stagger-0" />
           <StatCard label="People signed up" value={stats.accounts.total} hint={`${stats.accounts.verified} verified`} icon={<Users />} tone="cyan" href={`${base}/members`} className="stagger-1" />
-          <StatCard label="Upcoming events" value={stats.upcomingEvents} hint={stats.proposedEvents ? `${stats.proposedEvents} waiting for approval` : "Nothing waiting for approval"} icon={<CalendarDays />} tone="accent" href={`${base}/events`} className="stagger-2" />
-          <StatCard label="Open tasks" value={stats.openTasks} hint={`${stats.chapters} chapters active`} icon={<ClipboardList />} tone={stats.openTasks ? "warning" : "success"} href={`${base}/board`} className="stagger-3" />
+          <StatCard label="Upcoming events" value={stats.upcomingEvents} hint={stats.proposedEvents ? `${stats.proposedEvents} to approve` : undefined} icon={<CalendarDays />} tone="accent" href={`${base}/events`} className="stagger-2" />
+          <StatCard label="Open tasks" value={stats.openTasks}  icon={<ClipboardList />} tone={stats.openTasks ? "warning" : "success"} href={`${base}/board`} className="stagger-3" />
         </div>
       ) : null}
 
@@ -96,7 +71,7 @@ export default async function BranchDashboard({ params, searchParams }: PageProp
         <div className="space-y-4 lg:col-span-2">
           {proposed.length ? (
             <Card className="border-accent-bg animate-fade-up">
-              <CardHeader title="Waiting for your approval" description="Proposals from members. Open one to approve, adjust or cancel it." icon={<Sparkles />} />
+              <CardHeader title="To approve" icon={<Sparkles />} />
               <CardContent className="space-y-2 pt-0">
                 {proposed.map(({ event, lead }) => (
                   <Link key={event.id} href={`${base}/events/${event.id}`} className="flex items-center gap-3 rounded-xl border border-line px-4 py-3 transition-colors hover:bg-hover">
@@ -120,7 +95,6 @@ export default async function BranchDashboard({ params, searchParams }: PageProp
           <Card className="animate-fade-up stagger-1">
             <CardHeader
               title="Coming up"
-              description="Approved events on the calendar."
               actions={
                 <ButtonLink href={`${base}/events`} variant="ghost" size="sm">
                   All events <ArrowRight />
@@ -159,11 +133,12 @@ export default async function BranchDashboard({ params, searchParams }: PageProp
                   ))}
                 </div>
               ) : (
-                <p className="py-4 text-sm text-ink-secondary">Nothing on the calendar yet. {ctx.canContribute ? "Propose the next one." : ""}</p>
+                <p className="py-3 text-[13px] text-ink-secondary">Nothing on the calendar yet.</p>
               )}
             </CardContent>
           </Card>
 
+          {activity.length ? (
           <Card className="animate-fade-up stagger-2">
             <CardHeader title="Recent activity" />
             <CardContent className="space-y-3 pt-0">
@@ -177,18 +152,17 @@ export default async function BranchDashboard({ params, searchParams }: PageProp
                     </div>
                   </div>
                 ))
-              ) : (
-                <p className="text-sm text-ink-secondary">No activity yet.</p>
-              )}
+              ) : null}
             </CardContent>
           </Card>
+          ) : null}
         </div>
 
         <div className="space-y-4">
           <Card className="animate-fade-up stagger-1">
             <CardHeader
               title="My tasks"
-              description={myTasks.length ? pluralize(myTasks.length, "open task") : "You are all caught up"}
+              description={myTasks.length ? pluralize(myTasks.length, "open task") : undefined}
               actions={
                 <ButtonLink href={`${base}/board?mine=1`} variant="ghost" size="sm">
                   Board
@@ -199,14 +173,14 @@ export default async function BranchDashboard({ params, searchParams }: PageProp
               {myTasks.length ? (
                 myTasks.slice(0, 5).map((row) => <TaskCard key={row.task.id} row={row} branchId={branch.id} options={options} canEdit={canEditTask(user, row.task, row.eventLeadId)} showStatus />)
               ) : (
-                <div className="flex flex-col items-center py-6 text-center">
-                  <CheckCircle2 className="size-8 text-success" />
-                  <p className="mt-2 text-sm text-ink-secondary">Nothing assigned to you right now.</p>
-                </div>
+                <p className="flex items-center gap-2 py-3 text-[13px] text-ink-secondary">
+                  <CheckCircle2 className="size-4 text-success" /> All caught up
+                </p>
               )}
             </CardContent>
           </Card>
 
+          {myTeams.length ? (
           <Card className="animate-fade-up stagger-2">
             <CardHeader
               title="My teams"
@@ -232,11 +206,10 @@ export default async function BranchDashboard({ params, searchParams }: PageProp
                     </span>
                   </Link>
                 ))
-              ) : (
-                <p className="py-2 text-sm text-ink-secondary">You are not on a team yet. Ask a lead to add you, or volunteer for an event.</p>
-              )}
+              ) : null}
             </CardContent>
           </Card>
+          ) : null}
         </div>
       </div>
     </>

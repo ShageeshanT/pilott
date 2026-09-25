@@ -1,10 +1,9 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
-import { CalendarDays, Layers, Users, UsersRound } from "lucide-react";
+import { Layers } from "lucide-react";
 import { saveBranchChapters } from "@/actions/chapters";
 import { listBranchChapters, listCatalog } from "@/data/chapters";
 import { ActionForm, FormError } from "@/components/ui/action-form";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/input";
 import { EmptyState, PageHeader } from "@/components/ui/page-header";
@@ -12,9 +11,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { getBranchContext } from "@/lib/branch-context";
 import { chapterLogo } from "@/lib/chapter-logos";
 import { chapterDisplayName } from "@/db/seed/catalog";
-import { cn } from "@/lib/utils";
-
-const KIND_LABEL = { society: "Society chapter", affinity: "Affinity group", sight: "SIGHT", council: "Council chapter" } as const;
+import { cn, pluralize } from "@/lib/utils";
 
 export default async function ChaptersPage({ params }: PageProps<"/b/[slug]/chapters">) {
   const { slug } = await params;
@@ -27,37 +24,35 @@ export default async function ChaptersPage({ params }: PageProps<"/b/[slug]/chap
 
   return (
     <>
-      <PageHeader eyebrow={branch.name} title="Chapters" description="Society chapters and affinity groups under the branch. Each has its own officers, teams and events." />
+      <PageHeader title="Chapters" />
 
       {chapters.length ? (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {chapters.map((c, i) => {
             const logo = chapterLogo(c.catalog.code);
+            const counts = [
+              c.officerCount ? pluralize(c.officerCount, "officer") : null,
+              c.teamCount ? pluralize(c.teamCount, "team") : null,
+              c.eventCount ? pluralize(c.eventCount, "event") : null,
+            ].filter(Boolean);
             return (
-              <Link key={c.chapter.id} href={`${base}/chapters/${c.chapter.slug}`} className={cn("card-hover flex flex-col rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[var(--shadow-card)] animate-fade-up", `stagger-${Math.min(i, 8)}`)}>
-                <div className="flex h-12 items-center justify-between gap-3">
+              <Link
+                key={c.chapter.id}
+                href={`${base}/chapters/${c.chapter.slug}`}
+                title={c.catalog.name}
+                className={cn("card-hover flex flex-col justify-between gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[var(--shadow-card)] animate-fade-up", `stagger-${Math.min(i, 8)}`)}
+              >
+                <div className="flex h-14 items-center">
                   {logo ? (
-                    <img src={logo.src} alt={logo.alt} className="h-11 max-w-[70%] w-auto object-contain object-left" loading="lazy" />
+                    <img src={logo.src} alt={logo.alt} className="max-h-14 max-w-full object-contain object-left" loading="lazy" />
                   ) : (
-                    <span className="brand-gradient-cool flex h-10 min-w-10 items-center justify-center rounded-lg px-2 font-display text-xs font-bold text-white">{c.catalog.code}</span>
+                    <span className="flex items-center gap-2.5">
+                      <span className="brand-gradient-cool flex h-10 min-w-10 items-center justify-center rounded-lg px-2 font-display text-xs font-bold text-white">{c.catalog.code}</span>
+                      <span className="text-[14px] font-semibold leading-snug">{c.catalog.name}</span>
+                    </span>
                   )}
-                  <Badge size="xs" outline className="shrink-0">
-                    {KIND_LABEL[c.catalog.kind]}
-                  </Badge>
                 </div>
-                <h3 className="mt-3 text-[14px] font-semibold leading-snug">{c.catalog.name}</h3>
-                <p className="mt-0.5 truncate text-[11.5px] text-ink-muted">{c.chapter.name}</p>
-                <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 border-t border-line pt-2.5 text-[11.5px] font-medium text-ink-muted">
-                  <span className="inline-flex items-center gap-1">
-                    <Users className="size-3" /> {c.officerCount} officers
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <UsersRound className="size-3" /> {c.teamCount} teams
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <CalendarDays className="size-3" /> {c.eventCount} events
-                  </span>
-                </div>
+                <p className="text-[12px] text-ink-muted">{counts.length ? counts.join(" · ") : "Nothing yet"}</p>
               </Link>
             );
           })}
@@ -72,7 +67,7 @@ export default async function ChaptersPage({ params }: PageProps<"/b/[slug]/chap
         <Card className="mt-6 animate-fade-up stagger-2">
           <ActionForm action={saveBranchChapters}>
             <input type="hidden" name="branchId" value={branch.id} />
-            <CardHeader title="Which chapters does the branch have?" description="Common ones across Sri Lankan student branches are listed first. Unticking a chapter removes its officer roles." />
+            <CardHeader title="Which chapters does the branch run?" description="Unticking a chapter removes its officer roles." />
             <CardContent className="space-y-5 pt-0">
               <FormError />
               <fieldset>

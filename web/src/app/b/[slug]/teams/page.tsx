@@ -59,9 +59,7 @@ export default async function TeamsPage({ params }: PageProps<"/b/[slug]/teams">
   return (
     <>
       <PageHeader
-        eyebrow={branch.name}
         title="Teams"
-        description="Standing teams run the branch year-round. Each event also gets its own organizing committee."
         actions={
           ctx.isManager ? (
             <TeamDialog branchId={branch.id} branchSlug={branch.slug} chapters={chapters.map((c) => ({ id: c.chapter.id, name: c.chapter.name }))} people={people} />
@@ -70,7 +68,7 @@ export default async function TeamsPage({ params }: PageProps<"/b/[slug]/teams">
       />
 
       <div className="space-y-8">
-        <Section title="Standing teams" description="Finance, Program, Publicity, Membership… the teams the ExCom works through.">
+        <Section title="Standing teams">
           {standing.length ? (
             grid(standing)
           ) : (
@@ -79,7 +77,7 @@ export default async function TeamsPage({ params }: PageProps<"/b/[slug]/teams">
             </Card>
           )}
         </Section>
-        <Section title="Organizing committees" description="Created automatically with each event.">
+        <Section title="Event committees">
           {ocs.length ? (
             grid(ocs)
           ) : (

@@ -20,10 +20,10 @@ export default async function ImportsPage() {
   const [imports, branches] = await Promise.all([listImports(50), listBranches()]);
   return (
     <>
-      <PageHeader eyebrow="Platform" title="Roster imports" description="Upload the weekly SAMIEEE export. Existing members are updated by member number; new ones are added; paid / unpaid is refreshed." />
+      <PageHeader title="Roster imports" />
       <div className="grid gap-4 lg:grid-cols-5">
         <Card className="lg:col-span-2 animate-fade-up">
-          <CardHeader title="Upload a roster" description="The SAMIEEE “Detailed View” export works as-is, in Excel or CSV. You confirm the columns next." icon={<FileSpreadsheet />} />
+          <CardHeader title="Upload the SAMIEEE export" description="Excel or CSV. You confirm the columns next." icon={<FileSpreadsheet />} />
           <ActionForm action={uploadRoster} silent>
             <CardContent className="space-y-4 pt-0">
               <FormError />

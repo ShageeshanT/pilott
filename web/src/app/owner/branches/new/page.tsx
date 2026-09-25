@@ -13,7 +13,7 @@ export const metadata = { title: "Register a branch" };
 export default function NewBranchPage() {
   return (
     <>
-      <PageHeader eyebrow="Platform" title="Register a student branch" description="Creates the workspace and its first admin account in one go." />
+      <PageHeader title="Register a branch" />
       <ActionForm action={createBranch} className="grid gap-4 lg:grid-cols-5" silent>
         <Card className="lg:col-span-3 animate-fade-up">
           <CardHeader title="Branch" description="How the branch appears to members and how roster rows are matched to it." />
