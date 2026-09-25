@@ -1,35 +1,23 @@
-import { BadgeCheck, Info } from "lucide-react";
-import { AvatarUpload } from "@/components/features/avatar-upload";
+import { avatarFields } from "@/components/ui/avatar";
 import { requireUser } from "@/lib/auth";
-import { WelcomeForm } from "./welcome-form";
+import { WelcomeSteps } from "./welcome-form";
 
 export const metadata = { title: "Welcome" };
 
-export default async function WelcomePage(props: PageProps<"/welcome">) {
+export default async function WelcomePage() {
   const user = await requireUser();
-  const sp = await props.searchParams;
-  const notice = typeof sp.notice === "string" ? sp.notice : null;
-  const paid = user.memberStatus === "active";
+  const membership = user.ieeeMemberId && user.ieeeMemberNumber ? { number: user.ieeeMemberNumber, paid: user.memberStatus === "active" } : null;
 
   return (
     <div className="animate-fade-up">
-      <h1 className="text-[1.6rem]">Welcome, {user.firstName}</h1>
-      <p className="mt-1 text-[13.5px] text-ink-secondary">Add a photo and your handles so people in the branch know who you are. All optional.</p>
-
-      {user.verifiedAt ? (
-        <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-primary-bg px-2.5 py-1 text-[12px] font-semibold text-primary-text">
-          <BadgeCheck className="size-3.5" /> Verified IEEE member{paid ? " · paid" : ""}
-        </p>
-      ) : notice ? (
-        <p className="mt-3 flex items-start gap-2 rounded-xl bg-warning-soft px-3 py-2 text-[12.5px] text-warning-dark">
-          <Info className="mt-px size-3.5 shrink-0" /> {notice}
-        </p>
-      ) : null}
-
-      <div className="mt-5 rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-card)]">
-        <AvatarUpload user={user} size="xl" />
-        <WelcomeForm
-          user={{
+      <h1 className="text-[1.5rem]">Welcome, {user.firstName}</h1>
+      <p className="mt-0.5 text-[13px] text-ink-secondary">{membership ? "Your email matched the IEEE roster. Add a photo and your handles, or skip." : "Two quick things, both optional."}</p>
+      <div className="mt-4">
+        <WelcomeSteps
+          avatar={avatarFields(user)}
+          membership={membership}
+          savedNumber={user.ieeeMemberNumber}
+          values={{
             headline: user.headline,
             degreeProgram: user.degreeProgram,
             graduationYear: user.graduationYear,

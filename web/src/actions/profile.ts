@@ -8,7 +8,9 @@ import { getDb } from "@/db/client";
 import { userAvatars, users } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { fail, fromZod, str, succeed, type ActionState } from "@/lib/action-state";
-import { HANDLE_RE, handleTaken, normalizeHandle } from "@/lib/handle";
+import { cleanMemberNumber } from "@/lib/csv";
+import { HANDLE_RE, handleProblem, handleTaken, normalizeHandle } from "@/lib/handle";
+import { linkByMemberNumber } from "@/lib/roster";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { homeFor } from "@/lib/routing";
 import { SOCIALS, toSocialUrl, toWebsiteUrl } from "@/lib/socials";
@@ -64,6 +66,7 @@ export async function updateProfile(_prev: ActionState, fd: FormData): Promise<A
   const handle = p.handle ? normalizeHandle(p.handle) : me.handle;
   if (handle) {
     if (!HANDLE_RE.test(handle)) return fail("Handles use 3–30 letters, numbers or dashes.", { handle: "Letters, numbers and dashes only" });
+    if (handle !== me.handle && handleProblem(handle)) return fail("Pick another handle.", { handle: handleProblem(handle)! });
     if (await handleTaken(db, handle, me.id)) return fail("That handle is already taken.", { handle: "Taken" });
   }
 
@@ -102,6 +105,9 @@ export async function completeOnboarding(_prev: ActionState, fd: FormData): Prom
   const me = await getCurrentUser();
   if (!me) return fail("Sign in first.");
   const db = await getDb();
+  // A member number typed on the welcome step but never checked with "Verify".
+  const memberNumber = cleanMemberNumber(str(fd, "memberNumber"));
+  if (memberNumber && memberNumber.length <= 20 && !me.ieeeMemberId) await linkByMemberNumber(db, me, memberNumber);
   if (fd.get("skip") !== "1") {
     const parsed = onboardingSchema.safeParse({ headline: str(fd, "headline"), degreeProgram: str(fd, "degreeProgram"), graduationYear: str(fd, "graduationYear") });
     if (!parsed.success) return fromZod(parsed.error);

@@ -1,19 +1,19 @@
 import Link from "next/link";
-import { Database, Search } from "lucide-react";
+import { Database } from "lucide-react";
 import { listBranchChapters } from "@/data/chapters";
 import { listBranchPeople, listBranchRoster } from "@/data/people";
 import { teamOptions } from "@/data/teams";
 import type { MembershipStatus } from "@/db/schema";
 import { Badge } from "@/components/ui/badge";
-import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input, Select } from "@/components/ui/input";
 import { EmptyState, PageHeader } from "@/components/ui/page-header";
+import { Pager } from "@/components/ui/pager";
 import { LinkTabs } from "@/components/ui/tabs";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { PeopleDirectory } from "@/components/features/people-directory";
+import { ListFilters } from "@/components/features/list-filters";
 import { getBranchContext } from "@/lib/branch-context";
-import { MEMBERSHIP_STATUS_COLORS, MEMBERSHIP_STATUS_LABELS, societyShort } from "@/lib/constants";
+import { MEMBERSHIP_STATUS_COLORS, MEMBERSHIP_STATUS_LABELS, gradeShort, societyShort } from "@/lib/constants";
 import { formatRelative } from "@/lib/utils";
 
 const STATUSES: MembershipStatus[] = ["active", "arrears", "inactive", "unknown"];
@@ -42,9 +42,7 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
 
   return (
     <>
-      <PageHeader
-        title="People"
-      />
+      <PageHeader title="People" />
       {ctx.isManager ? (
         <LinkTabs
           items={[
@@ -58,27 +56,19 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
         <PeopleDirectory branchId={branch.id} people={people} teams={teams} chapters={chapters.map((c) => ({ id: c.chapter.id, name: c.chapter.name }))} canManage={ctx.isAdmin} meId={ctx.user.id} />
       ) : roster ? (
         <>
-          <form method="get" className="mb-4 flex flex-wrap items-center gap-2 animate-fade-up">
-            <input type="hidden" name="tab" value="registry" />
-            <div className="relative min-w-60 flex-1">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-muted" />
-              <Input name="q" defaultValue={q} placeholder="Search number, name, email or programme" className="h-10 rounded-full pl-10" />
-            </div>
-            <div className="w-40">
-              <Select name="status" defaultValue={status ?? ""} className="h-10 rounded-full">
-                <option value="">All statuses</option>
-                {STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {MEMBERSHIP_STATUS_LABELS[s]}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <Button type="submit" variant="secondary" pill className="h-10">
-              Filter
-            </Button>
-          </form>
-          <Card className="animate-fade-up stagger-1">
+          <ListFilters
+            q={q}
+            placeholder="Search name, number, email or programme"
+            selects={[
+              {
+                name: "status",
+                label: "Status",
+                value: status ?? "",
+                options: [{ value: "", label: "All statuses" }, ...STATUSES.map((s) => ({ value: s, label: MEMBERSHIP_STATUS_LABELS[s] }))],
+              },
+            ]}
+          />
+          <Card className="animate-fade-up">
             {roster.rows.length ? (
               <>
                 <Table>
@@ -95,71 +85,74 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
                     </TR>
                   </THead>
                   <TBody>
-                    {roster.rows.map(({ member, account }) => (
-                      <TR key={member.id}>
-                        <TD className="font-mono text-xs text-ink-secondary">{member.memberNumber}</TD>
-                        <TD className="font-semibold">{[member.firstName, member.lastName].filter(Boolean).join(" ") || "—"}</TD>
-                        <TD className="text-ink-secondary">{member.email ?? "—"}</TD>
-                        <TD className="max-w-48 truncate text-ink-secondary" title={member.program ?? undefined}>
-                          {member.program ?? "—"}
-                        </TD>
-                        <TD className="text-ink-secondary">{member.grade ?? "—"}</TD>
-                        <TD>
-                          <Badge color={MEMBERSHIP_STATUS_COLORS[member.status]} dot>
-                            {MEMBERSHIP_STATUS_LABELS[member.status]}
-                          </Badge>
-                        </TD>
-                        <TD>
-                          <div className="flex max-w-56 flex-wrap gap-1" title={member.societies ?? undefined}>
-                            {(member.societies ?? "")
-                              .split(",")
-                              .map((s) => s.trim())
-                              .filter(Boolean)
-                              .slice(0, 3)
-                              .map((s) => (
-                                <Badge key={s} size="xs" outline>
-                                  {societyShort(s)}
-                                </Badge>
-                              ))}
-                          </div>
-                        </TD>
-                        <TD>
-                          {account ? (
-                            <Link href={`/u/${account.handle ?? account.id}`} className="font-semibold text-primary-text hover:underline">
-                              Signed up
-                            </Link>
-                          ) : (
-                            <span className="text-ink-muted">—</span>
-                          )}
-                        </TD>
-                      </TR>
-                    ))}
+                    {roster.rows.map(({ member, account }) => {
+                      const name = [member.firstName, member.lastName].filter(Boolean).join(" ") || "—";
+                      const societies = (member.societies ?? "")
+                        .split(",")
+                        .map((x) => x.trim())
+                        .filter(Boolean);
+                      return (
+                        <TR key={member.id}>
+                          <TD className="font-mono text-[11.5px] text-ink-secondary">{member.memberNumber}</TD>
+                          <TD className="max-w-[14rem] truncate font-semibold" title={name}>
+                            {name}
+                          </TD>
+                          <TD className="max-w-[16rem] truncate text-ink-secondary" title={member.email ?? undefined}>
+                            {member.email ?? "—"}
+                          </TD>
+                          <TD className="max-w-[12rem] truncate text-ink-secondary" title={member.program ?? undefined}>
+                            {member.program ?? "—"}
+                          </TD>
+                          <TD className="text-ink-secondary" title={member.grade ?? undefined}>
+                            {gradeShort(member.grade) ?? "—"}
+                          </TD>
+                          <TD>
+                            <Badge color={MEMBERSHIP_STATUS_COLORS[member.status]} size="xs" dot>
+                              {MEMBERSHIP_STATUS_LABELS[member.status]}
+                            </Badge>
+                          </TD>
+                          <TD title={member.societies ?? undefined}>
+                            {societies.length ? (
+                              <div className="flex items-center gap-1">
+                                {societies.slice(0, 2).map((x) => (
+                                  <Badge key={x} size="xs" outline>
+                                    {societyShort(x)}
+                                  </Badge>
+                                ))}
+                                {societies.length > 2 ? <span className="text-[11px] text-ink-muted">+{societies.length - 2}</span> : null}
+                              </div>
+                            ) : (
+                              <span className="text-ink-muted">—</span>
+                            )}
+                          </TD>
+                          <TD>
+                            {account ? (
+                              <Link href={`/u/${account.handle ?? account.id}`} className="font-semibold text-primary-text hover:underline">
+                                {account.handle ? `@${account.handle}` : "Signed up"}
+                              </Link>
+                            ) : (
+                              <span className="text-ink-muted">—</span>
+                            )}
+                          </TD>
+                        </TR>
+                      );
+                    })}
                   </TBody>
                 </Table>
-                <div className="flex items-center justify-between border-t border-line px-4 py-2.5 text-sm text-ink-secondary">
-                  <span>
-                    {roster.total} members · page {roster.page + 1} of {roster.pages}
-                    {roster.rows[0]?.member.lastSeenAt ? ` · roster updated ${formatRelative(roster.rows[0].member.lastSeenAt)}` : ""}
-                  </span>
-                  <div className="flex gap-2">
-                    {roster.page > 0 ? (
-                      <ButtonLink href={pageHref(roster.page - 1)} variant="outline" size="sm" pill>
-                        Previous
-                      </ButtonLink>
-                    ) : null}
-                    {roster.page + 1 < roster.pages ? (
-                      <ButtonLink href={pageHref(roster.page + 1)} variant="outline" size="sm" pill>
-                        Next
-                      </ButtonLink>
-                    ) : null}
-                  </div>
-                </div>
+                <Pager
+                  total={roster.total}
+                  page={roster.page}
+                  pages={roster.pages}
+                  prev={roster.page > 0 ? pageHref(roster.page - 1) : null}
+                  next={roster.page + 1 < roster.pages ? pageHref(roster.page + 1) : null}
+                  note={roster.rows[0]?.member.lastSeenAt ? `roster updated ${formatRelative(roster.rows[0].member.lastSeenAt)}` : undefined}
+                />
               </>
             ) : (
               <EmptyState
                 icon={<Database />}
                 title={q || status ? "No members match" : "No roster rows for this branch yet"}
-                description={q || status ? "Try another filter." : "Import the latest SAMIEEE export from the admin console."}
+                description={q || status ? "Try another name or number." : "Import the latest SAMIEEE export from the admin console."}
               />
             )}
           </Card>

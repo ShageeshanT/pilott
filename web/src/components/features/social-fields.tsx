@@ -23,7 +23,7 @@ export function SocialFields({
       {SOCIALS.map((s) => {
         const Icon = ICONS[s.kind];
         return (
-          <Field key={s.kind} name={s.field} label={s.label} optional>
+          <Field key={s.kind} name={s.field} label={s.label}>
             <div className="flex h-10 items-center overflow-hidden rounded-[var(--radius-control)] border border-line bg-surface transition-[border-color,box-shadow] focus-within:border-primary focus-within:ring-4 focus-within:ring-primary-ring/60 hover:border-line-strong">
               <span className="flex h-full shrink-0 items-center gap-1.5 border-r border-line bg-canvas px-2.5 text-[12px] text-ink-muted">
                 <Icon className="size-3.5 text-ink-secondary" />
@@ -34,7 +34,7 @@ export function SocialFields({
           </Field>
         );
       })}
-      <Field name="websiteUrl" label="Website" optional className="sm:col-span-2">
+      <Field name="websiteUrl" label="Website" className="sm:col-span-2">
         <div className="flex h-10 items-center overflow-hidden rounded-[var(--radius-control)] border border-line bg-surface transition-[border-color,box-shadow] focus-within:border-primary focus-within:ring-4 focus-within:ring-primary-ring/60 hover:border-line-strong">
           <span className="flex h-full shrink-0 items-center border-r border-line bg-canvas px-2.5 text-ink-secondary">
             <GlobeIcon className="size-3.5" />

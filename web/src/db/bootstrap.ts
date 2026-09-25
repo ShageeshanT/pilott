@@ -44,11 +44,16 @@ export async function bootstrap(db: Db) {
         handle: await suggestHandle(db, firstName, lastName),
         headline: "Branch Chair · IEEE Student Branch of SLIIT",
         isOwner: true,
+        // The address comes from the server's own configuration, so there is nothing to confirm.
+        emailVerifiedAt: new Date(),
       })
       .returning();
     console.log(`[pilott] admin account ready: ${email}`);
-  } else if (!admin.isOwner) {
-    await db.update(users).set({ isOwner: true }).where(eq(users.id, admin.id));
+  } else if (!admin.isOwner || !admin.emailVerifiedAt) {
+    await db
+      .update(users)
+      .set({ isOwner: true, emailVerifiedAt: admin.emailVerifiedAt ?? new Date() })
+      .where(eq(users.id, admin.id));
   }
 
   const branch = await ensureSliitBranch(db);

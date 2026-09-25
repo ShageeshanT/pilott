@@ -10,7 +10,7 @@ const base =
 
 export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
   const p = useFieldProps(props);
-  return <input className={cn(base, "h-10", className)} {...p} />;
+  return <input className={cn(base, "h-9", className)} {...p} />;
 }
 
 /** Password input with a show/hide toggle. */
@@ -19,11 +19,11 @@ export function PasswordInput({ className, ...props }: Omit<React.InputHTMLAttri
   const [show, setShow] = React.useState(false);
   return (
     <div className="relative">
-      <input type={show ? "text" : "password"} className={cn(base, "h-10 pr-10", className)} {...p} />
+      <input type={show ? "text" : "password"} className={cn(base, "h-9 pr-9", className)} {...p} />
       <button
         type="button"
         onClick={() => setShow((s) => !s)}
-        className="absolute right-1 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-hover hover:text-ink"
+        className="absolute right-0.5 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-hover hover:text-ink"
         aria-label={show ? "Hide password" : "Show password"}
         tabIndex={-1}
       >
@@ -42,10 +42,10 @@ export function Select({ className, children, ...props }: React.SelectHTMLAttrib
   const p = useFieldProps(props);
   return (
     <div className="relative">
-      <select className={cn(base, "h-10 appearance-none pr-9", className)} {...p}>
+      <select className={cn(base, "h-9 appearance-none pr-8", className)} {...p}>
         {children}
       </select>
-      <svg aria-hidden viewBox="0 0 20 20" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" fill="none" stroke="currentColor" strokeWidth="1.75">
+      <svg aria-hidden viewBox="0 0 20 20" className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-ink-muted" fill="none" stroke="currentColor" strokeWidth="1.75">
         <path d="m6 8 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     </div>
@@ -53,7 +53,7 @@ export function Select({ className, children, ...props }: React.SelectHTMLAttrib
 }
 
 export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) {
-  return <label className={cn("mb-1 block text-[12.5px] font-semibold text-ink", className)} {...props} />;
+  return <label className={cn("mb-1 block text-[12px] font-semibold text-ink", className)} {...props} />;
 }
 
 export function Hint({ className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {

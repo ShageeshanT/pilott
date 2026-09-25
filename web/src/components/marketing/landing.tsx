@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, BadgeCheck, CalendarDays, Check, KanbanSquare, Layers, Settings, ShieldCheck, Users, UsersRound } from "lucide-react";
-import { LogoLockup } from "@/components/ui/logo";
+import { Logo } from "@/components/ui/logo";
 import { cn } from "@/lib/utils";
 import { LogoMarquee } from "./logo-marquee";
 import { Silk } from "./silk";
@@ -150,7 +150,7 @@ export function Landing({ stats }: { stats: LandingStats }) {
       <footer className="border-t border-line bg-canvas">
         <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 sm:px-8 md:grid-cols-[1.4fr_1fr_1fr]">
           <div>
-            <LogoLockup />
+            <Logo height={30} />
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-ink-secondary">The calm way to run an IEEE student branch. Built for the IEEE Student Branch of SLIIT, Malabe.</p>
           </div>
           <FooterCol title="Product" links={[["#capabilities", "What it does"], ["#structure", "Structure"], ["#how", "How it works"], ["#roles", "Roles"]]} />

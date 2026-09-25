@@ -53,7 +53,13 @@ export async function listRegistry(filter: RegistryFilter) {
   else if (filter.branchId) conds.push(eq(ieeeMembers.branchId, filter.branchId));
   if (filter.q) {
     const q = `%${filter.q}%`;
-    conds.push(or(ilike(ieeeMembers.memberNumber, q), ilike(ieeeMembers.firstName, q), ilike(ieeeMembers.lastName, q), ilike(ieeeMembers.email, q))!);
+    conds.push(
+      or(
+        ilike(ieeeMembers.memberNumber, q),
+        ilike(sql`concat_ws(' ', ${ieeeMembers.firstName}, ${ieeeMembers.lastName})`, q),
+        ilike(ieeeMembers.email, q),
+      )!,
+    );
   }
   const where = conds.length ? and(...conds) : undefined;
   const page = Math.max(0, filter.page ?? 0);

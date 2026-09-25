@@ -1,4 +1,4 @@
-import { LogoLockup } from "@/components/ui/logo";
+import { Logo } from "@/components/ui/logo";
 import { Silk } from "@/components/marketing/silk";
 
 /**
@@ -13,7 +13,9 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
           <Silk speed={2.2} rotation={0.9} noise={0.4} />
         </div>
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090c17] via-[#090c17]/40 to-transparent" />
-        <LogoLockup href="/" className="relative" textClassName="text-white" />
+        <div className="relative">
+          <Logo href="/" tone="light" height={30} />
+        </div>
         <div className="relative max-w-sm">
           <div className="font-mono text-[11px] uppercase tracking-[0.2em] text-white/50">IEEE Student Branch of SLIIT</div>
           <h2 className="mt-4 font-display text-[2.4rem] font-bold leading-[1.05] tracking-[-0.02em] text-white">Your student branch, on autopilot.</h2>
@@ -24,7 +26,7 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
 
       <main className="flex min-h-dvh flex-col lg:min-h-0">
         <div className="flex items-center px-5 pt-5 sm:px-8 lg:hidden">
-          <LogoLockup href="/" />
+          <Logo href="/" height={26} />
         </div>
         <div className="flex flex-1 flex-col justify-start px-5 py-8 sm:px-8 [@media(min-height:780px)]:justify-center">
           <div className="mx-auto w-full max-w-[25rem] animate-fade-up">{children}</div>

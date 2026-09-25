@@ -34,7 +34,7 @@ Built for the **IEEE Student Branch of SLIIT**, Malabe.
 
 | | |
 |---|---|
-| **Verified membership** | The branch uploads the weekly SAMIEEE export (Excel or CSV). Sign-ups are matched to it by email or member number, so the branch always knows who is a member and who has paid. |
+| **Verified membership** | The branch uploads the weekly SAMIEEE export (Excel or CSV). New members sign up with their IEEE email and a username, confirm the address with a 6-digit code, and are matched to the roster by that email, so the branch always knows who is a member and who has paid. |
 | **Chapters and teams** | Society chapters and affinity groups, standing teams for the year, and an organizing committee created automatically with every event. |
 | **Events and tasks** | Anyone can propose an event. Officers approve it, the OC plans it on a three-column board, and the post-event report goes to the Section from inside the app. |
 
@@ -86,6 +86,26 @@ Delete `web/.data/` to start again from scratch.
 | `OWNER_EMAIL` / `OWNER_PASSWORD` | The platform admin created on first boot. The password is never reset afterwards. |
 | `OWNER_FIRST_NAME` / `OWNER_LAST_NAME` | Name on that account. |
 | `SEED_DEMO` | `true` adds sample teams, events and tasks. |
+| `SMTP_URL` | Mail server for sign-up codes, e.g. `smtps://branch%40gmail.com:app-password@smtp.gmail.com:465` (Gmail needs an [app password](https://myaccount.google.com/apppasswords)). |
+| `RESEND_API_KEY` | Alternative to SMTP: send through [Resend](https://resend.com). |
+| `MAIL_FROM` | Sender shown on the emails, e.g. `Pilott <no-reply@yourdomain>`. |
+
+Without `SMTP_URL` or `RESEND_API_KEY` nothing is emailed: the code is printed in the server
+log, and in local development it is also shown on the confirmation page.
+
+---
+
+## Joining
+
+<img src="docs/screenshots/signup.png" alt="Sign-up with a live username check" width="100%" />
+
+1. **Sign up** with first name, last name, the email on your IEEE account, a username (checked
+   live, with a green tick when it is free) and a password.
+2. **Confirm the email** with the 6-digit code we send. Until then the account can't open
+   anything else. Codes last 15 minutes, allow 5 tries, and can be resent every 45 seconds.
+3. **Welcome step**: if the email is on the roster you are verified straight away; otherwise add
+   your IEEE member number. A number only links when the roster has it under the same email,
+   so nobody can claim someone else's membership. Then a photo and your handles, all optional.
 
 ---
 
@@ -96,7 +116,7 @@ directly, as `.xlsx` or `.csv`. Pilott guesses the column mapping, shows you the
 five rows to confirm, then:
 
 1. upserts every member by member number,
-2. re-checks accounts that were waiting for verification,
+2. links accounts whose confirmed email (or saved member number with that email) now appears,
 3. refreshes paid / unpaid for everyone.
 
 Members on the roster get the blue check. Paid members also get the brand ring on their
@@ -141,7 +161,7 @@ pilott/
     └── src/
         ├── actions/        Server actions (auth, events, tasks, roles, imports)
         ├── app/            App Router pages
-        │   ├── (auth)/     Sign in / sign up
+        │   ├── (auth)/     Sign in, sign up, email confirmation
         │   ├── (me)/       Profile and public profile
         │   ├── b/[slug]/   The branch workspace
         │   └── owner/      Admin console
@@ -152,7 +172,7 @@ pilott/
         │   └── ui/         Buttons, inputs, cards, badges, avatars
         ├── data/           Query helpers
         ├── db/             Drizzle schema, migrations, seeds
-        └── lib/            Auth, permissions, roster matching, CSV/XLSX
+        └── lib/            Auth, email codes, permissions, roster matching, CSV/XLSX
 ```
 
 ---

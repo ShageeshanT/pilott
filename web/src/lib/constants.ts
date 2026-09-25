@@ -209,3 +209,12 @@ export function societyShort(name: string) {
   const hit = Object.values(SOCIETY_CODES).find((s) => s.name.toLowerCase() === name.trim().toLowerCase());
   return hit?.short ?? name;
 }
+
+/** Short IEEE grade for dense tables: "Student Member" → "Student", "Graduate Student Member" → "Grad student". */
+export function gradeShort(grade: string | null | undefined) {
+  if (!grade) return null;
+  const g = grade.trim();
+  if (/^graduate student member$/i.test(g)) return "Grad student";
+  const m = g.match(/^(.+?)\s+member$/i);
+  return m ? m[1] : g;
+}

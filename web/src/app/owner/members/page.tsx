@@ -1,14 +1,16 @@
 import Link from "next/link";
-import { Database, Search } from "lucide-react";
+import { Database } from "lucide-react";
 import { listBranches } from "@/data/branches";
 import { listRegistry } from "@/data/owner";
 import { Badge } from "@/components/ui/badge";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input, Select } from "@/components/ui/input";
 import { EmptyState, PageHeader } from "@/components/ui/page-header";
+import { Pager } from "@/components/ui/pager";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { MEMBERSHIP_STATUS_COLORS, MEMBERSHIP_STATUS_LABELS } from "@/lib/constants";
+import { ListFilters } from "@/components/features/list-filters";
+import { branchShortName } from "@/components/layout/shell-data";
+import { MEMBERSHIP_STATUS_COLORS, MEMBERSHIP_STATUS_LABELS, gradeShort } from "@/lib/constants";
 import type { MembershipStatus } from "@/db/schema";
 import { formatRelative } from "@/lib/utils";
 
@@ -24,6 +26,9 @@ export default async function RegistryPage(props: PageProps<"/owner/members">) {
   const page = typeof sp.page === "string" ? Math.max(0, Number(sp.page) - 1 || 0) : 0;
 
   const [branches, result] = await Promise.all([listBranches(), listRegistry({ status, branchId, q: q || null, page })]);
+  // With a single branch (SLIIT) the branch column and filter only repeat the same name.
+  const multiBranch = branches.length > 1;
+  const filtered = !!(q || status || branchId);
 
   const pageHref = (p: number) => {
     const params = new URLSearchParams();
@@ -39,44 +44,36 @@ export default async function RegistryPage(props: PageProps<"/owner/members">) {
       <PageHeader
         title="IEEE registry"
         actions={
-          <ButtonLink href="/owner/imports" variant="outline" pill>
+          <ButtonLink href="/owner/imports" variant="outline" size="sm" pill>
             Import roster
           </ButtonLink>
         }
       />
 
-      <form className="mb-4 flex flex-wrap items-center gap-2 animate-fade-up" method="get">
-        <div className="relative min-w-56 flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-muted" />
-          <Input name="q" defaultValue={q} placeholder="Search number, name or email" className="h-10 rounded-full pl-10" />
-        </div>
-        <div className="w-40">
-          <Select name="status" defaultValue={status ?? ""} className="h-10 rounded-full">
-            <option value="">All statuses</option>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {MEMBERSHIP_STATUS_LABELS[s]}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <div className="w-56">
-          <Select name="branch" defaultValue={branchId ?? ""} className="h-10 rounded-full">
-            <option value="">All branches</option>
-            <option value="unmatched">Unmatched to a branch</option>
-            {branches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.university ?? b.name}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <Button type="submit" variant="secondary" pill className="h-10">
-          Filter
-        </Button>
-      </form>
+      <ListFilters
+        q={q}
+        placeholder="Search name, number or email"
+        selects={[
+          {
+            name: "status",
+            label: "Status",
+            value: status ?? "",
+            options: [{ value: "", label: "All statuses" }, ...STATUSES.map((s) => ({ value: s, label: MEMBERSHIP_STATUS_LABELS[s] }))],
+          },
+          ...(multiBranch
+            ? [
+                {
+                  name: "branch",
+                  label: "Branch",
+                  value: branchId ?? "",
+                  options: [{ value: "", label: "All branches" }, { value: "unmatched", label: "No branch" }, ...branches.map((b) => ({ value: b.id, label: branchShortName(b.name) }))],
+                },
+              ]
+            : []),
+        ]}
+      />
 
-      <Card className="animate-fade-up stagger-1">
+      <Card className="animate-fade-up">
         {result.rows.length ? (
           <>
             <Table>
@@ -88,73 +85,73 @@ export default async function RegistryPage(props: PageProps<"/owner/members">) {
                   <TH>Programme</TH>
                   <TH>Grade</TH>
                   <TH>Status</TH>
-                  <TH>Branch</TH>
+                  {multiBranch ? <TH>Branch</TH> : null}
                   <TH>Account</TH>
-                  <TH>Last seen</TH>
                 </TR>
               </THead>
               <TBody>
-                {result.rows.map(({ member, branchName, branchSlug, account }) => (
-                  <TR key={member.id}>
-                    <TD className="font-mono text-xs text-ink-secondary">{member.memberNumber}</TD>
-                    <TD className="font-semibold">{[member.firstName, member.lastName].filter(Boolean).join(" ") || "—"}</TD>
-                    <TD className="text-ink-secondary">{member.email ?? "—"}</TD>
-                    <TD className="max-w-44 truncate text-ink-secondary" title={member.program ?? undefined}>
-                      {member.program ?? "—"}
-                    </TD>
-                    <TD className="text-ink-secondary">{member.grade ?? "—"}</TD>
-                    <TD>
-                      <Badge color={MEMBERSHIP_STATUS_COLORS[member.status]} dot>
-                        {MEMBERSHIP_STATUS_LABELS[member.status]}
-                      </Badge>
-                    </TD>
-                    <TD>
-                      {branchSlug ? (
-                        <Link href={`/b/${branchSlug}`} className="hover:text-primary-text">
-                          {branchName}
-                        </Link>
-                      ) : (
-                        <span className="text-ink-muted">{member.studentBranchName ?? "—"}</span>
-                      )}
-                    </TD>
-                    <TD>
-                      {account ? (
-                        <Link href={`/u/${account.handle ?? account.id}`} className="font-semibold text-primary-text hover:underline">
-                          Linked
-                        </Link>
-                      ) : (
-                        <span className="text-ink-muted">—</span>
-                      )}
-                    </TD>
-                    <TD className="text-ink-muted">{formatRelative(member.lastSeenAt)}</TD>
-                  </TR>
-                ))}
+                {result.rows.map(({ member, branchName, branchSlug, account }) => {
+                  const name = [member.firstName, member.lastName].filter(Boolean).join(" ") || "—";
+                  return (
+                    <TR key={member.id}>
+                      <TD className="font-mono text-[11.5px] text-ink-secondary">{member.memberNumber}</TD>
+                      <TD className="max-w-[14rem] truncate font-semibold" title={name}>
+                        {name}
+                      </TD>
+                      <TD className="max-w-[16rem] truncate text-ink-secondary" title={member.email ?? undefined}>
+                        {member.email ?? "—"}
+                      </TD>
+                      <TD className="max-w-[12rem] truncate text-ink-secondary" title={member.program ?? undefined}>
+                        {member.program ?? "—"}
+                      </TD>
+                      <TD className="text-ink-secondary" title={member.grade ?? undefined}>
+                        {gradeShort(member.grade) ?? "—"}
+                      </TD>
+                      <TD>
+                        <Badge color={MEMBERSHIP_STATUS_COLORS[member.status]} size="xs" dot>
+                          {MEMBERSHIP_STATUS_LABELS[member.status]}
+                        </Badge>
+                      </TD>
+                      {multiBranch ? (
+                        <TD className="text-ink-secondary">
+                          {branchSlug && branchName ? (
+                            <Link href={`/b/${branchSlug}`} className="hover:text-primary-text">
+                              {branchShortName(branchName)}
+                            </Link>
+                          ) : (
+                            <span className="text-ink-muted">—</span>
+                          )}
+                        </TD>
+                      ) : null}
+                      <TD>
+                        {account ? (
+                          <Link href={`/u/${account.handle ?? account.id}`} className="font-semibold text-primary-text hover:underline">
+                            {account.handle ? `@${account.handle}` : "Linked"}
+                          </Link>
+                        ) : (
+                          <span className="text-ink-muted">—</span>
+                        )}
+                      </TD>
+                    </TR>
+                  );
+                })}
               </TBody>
             </Table>
-            <div className="flex items-center justify-between border-t border-line px-4 py-2.5 text-sm text-ink-secondary">
-              <span>
-                {result.total} members · page {result.page + 1} of {result.pages}
-              </span>
-              <div className="flex gap-2">
-                {result.page > 0 ? (
-                  <ButtonLink href={pageHref(result.page - 1)} variant="outline" size="sm" pill>
-                    Previous
-                  </ButtonLink>
-                ) : null}
-                {result.page + 1 < result.pages ? (
-                  <ButtonLink href={pageHref(result.page + 1)} variant="outline" size="sm" pill>
-                    Next
-                  </ButtonLink>
-                ) : null}
-              </div>
-            </div>
+            <Pager
+              total={result.total}
+              page={result.page}
+              pages={result.pages}
+              prev={result.page > 0 ? pageHref(result.page - 1) : null}
+              next={result.page + 1 < result.pages ? pageHref(result.page + 1) : null}
+              note={result.rows[0]?.member.lastSeenAt ? `roster updated ${formatRelative(result.rows[0].member.lastSeenAt)}` : undefined}
+            />
           </>
         ) : (
           <EmptyState
             icon={<Database />}
-            title={q || status || branchId ? "No members match" : "The registry is empty"}
-            description={q || status || branchId ? "Try a different filter." : "Import the weekly roster to populate it."}
-            action={q || status || branchId ? undefined : <ButtonLink href="/owner/imports">Import roster</ButtonLink>}
+            title={filtered ? "No members match" : "The registry is empty"}
+            description={filtered ? "Try another name or number." : "Import the weekly roster to populate it."}
+            action={filtered ? undefined : <ButtonLink href="/owner/imports">Import roster</ButtonLink>}
           />
         )}
       </Card>

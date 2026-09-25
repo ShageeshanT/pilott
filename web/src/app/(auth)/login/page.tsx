@@ -6,7 +6,7 @@ import { ActionForm, FormError } from "@/components/ui/action-form";
 import { Field } from "@/components/ui/field";
 import { Input, PasswordInput } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { getCurrentUser } from "@/lib/auth";
+import { getSessionUser } from "@/lib/auth";
 import { homeFor } from "@/lib/routing";
 
 export const metadata = { title: "Sign in" };
@@ -14,15 +14,16 @@ export const metadata = { title: "Sign in" };
 export default async function LoginPage(props: PageProps<"/login">) {
   const sp = await props.searchParams;
   const next = typeof sp.next === "string" ? sp.next : "";
-  const me = await getCurrentUser();
+  const me = await getSessionUser();
+  if (me && !me.emailVerifiedAt) redirect("/verify-email");
   if (me) redirect(next.startsWith("/") && !next.startsWith("//") ? next : await homeFor(me));
   return (
     <div>
-      <div className="font-mono text-[11px] uppercase tracking-[0.2em] text-primary-text">Welcome back</div>
-      <h1 className="mt-2 text-[1.75rem]">Sign in</h1>
-      <p className="mt-1 text-sm text-ink-secondary">The SLIIT student branch workspace.</p>
+      <div className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-primary-text">Welcome back</div>
+      <h1 className="mt-1.5 text-[1.6rem]">Sign in</h1>
+      <p className="mt-1 text-[13px] text-ink-secondary">The SLIIT student branch workspace.</p>
 
-      <ActionForm action={signIn} className="mt-6 space-y-4" silent>
+      <ActionForm action={signIn} className="mt-5 space-y-3" silent keepValues>
         <input type="hidden" name="next" value={next} />
         <FormError />
         <Field name="email" label="Email">
@@ -31,12 +32,12 @@ export default async function LoginPage(props: PageProps<"/login">) {
         <Field name="password" label="Password">
           <PasswordInput autoComplete="current-password" placeholder="••••••••" required />
         </Field>
-        <SubmitButton className="mt-1 w-full" variant="gradient" size="lg" pendingText="Signing in…">
+        <SubmitButton className="w-full" variant="gradient" size="lg" pendingText="Signing in…">
           Sign in <ArrowRight />
         </SubmitButton>
       </ActionForm>
 
-      <p className="mt-6 text-sm text-ink-secondary">
+      <p className="mt-5 text-[13px] text-ink-secondary">
         New here?{" "}
         <Link href="/signup" className="font-semibold text-primary-text hover:underline">
           Create an account

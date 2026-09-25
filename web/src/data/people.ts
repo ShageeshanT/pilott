@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, inArray, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import {
   chapters,
@@ -102,7 +102,12 @@ export async function listBranchRoster(
   if (filter.q) {
     const q = `%${filter.q}%`;
     conds.push(
-      or(ilike(ieeeMembers.memberNumber, q), ilike(ieeeMembers.firstName, q), ilike(ieeeMembers.lastName, q), ilike(ieeeMembers.email, q), ilike(ieeeMembers.program, q))!,
+      or(
+        ilike(ieeeMembers.memberNumber, q),
+        ilike(sql`concat_ws(' ', ${ieeeMembers.firstName}, ${ieeeMembers.lastName})`, q),
+        ilike(ieeeMembers.email, q),
+        ilike(ieeeMembers.program, q),
+      )!,
     );
   }
   const where = and(...conds);

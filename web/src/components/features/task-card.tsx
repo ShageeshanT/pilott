@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowRight, CalendarClock, Check, GripVertical, Pencil } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarClock, Check, Pencil } from "lucide-react";
 import { moveTask } from "@/actions/tasks";
 import type { TaskRow } from "@/data/tasks";
 import { Avatar } from "@/components/ui/avatar";
@@ -96,8 +96,8 @@ export function TaskCard({
   return (
     <div
       className={cn(
-        "group relative rounded-xl border border-line bg-surface p-3.5 pl-4 shadow-[var(--shadow-card)] transition-[box-shadow,transform,opacity] duration-200 hover:shadow-[var(--shadow-lift)]",
-        "before:absolute before:bottom-3 before:left-0 before:top-3 before:w-[3px] before:rounded-r-full",
+        "group relative rounded-[var(--radius-card)] border border-line bg-surface px-3 py-2.5 shadow-[var(--shadow-card)] transition-[box-shadow,transform,opacity] duration-200 hover:shadow-[var(--shadow-lift)]",
+        "before:absolute before:bottom-2.5 before:left-0 before:top-2.5 before:w-[3px] before:rounded-r-full",
         PRIORITY_STRIPE[task.priority],
         done && "opacity-60",
         ghost && "opacity-40 scale-[0.98]",
@@ -105,7 +105,6 @@ export function TaskCard({
       )}
     >
       <div className="flex items-start gap-2">
-        {draggable ? <GripVertical className="mt-0.5 size-4 shrink-0 text-line-strong opacity-0 transition-opacity group-hover:opacity-100" /> : null}
         <div className="min-w-0 flex-1">
           <div className={cn("text-[13px] font-semibold leading-snug", done && "line-through text-ink-muted")}>{task.title}</div>
           {task.description ? <p className="mt-1 line-clamp-2 text-xs text-ink-secondary">{task.description}</p> : null}
@@ -125,7 +124,7 @@ export function TaskCard({
         ) : null}
       </div>
       {showStatus || task.priority === "high" || eventTitle || teamName || due ? (
-        <div className="mt-2 flex flex-wrap items-center gap-1">
+        <div className="mt-1.5 flex flex-wrap items-center gap-1">
           {showStatus ? (
             <Badge color={TASK_STATUS_COLORS[task.status]} size="xs" dot>
               {TASK_STATUS_LABELS[task.status]}
@@ -153,7 +152,7 @@ export function TaskCard({
           ) : null}
         </div>
       ) : null}
-      <div className="mt-2 flex items-center justify-between">
+      <div className="mt-1.5 flex items-center justify-between">
         {assignee ? (
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary">
             <Avatar user={assignee} size="xs" /> {fullName(assignee)}

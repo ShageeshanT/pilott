@@ -39,6 +39,11 @@ export type AvatarUser = {
   memberStatus?: string | null;
 };
 
+/** Just the fields an avatar needs, for handing a user row to a client component without the rest of it. */
+export function avatarFields(u: { id: string; firstName: string; lastName: string; avatarUrl: string | null; verifiedAt: Date | null; memberStatus: string }): AvatarUser {
+  return { id: u.id, firstName: u.firstName, lastName: u.lastName, avatarUrl: u.avatarUrl, verifiedAt: u.verifiedAt, memberStatus: u.memberStatus };
+}
+
 export function isPaidUser(u: { isPaid?: boolean | null; memberStatus?: string | null }) {
   return u.isPaid ?? u.memberStatus === "active";
 }

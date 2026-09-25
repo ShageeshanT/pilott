@@ -11,7 +11,7 @@ export function LinkTabs({ items, className }: { items: TabItem[]; className?: s
   const pathname = usePathname();
   const params = useSearchParams();
   return (
-    <nav className={cn("scrollbar-thin mb-4 flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-full border border-line bg-surface p-0.5 shadow-[var(--shadow-card)]", className)} aria-label="Tabs">
+    <nav className={cn("scrollbar-thin mb-3 flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-full border border-line bg-surface p-0.5 shadow-[var(--shadow-card)]", className)} aria-label="Tabs">
       {items.map((item) => {
         let active: boolean;
         if (item.param) {

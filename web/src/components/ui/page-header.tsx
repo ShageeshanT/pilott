@@ -16,10 +16,10 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("mb-4 flex flex-wrap items-end justify-between gap-3 animate-fade-up", className)}>
+    <div className={cn("mb-3 flex flex-wrap items-end justify-between gap-2.5 animate-fade-up", className)}>
       <div className="min-w-0">
         {eyebrow ? <div className="mb-1 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-primary-text">{eyebrow}</div> : null}
-        <h1 className="line-clamp-2 break-words text-[1.35rem] sm:text-[1.55rem]">{title}</h1>
+        <h1 className="line-clamp-2 break-words text-[1.35rem] sm:text-[1.5rem]">{title}</h1>
         {description ? <p className="mt-1 max-w-2xl text-[13px] text-ink-secondary">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -41,7 +41,7 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col items-center justify-center px-6 py-10 text-center", className)}>
+    <div className={cn("flex flex-col items-center justify-center px-5 py-8 text-center", className)}>
       {icon ? <div className="mb-3 flex size-11 items-center justify-center rounded-xl bg-primary-bg text-primary-text [&_svg]:size-5">{icon}</div> : null}
       <h3 className="text-[14px] font-semibold">{title}</h3>
       {description ? <p className="mt-1 max-w-sm text-[12.5px] text-ink-secondary">{description}</p> : null}

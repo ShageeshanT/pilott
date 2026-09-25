@@ -159,6 +159,9 @@ export const users = pgTable(
     verifiedAt: timestamp("verified_at", { withTimezone: true }),
     // Copy of the linked roster row's status so lists can show paid/unpaid without a join.
     memberStatus: membershipStatusEnum("member_status").notNull().default("unknown"),
+    // Set once the person has typed the code we emailed them. Until then the account can only
+    // reach /verify-email, and it is never matched to the IEEE roster.
+    emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
     // Set once the person has seen the welcome / profile step after signing up.
     onboardedAt: timestamp("onboarded_at", { withTimezone: true }),
     isOwner: boolean("is_owner").notNull().default(false),
@@ -180,6 +183,23 @@ export const userAvatars = pgTable("user_avatars", {
   // Base64 of a small (<= 320px) square image; resized in the browser before upload.
   data: text("data").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// One pending email-confirmation code per account. Only a hash of the code is stored.
+export const emailCodes = pgTable("email_codes", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  // The address the code was sent to; a code only confirms that exact address.
+  email: text("email").notNull(),
+  codeHash: text("code_hash").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  // Wrong guesses against this code; it is dead after a handful.
+  attempts: integer("attempts").notNull().default(0),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  // Sends in the current hour, for the resend limit.
+  sendsThisHour: integer("sends_this_hour").notNull().default(1),
+  hourStartedAt: timestamp("hour_started_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const sessions = pgTable(

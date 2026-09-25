@@ -1,10 +1,11 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
+/** Dense data table: one line per row (cells never wrap), scrolls sideways when it has to. */
 export function Table({ className, ...props }: React.TableHTMLAttributes<HTMLTableElement>) {
   return (
     <div className="scrollbar-thin w-full overflow-x-auto">
-      <table className={cn("w-full min-w-[640px] border-collapse text-[13px]", className)} {...props} />
+      <table className={cn("w-full border-collapse whitespace-nowrap text-[12.5px]", className)} {...props} />
     </div>
   );
 }
@@ -14,7 +15,7 @@ export function THead({ className, ...props }: React.HTMLAttributes<HTMLTableSec
 }
 
 export function TH({ className, ...props }: React.ThHTMLAttributes<HTMLTableCellElement>) {
-  return <th className={cn("table-head px-3 py-2 text-left first:pl-4 last:pr-4", className)} {...props} />;
+  return <th className={cn("table-head h-8 px-2.5 text-left first:pl-3.5 last:pr-3.5", className)} {...props} />;
 }
 
 export function TBody({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
@@ -26,5 +27,5 @@ export function TR({ className, ...props }: React.HTMLAttributes<HTMLTableRowEle
 }
 
 export function TD({ className, ...props }: React.TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn("px-3 py-2 align-middle first:pl-4 last:pr-4", className)} {...props} />;
+  return <td className={cn("h-9 px-2.5 py-1 align-middle first:pl-3.5 last:pr-3.5", className)} {...props} />;
 }

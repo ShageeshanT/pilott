@@ -5,6 +5,7 @@ import { changePassword, updateProfile } from "@/actions/profile";
 import { getDb } from "@/db/client";
 import { ieeeMembers } from "@/db/schema";
 import { AvatarUpload } from "@/components/features/avatar-upload";
+import { avatarFields } from "@/components/ui/avatar";
 import { SocialFields } from "@/components/features/social-fields";
 import { ActionForm, FormError } from "@/components/ui/action-form";
 import { ButtonLink } from "@/components/ui/button";
@@ -46,7 +47,7 @@ export default async function ProfilePage(props: PageProps<"/profile">) {
         <div className="space-y-4">
           <Card className="animate-fade-up">
             <CardContent className="flex flex-col items-center gap-3 py-6 text-center">
-              <AvatarUpload user={user} size="xl" />
+              <AvatarUpload user={avatarFields(user)} size="xl" />
               {user.verifiedAt ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-bg px-2.5 py-1 text-[11.5px] font-semibold text-primary-text">
                   <BadgeCheck className="size-3.5" /> Verified{paid && member?.paidThrough ? ` · paid ${member.paidThrough}` : paid ? " · paid" : " · unpaid"}
@@ -96,24 +97,24 @@ export default async function ProfilePage(props: PageProps<"/profile">) {
                       <Input defaultValue={user.handle ?? ""} className="pl-7" pattern="[a-zA-Z0-9-]{3,30}" />
                     </div>
                   </Field>
-                  <Field name="headline" label="One line about you" optional>
+                  <Field name="headline" label="One line about you">
                     <Input defaultValue={user.headline ?? ""} maxLength={120} placeholder="Software Engineering · Publicity team" />
                   </Field>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
-                  <Field name="degreeProgram" label="Programme" optional>
+                  <Field name="degreeProgram" label="Programme">
                     <Input defaultValue={user.degreeProgram ?? ""} placeholder="Software Engineering" />
                   </Field>
-                  <Field name="graduationYear" label="Graduating" optional>
+                  <Field name="graduationYear" label="Graduating">
                     <Input defaultValue={user.graduationYear ?? ""} inputMode="numeric" placeholder="2028" maxLength={4} />
                   </Field>
                 </div>
-                <Field name="bio" label="About" optional>
+                <Field name="bio" label="About">
                   <Textarea defaultValue={user.bio ?? ""} rows={3} maxLength={1500} />
                 </Field>
                 <div className="pt-1">
                   <div className="mb-2 text-[12.5px] font-semibold">Your handles</div>
-                  <SocialFields values={user} />
+                  <SocialFields values={{ linkedinUrl: user.linkedinUrl, githubUrl: user.githubUrl, twitterUrl: user.twitterUrl, instagramUrl: user.instagramUrl, websiteUrl: user.websiteUrl }} />
                 </div>
               </CardContent>
               <CardFooter>

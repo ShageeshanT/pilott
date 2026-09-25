@@ -4,30 +4,44 @@ import { cn } from "@/lib/utils";
 
 const markSizes = { xs: "size-5", sm: "size-7", md: "size-9", lg: "size-12", xl: "size-16" } as const;
 
-/** The paper-plane mark only. */
+// Trimmed brand asset: public/brand/pilott-logo.png is 533×180.
+const LOGO_RATIO = 533 / 180;
+
+/** The paper-plane mark only (collapsed sidebar, phone header). */
 export function LogoMark({ size = "md", className }: { size?: keyof typeof markSizes; className?: string }) {
   return <img src="/brand/pilott-mark.png" alt="" aria-hidden className={cn("shrink-0 select-none object-contain", markSizes[size], className)} draggable={false} />;
 }
 
-/** Mark + wordmark, as in the brand asset. */
-export function Logo({ className, height = 26, href }: { className?: string; height?: number; href?: string }) {
-  const img = <img src="/brand/pilott-logo.png" alt="Pilott" style={{ height }} className={cn("w-auto select-none object-contain", className)} draggable={false} />;
-  if (href) {
-    return (
-      <Link href={href} className="inline-flex items-center" aria-label="Pilott home">
-        {img}
-      </Link>
-    );
-  }
-  return img;
-}
-
-/** Compact lockup: mark + wordmark set in the display font. Used in the sidebar and headers. */
-export function LogoLockup({ href = "/", className, textClassName }: { href?: string; className?: string; textClassName?: string }) {
+/**
+ * The brand logo, mark and wordmark, straight from the asset. `tone="light"` swaps the black
+ * wordmark for a white one on dark backgrounds.
+ */
+export function Logo({
+  className,
+  height = 28,
+  href,
+  tone = "dark",
+}: {
+  className?: string;
+  height?: number;
+  href?: string;
+  tone?: "dark" | "light";
+}) {
+  const img = (
+    <img
+      src={tone === "light" ? "/brand/pilott-logo-light.png" : "/brand/pilott-logo.png"}
+      alt="Pilott"
+      width={Math.round(height * LOGO_RATIO)}
+      height={height}
+      style={{ height, width: "auto" }}
+      className={cn("block shrink-0 select-none", className)}
+      draggable={false}
+    />
+  );
+  if (!href) return img;
   return (
-    <Link href={href} className={cn("inline-flex items-center gap-1.5", className)} aria-label="Pilott home">
-      <LogoMark size="sm" />
-      <span className={cn("font-display text-[1.2rem] font-bold tracking-[-0.03em] text-ink", textClassName)}>Pilott</span>
+    <Link href={href} className="inline-flex shrink-0 items-center" aria-label="Pilott home">
+      {img}
     </Link>
   );
 }

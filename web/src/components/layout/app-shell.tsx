@@ -31,7 +31,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
-import { LogoLockup, LogoMark } from "@/components/ui/logo";
+import { Logo, LogoMark } from "@/components/ui/logo";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -150,7 +150,7 @@ export function AppShell({
               <LogoMark size="sm" />
             </Link>
           ) : (
-            <LogoLockup href="/" />
+            <Logo href="/" height={24} />
           )}
           {!c ? (
             <button type="button" onClick={closeMobile} className="inline-flex size-7 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.06] md:hidden" aria-label="Close menu">
@@ -251,7 +251,7 @@ export function AppShell({
           </Link>
         </header>
         <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
-          <main className={cn("mx-auto w-full px-4 py-5 sm:px-6 lg:px-8 lg:py-6", wide ? "max-w-[1360px]" : "max-w-5xl")}>{children}</main>
+          <main className={cn("mx-auto w-full px-3.5 py-4 sm:px-5 lg:px-6 lg:py-5", wide ? "max-w-[1360px]" : "max-w-6xl")}>{children}</main>
         </div>
       </div>
     </div>

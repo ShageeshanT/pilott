@@ -76,8 +76,16 @@
   --color-chip-amber-bg: #fef3c7;   --color-chip-amber-text: #b45309;
   --color-chip-zinc-bg: #f1f3f8;    --color-chip-zinc-text: #4b5163;
 
-  --radius-card: 0.875rem;
-  --radius-control: 0.625rem;
+  /* Text sizes are pinned in px so the compact root scale below never makes copy too small. */
+  --text-xs: 11px;
+  --text-xs--line-height: 1.45;
+  --text-sm: 12.5px;
+  --text-sm--line-height: 1.5;
+  --text-base: 14px;
+  --text-base--line-height: 1.55;
+
+  --radius-card: 0.75rem;
+  --radius-control: 0.5rem;
   --radius-pill: 999px;
 
   --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 6px 20px -12px rgb(16 24 40 / 0.12);
@@ -128,8 +136,8 @@
   html {
     color-scheme: light;
     scroll-behavior: smooth;
-    /* Compact scale: every rem-based size shrinks with this. */
-    font-size: 15px;
+    /* Compact scale: every rem-based size (spacing, controls) shrinks with this. */
+    font-size: 14px;
   }
   body {
     background: var(--color-canvas);

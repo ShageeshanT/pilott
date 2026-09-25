@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { ArrowRight, Menu, X } from "lucide-react";
-import { LogoLockup } from "@/components/ui/logo";
+import { Logo } from "@/components/ui/logo";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
@@ -32,7 +32,11 @@ export function SiteHeader() {
   return (
     <header className={cn("fixed inset-x-0 top-0 z-40 transition-[background-color,box-shadow,backdrop-filter] duration-300", light || open ? "glass border-b border-line/70 shadow-[var(--shadow-card)]" : "bg-transparent")}>
       <div className="mx-auto flex h-[72px] max-w-6xl items-center gap-6 px-5 sm:px-8">
-        <LogoLockup href="/" textClassName={cn("transition-colors", onDark ? "text-white" : "text-ink")} />
+        {/* Both versions of the logo are stacked and cross-fade as the header changes tone. */}
+        <Link href="/" className="relative inline-flex shrink-0" aria-label="Pilott home">
+          <Logo height={30} className={cn("transition-opacity duration-300", onDark ? "opacity-0" : "opacity-100")} />
+          <Logo height={30} tone="light" className={cn("absolute left-0 top-0 transition-opacity duration-300", onDark ? "opacity-100" : "opacity-0")} />
+        </Link>
         <nav className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-1 md:flex" aria-label="Site">
           {LINKS.map((l) => (
             <a key={l.href} href={l.href} className={cn("rounded-full px-3.5 py-2 text-[15px] font-medium transition-colors", onDark ? "text-white/70 hover:bg-white/10 hover:text-white" : "text-ink-secondary hover:bg-hover hover:text-ink")}>

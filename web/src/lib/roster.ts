@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb, type Db } from "@/db/client";
 import { ieeeMembers, studentBranches, users, type IeeeMember } from "@/db/schema";
 import { graduationYearOf, readRow, type ColumnMapping } from "./csv";
@@ -170,19 +170,67 @@ export async function applyRosterToUser(db: Db, userId: string, member: IeeeMemb
     .where(eq(users.id, userId));
 }
 
-/** Users who typed a member number that now appears in the roster with the same email get verified. */
+/**
+ * After a roster import: link accounts that are not linked yet but now appear in the roster,
+ * either by their confirmed email or by the member number they typed plus the same email.
+ * Unconfirmed sign-ups are never linked, and a roster row is only ever linked to one account.
+ */
 export async function linkAccounts(dbArg?: Db) {
   const db = dbArg ?? (await getDb());
+  const taken = new Set(
+    (await db.select({ id: users.ieeeMemberId }).from(users).where(isNotNull(users.ieeeMemberId))).map((r) => r.id),
+  );
   const candidates = await db
     .select({ userId: users.id, member: ieeeMembers })
     .from(users)
-    .innerJoin(
-      ieeeMembers,
-      and(eq(ieeeMembers.memberNumber, users.ieeeMemberNumber), sql`lower(${ieeeMembers.email}) = lower(${users.email})`),
-    )
-    .where(isNull(users.ieeeMemberId));
-  for (const c of candidates) await applyRosterToUser(db, c.userId, c.member);
-  return candidates.length;
+    .innerJoin(ieeeMembers, sql`lower(${ieeeMembers.email}) = lower(${users.email})`)
+    .where(and(isNull(users.ieeeMemberId), isNotNull(users.emailVerifiedAt)))
+    .orderBy(sql`coalesce(${ieeeMembers.memberNumber} = ${users.ieeeMemberNumber}, false) desc`, sql`(${ieeeMembers.status} = 'active') desc`);
+  const done = new Set<string>();
+  for (const c of candidates) {
+    if (done.has(c.userId) || taken.has(c.member.id)) continue;
+    await applyRosterToUser(db, c.userId, c.member);
+    done.add(c.userId);
+    taken.add(c.member.id);
+  }
+  return done.size;
+}
+
+/** Right after someone confirms their email: find them in the roster by that email. */
+export async function linkByConfirmedEmail(db: Db, user: { id: string; email: string }) {
+  const rows = await db
+    .select()
+    .from(ieeeMembers)
+    .where(sql`lower(${ieeeMembers.email}) = ${user.email.toLowerCase()}`)
+    .orderBy(sql`(${ieeeMembers.status} = 'active') desc`)
+    .limit(5);
+  for (const m of rows) {
+    const [holder] = await db.select({ id: users.id }).from(users).where(eq(users.ieeeMemberId, m.id)).limit(1);
+    if (holder && holder.id !== user.id) continue;
+    await applyRosterToUser(db, user.id, m);
+    return m;
+  }
+  return null;
+}
+
+export type NumberLinkResult = { status: "linked"; member: IeeeMember } | { status: "not-found" | "other-email" | "taken" };
+
+/**
+ * Link by a member number the person typed. The number alone proves nothing (it is printed on
+ * cards and lists), so the roster must have it under this account's confirmed email. A number
+ * that is not on the roster yet is kept, and the next import links it if the email matches.
+ */
+export async function linkByMemberNumber(db: Db, user: { id: string; email: string }, memberNumber: string): Promise<NumberLinkResult> {
+  const [m] = await db.select().from(ieeeMembers).where(eq(ieeeMembers.memberNumber, memberNumber)).limit(1);
+  if (!m) {
+    await db.update(users).set({ ieeeMemberNumber: memberNumber, updatedAt: new Date() }).where(eq(users.id, user.id));
+    return { status: "not-found" };
+  }
+  if (!m.email || m.email.toLowerCase() !== user.email.toLowerCase()) return { status: "other-email" };
+  const [holder] = await db.select({ id: users.id }).from(users).where(eq(users.ieeeMemberId, m.id)).limit(1);
+  if (holder && holder.id !== user.id) return { status: "taken" };
+  await applyRosterToUser(db, user.id, m);
+  return { status: "linked", member: m };
 }
 
 /** Copy the roster status onto every linked account (paid / unpaid can change with each weekly import). */

@@ -75,7 +75,7 @@ export default async function BacklogPage({ params, searchParams }: PageProps<"/
                 const due = dueLabel(task.dueDate);
                 return (
                   <TR key={task.id}>
-                    <TD>
+                    <TD className="max-w-[20rem]">
                       {editable ? (
                         <TaskDialog
                           branchId={branch.id}
@@ -83,15 +83,15 @@ export default async function BacklogPage({ params, searchParams }: PageProps<"/
                           task={task}
                           canDelete
                           trigger={
-                            <button type="button" className={cn("text-left font-semibold hover:text-primary-text", task.status === "done" && "line-through text-ink-muted")}>
+                            <button type="button" className={cn("block max-w-full truncate text-left font-semibold hover:text-primary-text", task.status === "done" && "line-through text-ink-muted")} title={task.title}>
                               {task.title}
                             </button>
                           }
                         />
                       ) : (
-                        <span className={cn("font-semibold", task.status === "done" && "line-through text-ink-muted")}>{task.title}</span>
+                        <span className={cn("block truncate font-semibold", task.status === "done" && "line-through text-ink-muted")} title={task.title}>{task.title}</span>
                       )}
-                      {task.description ? <div className="line-clamp-1 text-xs text-ink-muted">{task.description}</div> : null}
+                      {task.description ? <div className="truncate text-xs text-ink-muted">{task.description}</div> : null}
                     </TD>
                     <TD>
                       <Badge color={TASK_STATUS_COLORS[task.status]} dot>
@@ -103,7 +103,7 @@ export default async function BacklogPage({ params, searchParams }: PageProps<"/
                     </TD>
                     <TD>
                       {assignee ? (
-                        <span className="inline-flex items-center gap-2 text-sm">
+                        <span className="inline-flex items-center gap-1.5">
                           <Avatar user={assignee} size="xs" /> {fullName(assignee)}
                         </span>
                       ) : (
@@ -111,7 +111,7 @@ export default async function BacklogPage({ params, searchParams }: PageProps<"/
                       )}
                     </TD>
                     <TD>
-                      <div className="flex flex-wrap gap-1">
+                      <div className="flex gap-1">
                         {eventTitle ? (
                           <Badge color="zinc" className="max-w-44" title={eventTitle}>
                             {eventTitle}
@@ -125,7 +125,7 @@ export default async function BacklogPage({ params, searchParams }: PageProps<"/
                         {!eventTitle && !teamName ? <span className="text-ink-muted">—</span> : null}
                       </div>
                     </TD>
-                    <TD className={cn("text-sm", due?.tone === "danger" ? "font-semibold text-danger" : due?.tone === "warning" ? "font-semibold text-warning-dark" : "text-ink-muted")}>{due?.text ?? "—"}</TD>
+                    <TD className={cn(due?.tone === "danger" ? "font-semibold text-danger" : due?.tone === "warning" ? "font-semibold text-warning-dark" : "text-ink-muted")}>{due?.text ?? "—"}</TD>
                     <TD className="text-right">{editable ? <MoveButtons taskId={task.id} status={task.status} compact /> : null}</TD>
                   </TR>
                 );

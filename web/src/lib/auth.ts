@@ -41,8 +41,12 @@ export async function destroySession() {
 
 export type CurrentUser = User & { roles: RoleAssignment[] };
 
-/** Cached per request. Never sets cookies, so it is safe in Server Components. */
-export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+/**
+ * The account behind the session cookie, including sign-ups that have not typed their email
+ * code yet. Only the verify-email flow should need this; everything else uses getCurrentUser.
+ * Cached per request. Never sets cookies, so it is safe in Server Components.
+ */
+export const getSessionUser = cache(async (): Promise<CurrentUser | null> => {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
@@ -58,9 +62,16 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   return { ...row.user, roles };
 });
 
+/** The signed-in user. An account still waiting on its email code counts as signed out here. */
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  const user = await getSessionUser();
+  return user?.emailVerifiedAt ? user : null;
+});
+
 export async function requireUser(): Promise<CurrentUser> {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   if (!user) redirect("/login");
+  if (!user.emailVerifiedAt) redirect("/verify-email");
   return user;
 }
 

@@ -17,12 +17,15 @@ export function Field({
   className,
   children,
   optional,
+  hideLabel,
 }: {
   name: string;
   label: React.ReactNode;
   hint?: React.ReactNode;
   className?: string;
   optional?: boolean;
+  /** Keep the label for screen readers only (the placeholder or context says what the field is). */
+  hideLabel?: boolean;
   children: React.ReactNode;
 }) {
   const error = useFieldError(name);
@@ -30,7 +33,7 @@ export function Field({
   const value = React.useMemo(() => ({ name, id, invalid: !!error }), [name, id, error]);
   return (
     <div className={cn("min-w-0", className)}>
-      <Label htmlFor={id} className="flex items-baseline justify-between gap-2">
+      <Label htmlFor={id} className={cn("flex items-baseline justify-between gap-2", hideLabel && "sr-only")}>
         <span>{label}</span>
         {optional ? <span className="text-[10.5px] font-medium text-ink-muted">Optional</span> : null}
       </Label>
