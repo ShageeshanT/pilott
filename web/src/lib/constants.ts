@@ -1,4 +1,4 @@
-import type { EventStatus, EventType, MembershipStatus, Role, ScopeType, TaskPriority, TaskStatus } from "@/db/schema";
+import type { EventStatus, EventType, LeadershipPoll, MembershipStatus, OcStatus, Role, ScopeType, ServiceLetterStatus, TaskPriority, TaskStatus } from "@/db/schema";
 import { chapterShort } from "./utils";
 
 export const CHIP_COLORS = [
@@ -155,6 +155,87 @@ export const EVENT_STATUS_COLORS: Record<EventStatus, ChipColor> = {
   reported: "lime",
   cancelled: "rose",
 };
+
+// ---------- Volunteering ----------
+
+/** Events a volunteer can still join: approved and not over yet. */
+export const OPEN_EVENT_STATUSES: EventStatus[] = ["approved", "planning", "scheduled"];
+/** Events that are over, so they count as past experience and ask for feedback. */
+export const DONE_EVENT_STATUSES: EventStatus[] = ["completed", "reported"];
+
+/** How many organizing committees one person can sit on at a time. Checked when joining through the registry. */
+export const MAX_ACTIVE_OCS = 2;
+
+/** Service letters: one a year, asked for a month ahead, ready in about two weeks. */
+export const SERVICE_LETTER_MIN_ADVANCE_DAYS = 30;
+export const SERVICE_LETTER_DELIVERY_DAYS = 14;
+
+/** Skill tags a volunteer picks in the post-event feedback. */
+export const SKILLS = [
+  "Event Planning",
+  "Project Management",
+  "Leadership",
+  "Public Speaking",
+  "Graphic Design",
+  "Content Writing",
+  "Social Media Marketing",
+  "Photography",
+  "Videography",
+  "Logistics",
+  "Budgeting & Finance",
+  "Sponsorship & Outreach",
+  "Web Development",
+  "Workshop Facilitation",
+  "Team Coordination",
+  "Problem Solving",
+  "Time Management",
+  "Networking",
+  "Documentation",
+  "Hosting & Compering",
+] as const;
+
+/** What a registry volunteer does on an OC, offered as quick picks. Any text is accepted. */
+export const OC_ROLES = ["OC Member", "Coordinator", "Designer", "Photographer", "Registration desk", "Usher", "Compere"] as const;
+
+export const OC_STATUS_LABELS: Record<OcStatus, string> = {
+  invited: "Invited",
+  requested: "Asked to join",
+  registered: "Registered",
+};
+export const OC_STATUS_COLORS: Record<OcStatus, ChipColor> = {
+  invited: "amber",
+  requested: "sky",
+  registered: "mint",
+};
+
+export const SERVICE_LETTER_STATUS_ORDER: ServiceLetterStatus[] = ["pending", "in_progress", "ready", "delivered", "rejected"];
+export const SERVICE_LETTER_STATUS_LABELS: Record<ServiceLetterStatus, string> = {
+  pending: "Pending",
+  in_progress: "In progress",
+  ready: "Ready to collect",
+  delivered: "Delivered",
+  rejected: "Rejected",
+};
+export const SERVICE_LETTER_STATUS_COLORS: Record<ServiceLetterStatus, ChipColor> = {
+  pending: "amber",
+  in_progress: "sky",
+  ready: "mint",
+  delivered: "lime",
+  rejected: "rose",
+};
+
+export const LEADERSHIP_POLL_LABELS: Record<LeadershipPoll, string> = {
+  not_ready: "Not ready yet",
+  team_lead: "Ready to lead a team",
+  event_chair: "Ready to chair an event",
+};
+
+export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"] as const;
+
+/** "March 2026", or just "2026" for a yearly award. */
+export function awardPeriod(month: number | null, year: number) {
+  return month && MONTHS[month - 1] ? `${MONTHS[month - 1]} ${year}` : String(year);
+}
 
 export const TASK_STATUS_ORDER: TaskStatus[] = ["todo", "in_progress", "done"];
 export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {

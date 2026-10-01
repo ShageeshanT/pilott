@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { and, count, eq, inArray } from "drizzle-orm";
 import type { Db } from "../client";
-import { chapterCatalog, chapters, eventChapters, events, ieeeMembers, roleAssignments, studentBranches, tasks, teams, users, type User } from "../schema";
+import { awards, chapterCatalog, chapters, eventChapters, events, eventVolunteers, ieeeMembers, roleAssignments, studentBranches, tasks, teams, users, volunteerFeedback, type User } from "../schema";
 import { chapterDisplayName } from "./catalog";
 import { parseCsv, type ColumnMapping } from "@/lib/csv";
 import { suggestHandle } from "@/lib/handle";
@@ -278,7 +278,50 @@ export async function seedSliitSamples(db: Db, branch: { id: string; university:
     { branchId: b, eventId: null, teamId: null, title: "Welcome new sign-ups this week", status: "todo", priority: "medium", assigneeUserId: sachini.id, dueDate: d(3), createdById: sbAccount.id },
   ]);
 
-  console.log("[pilott] sample committees, teams, events and tasks seeded for /b/sliit");
+  // Volunteering: two people helped at the orientation through the project registry (one verified,
+  // one still to verify), one invitation is waiting, and last month has a Volunteer of the Month.
+  await db.insert(eventVolunteers).values([
+    { branchId: b, eventId: orientation.id, userId: dilini.id, role: "Registration desk", status: "registered", invitedById: sachini.id },
+    { branchId: b, eventId: orientation.id, userId: kavindu.id, role: "Photographer", status: "registered", invitedById: sachini.id },
+    { branchId: b, eventId: workshop.id, userId: sachini.id, role: "Compere", status: "invited", invitedById: ravindu.id },
+  ]);
+  await db.insert(volunteerFeedback).values([
+    {
+      branchId: b,
+      eventId: orientation.id,
+      userId: dilini.id,
+      status: "verified",
+      impactStatement: "Ran the registration desk for 140 freshers, set up the sign-in sheet and handed out the membership leaflets.",
+      skills: ["Team Coordination", "Logistics", "Time Management"],
+      hours: 6,
+      excomComment: "Dilini kept the queue moving all morning and trained two first-years to run the desk next time.",
+      verifiedById: sachini.id,
+      verifiedAt: new Date(now - 9 * day),
+      performanceRating: 5,
+      leadershipPoll: "team_lead",
+    },
+    {
+      branchId: b,
+      eventId: orientation.id,
+      userId: kavindu.id,
+      status: "submitted",
+      impactStatement: "Photographed the whole session and delivered an edited album for the branch page the same evening.",
+      skills: ["Photography", "Social Media Marketing"],
+      hours: 4,
+    },
+  ]);
+  const lastMonth = new Date(now - 30 * day);
+  await db.insert(awards).values({
+    branchId: b,
+    userId: dilini.id,
+    title: "Volunteer of the Month",
+    caption: "For carrying the registration desk at the Freshers' IEEE Orientation and getting two first-years ready to run it.",
+    periodMonth: lastMonth.getMonth() + 1,
+    periodYear: lastMonth.getFullYear(),
+    createdById: sbAccount.id,
+  });
+
+  console.log("[pilott] sample committees, teams, events, tasks and volunteering records seeded for /b/sliit");
 }
 
 export async function branchHasExcom(db: Db, branchId: string) {

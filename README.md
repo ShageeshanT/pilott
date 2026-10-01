@@ -26,9 +26,9 @@ and events with a board that stays simple.
 
 ## What it is
 
-Running a student branch means keeping three things straight: **who is actually a member**,
-**who is doing what**, and **what happened at each event**. Pilott does those three and
-deliberately nothing else.
+Running a student branch means keeping a few things straight: **who is actually a member**,
+**who is doing what**, **what happened at each event**, and **what each volunteer has done**.
+Pilott does those and deliberately nothing else.
 
 Built for the **IEEE Student Branch of SLIIT**, Malabe.
 
@@ -37,6 +37,9 @@ Built for the **IEEE Student Branch of SLIIT**, Malabe.
 | **Verified membership** | The branch uploads the weekly SAMIEEE export (Excel or CSV). New members sign up with their IEEE email and a username, confirm the address with a 6-digit code, and are matched to the roster by that email, so the branch always knows who is a member and who has paid. |
 | **Chapters and teams** | Society chapters and affinity groups, each with its own ExCom, standing teams for the year, and an organizing committee plus teams for every event. |
 | **Events and tasks** | Anyone can propose an event. The ExCom approves it, the committee (Chair, Vice Chair, team leads) plans it on a three-column board, and the post-event report goes to the Section from inside the app. |
+| **Volunteering** | Every member has a record: the committees and teams they sit on, the events they worked on, verified hours and skills. They join an organizing committee from the project registry (two at a time), write feedback when the event is over, and the ExCom verifies it. The record feeds a yearly service letter (PDF) and Volunteer of the Month. |
+
+The app is dark by default. The sun button in the sidebar switches to a light look and remembers the choice.
 
 ---
 
@@ -211,11 +214,11 @@ Everyone sees only what their level needs. A volunteer never has to look at an a
 
 | Role | Sees |
 |---|---|
-| **Volunteer** | Home, Events (and proposing one), Tasks, Teams, People |
+| **Volunteer** | Home, Events (and proposing one), Tasks, Teams, People, and their own volunteering: record, project registry, service letter, awards |
 | **Team member / lead** | …plus the team board; leads also add and remove members |
-| **Event committee** (Chair, Vice Chair, …) | …plus running the event: its committee, teams, board and report |
+| **Event committee** (Chair, Vice Chair, …) | …plus running the event: its committee, teams, volunteers, board and report, and verifying volunteers' feedback |
 | **Chapter ExCom** | …plus chapter approvals, the chapter committee and its teams |
-| **SB ExCom** | …plus the roster, chapter selection, appointments and branch settings |
+| **SB ExCom** | …plus the roster, chapter selection, appointments, service-letter requests, awards and branch settings |
 | **Student Branch account** | Everything, plus the admin console: roster imports, IEEE registry, branch registration, deleting accounts |
 
 Permission logic lives in [`web/src/lib/permissions.ts`](web/src/lib/permissions.ts).

@@ -87,7 +87,7 @@ export function StatCard({
       {hint ? <div className="mt-2 text-[12.5px] text-ink-muted">{hint}</div> : null}
     </>
   );
-  const cls = cn("block rounded-[var(--radius-card)] bg-surface px-5 py-4 animate-fade-up", href && "card-hover", className);
+  const cls = cn("block card bg-surface px-5 py-4 animate-fade-up", href && "card-hover", className);
   if (href) {
     return (
       <Link href={href} className={cls}>

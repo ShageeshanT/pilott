@@ -2,7 +2,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 export function Card({ className, hover, ...props }: React.HTMLAttributes<HTMLDivElement> & { hover?: boolean }) {
-  return <div className={cn("rounded-[var(--radius-card)] bg-surface", hover && "card-hover", className)} {...props} />;
+  return <div className={cn("card bg-surface", hover && "card-hover", className)} {...props} />;
 }
 
 export function CardHeader({

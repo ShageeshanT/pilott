@@ -43,6 +43,13 @@
       "when": 1790770460931,
       "tag": "0005_event_chapters",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1790870944533,
+      "tag": "0006_volunteering",
+      "breakpoints": true
     }
   ]
 }

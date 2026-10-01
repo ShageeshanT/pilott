@@ -40,7 +40,7 @@ export default async function ChaptersPage({ params }: PageProps<"/b/[slug]/chap
                 key={c.chapter.id}
                 href={`${base}/chapters/${c.chapter.slug}`}
                 title={c.catalog.name}
-                className={cn("card-hover flex flex-col justify-between gap-3 rounded-[var(--radius-card)] bg-surface p-3 animate-fade-up", `stagger-${Math.min(i, 8)}`)}
+                className={cn("card-hover flex flex-col justify-between gap-3 card bg-surface p-3 animate-fade-up", `stagger-${Math.min(i, 8)}`)}
               >
                 <div className={cn("flex h-[4.5rem] items-center rounded-2xl px-4", logo ? "bg-plate" : "bg-raised/60")}>
                   {logo ? (

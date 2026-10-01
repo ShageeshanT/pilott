@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Figtree } from "next/font/google";
-import { Toaster } from "sonner";
+import { ThemedToaster, ThemeScript } from "@/components/ui/theme";
+import { THEME_COLOR } from "@/lib/theme";
 import "./globals.css";
 
 // One friendly sans for the whole product; headings are simply heavier.
@@ -23,24 +24,22 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#161617",
-  colorScheme: "dark",
+  themeColor: THEME_COLOR.dark,
+  colorScheme: "dark light",
   width: "device-width",
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${sans.variable} h-full antialiased`}>
+    // ThemeScript may add data-theme="light" before React hydrates, hence suppressHydrationWarning.
+    <html lang="en" data-scroll-behavior="smooth" className={`${sans.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        <ThemeScript />
+      </head>
       <body className="min-h-full flex flex-col">
         {children}
-        <Toaster
-          position="top-right"
-          theme="dark"
-          richColors
-          closeButton
-          toastOptions={{ className: "font-sans !rounded-2xl !shadow-[var(--shadow-pop)] !text-[13px]" }}
-        />
+        <ThemedToaster />
       </body>
     </html>
   );

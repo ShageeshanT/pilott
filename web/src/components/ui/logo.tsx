@@ -13,31 +13,33 @@ export function LogoMark({ size = "md", className }: { size?: keyof typeof markS
 }
 
 /**
- * The brand logo, mark and wordmark, straight from the asset. The app is dark, so the white
- * wordmark is the default; `tone="dark"` is the black one for a light plate.
+ * The brand logo, mark and wordmark, straight from the asset. By default it follows the theme:
+ * the white wordmark on the dark look, the black one on the light look. `tone="light"` pins the
+ * white wordmark (for a panel that is always dark), `tone="dark"` the black one.
  */
 export function Logo({
   className,
   height = 28,
   href,
-  tone = "light",
+  tone = "auto",
 }: {
   className?: string;
   height?: number;
   href?: string;
-  tone?: "dark" | "light";
+  tone?: "auto" | "dark" | "light";
 }) {
-  const img = (
-    <img
-      src={tone === "light" ? "/brand/pilott-logo-light.png" : "/brand/pilott-logo.png"}
-      alt="Pilott"
-      width={Math.round(height * LOGO_RATIO)}
-      height={height}
-      style={{ height, width: "auto" }}
-      className={cn("block shrink-0 select-none", className)}
-      draggable={false}
-    />
+  const image = (src: string, show: string, label = "Pilott") => (
+    <img src={src} alt={label} aria-hidden={label ? undefined : true} width={Math.round(height * LOGO_RATIO)} height={height} style={{ height, width: "auto" }} className={cn("shrink-0 select-none", show, className)} draggable={false} />
   );
+  const img =
+    tone === "auto" ? (
+      <>
+        {image("/brand/pilott-logo-light.png", "block light:hidden")}
+        {image("/brand/pilott-logo.png", "hidden light:block", "")}
+      </>
+    ) : (
+      image(tone === "light" ? "/brand/pilott-logo-light.png" : "/brand/pilott-logo.png", "block")
+    );
   if (!href) return img;
   return (
     <Link href={href} className="inline-flex shrink-0 items-center" aria-label="Pilott home">

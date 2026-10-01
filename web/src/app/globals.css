@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* `light:` styles apply only under <html data-theme="light"> (see the light theme further down). */
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+
 @theme {
   /* Typography: one friendly sans (Figtree) for everything; headings are just heavier. */
   --font-sans: var(--font-sans-face), ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
@@ -148,6 +151,83 @@
   }
 }
 
+/*
+ * Light theme, switched on with <html data-theme="light"> (the toggle in the sidebar). It follows
+ * the IEEE SLIIT volunteer network look: a pale blue-grey page, white cards with a hairline and a
+ * soft shadow, IEEE blue as the one accent, dark slate text. Everything is a token, so the dark
+ * theme above stays the default and nothing else has to know which one is on.
+ */
+html[data-theme="light"] {
+  color-scheme: light;
+
+  --color-primary: #00629b;
+  --color-primary-hover: #00517f;
+  --color-primary-accent: #00629b;
+  --color-primary-text: #00629b;
+  --color-primary-bg: #deedf6;
+  --color-primary-soft: #f0f7fb;
+  --color-primary-ring: #b5d5e8;
+
+  --color-accent: #e07a1f;
+  --color-accent-text: #b45309;
+  --color-accent-bg: #fdecd3;
+  --color-accent-soft: #fff7ec;
+
+  --color-ink: #0b1b27;
+  --color-ink-secondary: #405563;
+  --color-ink-muted: #687b87;
+  --color-canvas: #f4f7f9;
+  --color-surface: #ffffff;
+  --color-raised: #f1f5f8;
+  --color-hover: #f3f7f9;
+  --color-line: #e0e8ed;
+  --color-line-strong: #cbd8df;
+  --color-scrim: #0b1b27;
+  --color-plate: #f4f7f9;
+
+  /* The "-dark" names are the text colour on the tint, so here they really are the dark shade. */
+  --color-success: #0e9f6e;
+  --color-success-dark: #046c4e;
+  --color-success-bg: #d3f4e4;
+  --color-success-soft: #ecfbf4;
+  --color-warning: #d97706;
+  --color-warning-dark: #92400e;
+  --color-warning-bg: #fde9c2;
+  --color-warning-soft: #fff8e6;
+  --color-danger: #dc2626;
+  --color-danger-dark: #b91c1c;
+  --color-danger-bg: #fddede;
+  --color-danger-soft: #fef1f1;
+  --color-purple: #7c3aed;
+  --color-purple-dark: #5b21b6;
+  --color-purple-bg: #ede9fe;
+
+  --color-chip-sky-bg: #e0f0fb;     --color-chip-sky-text: #075985;
+  --color-chip-cyan-bg: #d3f4f8;    --color-chip-cyan-text: #0e7490;
+  --color-chip-orange-bg: #ffe8d1;  --color-chip-orange-text: #c2410c;
+  --color-chip-yellow-bg: #fdf3c0;  --color-chip-yellow-text: #92610a;
+  --color-chip-seafoam-bg: #d2f5ee; --color-chip-seafoam-text: #0f766e;
+  --color-chip-sand-bg: #fbeed2;    --color-chip-sand-text: #92400e;
+  --color-chip-lemon-bg: #f3f6c4;   --color-chip-lemon-text: #636b0b;
+  --color-chip-slate-bg: #e7edf2;   --color-chip-slate-text: #44566a;
+  --color-chip-peach-bg: #ffe3d6;   --color-chip-peach-text: #b3471c;
+  --color-chip-mint-bg: #d5f6e5;    --color-chip-mint-text: #047857;
+  --color-chip-aqua-bg: #d0f5f0;    --color-chip-aqua-text: #0d7468;
+  --color-chip-indigo-bg: #e3e8ff;  --color-chip-indigo-text: #4338ca;
+  --color-chip-magenta-bg: #f9e6fd; --color-chip-magenta-text: #a21caf;
+  --color-chip-purple-bg: #ece8fe;  --color-chip-purple-text: #6d28d9;
+  --color-chip-rose-bg: #ffe3e6;    --color-chip-rose-text: #be123c;
+  --color-chip-lime-bg: #e7f8c9;    --color-chip-lime-text: #4d7c0f;
+  --color-chip-amber-bg: #fdefc4;   --color-chip-amber-text: #a35a07;
+  --color-chip-zinc-bg: #edf1f4;    --color-chip-zinc-text: #52626e;
+
+  /* Cards are a little tighter here, and they sit on the page with a hairline and a soft shadow. */
+  --radius-card: 16px;
+  --shadow-card: 0 0 0 1px var(--color-line), 0 1px 2px rgb(6 31 46 / 0.04), 0 8px 30px -24px rgb(6 31 46 / 0.25);
+  --shadow-lift: 0 18px 44px -28px rgb(6 31 46 / 0.35), 0 4px 12px rgb(6 31 46 / 0.05);
+  --shadow-pop: 0 0 0 1px var(--color-line), 0 30px 80px -24px rgb(6 31 46 / 0.35);
+}
+
 /* Registered so the browser can tween it as a number (used by count-up). */
 @property --count {
   syntax: "<integer>";
@@ -199,6 +279,7 @@
   h4 { font-size: 0.9375rem; font-weight: 600; }
   h5 { font-size: 0.875rem; font-weight: 600; }
   ::selection { background: rgb(26 109 255 / 0.45); color: #fff; }
+  html[data-theme="light"] ::selection { background: #00629b; }
   :focus-visible {
     outline: 2px solid var(--color-primary-text);
     outline-offset: 2px;
@@ -242,6 +323,10 @@
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  /* The pale end of the gradient would wash out on a white page. */
+  [data-theme="light"] & {
+    background-image: linear-gradient(100deg, #00629b 0%, #0a7fc1 55%, #0aa3b5 100%);
+  }
 }
 
 /* The whole mark as a thin line: yellow to cyan. */
@@ -255,7 +340,7 @@
 }
 
 @utility glass {
-  background-color: rgb(22 22 23 / 0.96);
+  background-color: color-mix(in srgb, var(--color-canvas) 94%, transparent);
   backdrop-filter: blur(18px) saturate(1.2);
   -webkit-backdrop-filter: blur(18px) saturate(1.2);
 }
@@ -271,8 +356,27 @@
 
 /* Dotted grid used behind diagrams */
 @utility dot-grid {
-  background-image: radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px);
+  background-image: radial-gradient(color-mix(in srgb, var(--color-ink) 9%, transparent) 1px, transparent 1px);
   background-size: 18px 18px;
+}
+
+/* A surface that sits on the page: the card radius, and in the light theme a hairline and shadow. */
+@utility card {
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+/* A small label over a group of things: "Insights", "Past experiences". Small caps in the light theme. */
+@utility kicker {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--color-ink-muted);
+  [data-theme="light"] & {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
 }
 
 /* A quiet label above a title: "Events", "Wednesday, 1 October". */
@@ -298,6 +402,12 @@
   font-weight: 500;
   color: var(--color-ink-muted);
   white-space: nowrap;
+  [data-theme="light"] & {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
 }
 
 /* A card you can open: it lifts a shade lighter on hover. */

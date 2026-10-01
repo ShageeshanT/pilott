@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { useFieldProps } from "./field-context";
 
 const base =
-  "w-full rounded-[var(--radius-control)] border border-transparent bg-raised px-3.5 text-[13.5px] text-ink placeholder:text-ink-muted transition-[border-color,box-shadow,background-color] duration-200 hover:bg-line-strong/70 focus:border-primary focus:bg-raised focus:outline-none focus:ring-[3px] focus:ring-primary/25 disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-danger aria-[invalid=true]:ring-danger/20";
+  "w-full rounded-[var(--radius-control)] border border-transparent bg-raised px-3.5 text-[13.5px] text-ink placeholder:text-ink-muted transition-[border-color,box-shadow,background-color] duration-200 hover:bg-line-strong/70 focus:border-primary focus:bg-raised focus:outline-none focus:ring-[3px] focus:ring-primary/25 disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-danger aria-[invalid=true]:ring-danger/20 light:border-line-strong light:bg-surface light:hover:border-ink-muted light:hover:bg-surface light:focus:border-primary light:focus:bg-surface light:aria-[invalid=true]:border-danger";
 
 export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
   const p = useFieldProps(props);

@@ -14,7 +14,11 @@ import {
   Building2,
   CalendarDays,
   Database,
+  FileText,
+  FolderOpen,
+  HeartHandshake,
   Home,
+  Inbox,
   KanbanSquare,
   Layers,
   Loader2,
@@ -25,6 +29,7 @@ import {
   Plus,
   Settings,
   ShieldCheck,
+  Trophy,
   Upload,
   UserCircle2,
   Users,
@@ -42,6 +47,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ThemeToggle } from "@/components/ui/theme";
 import { QuickEventDialog } from "@/components/features/quick-event-dialog";
 import { SIDEBAR_COOKIE } from "@/lib/sidebar";
 import { cn, fullName } from "@/lib/utils";
@@ -59,6 +65,11 @@ const ICONS: Record<string, LucideIcon> = {
   database: Database,
   user: UserCircle2,
   shield: ShieldCheck,
+  heart: HeartHandshake,
+  folder: FolderOpen,
+  letter: FileText,
+  trophy: Trophy,
+  inbox: Inbox,
 };
 
 export type NavItem = { href: string; label: string; icon: keyof typeof ICONS; exact?: boolean; badge?: number };
@@ -139,7 +150,7 @@ export function AppShell({
 
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col bg-surface transition-[transform,width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] md:static md:translate-x-0 max-md:rounded-r-[28px]",
+          "fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col bg-surface light:shadow-[1px_0_0_var(--color-line)] transition-[transform,width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] md:static md:translate-x-0 max-md:rounded-r-[28px]",
           c ? "cursor-pointer md:w-[64px]" : "md:w-[244px]",
           mobileOpen ? "translate-x-0" : "-translate-x-full",
         )}
@@ -208,6 +219,7 @@ export function AppShell({
               <PanelLeftOpen className="size-4" />
             </button>
           ) : null}
+          {c ? <ThemeToggle /> : null}
           <DropdownMenu>
             <DropdownMenuTrigger
               className={cn("flex min-w-0 items-center gap-2.5 rounded-2xl text-left transition-colors hover:bg-raised", c ? "p-1" : "flex-1 px-2 py-2")}
@@ -253,6 +265,7 @@ export function AppShell({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          {!c ? <ThemeToggle /> : null}
           {!c ? (
             <button
               type="button"
@@ -301,7 +314,7 @@ export function AppShell({
 
 function Divider({ collapsed, label }: { collapsed: boolean; label?: string }) {
   if (collapsed || !label) return <div className="mx-4 my-3 h-px bg-line-strong/60" />;
-  return <p className="caption mt-5 px-6 pb-1.5 text-ink-muted">{label}</p>;
+  return <p className="caption mt-5 px-6 pb-1.5 text-ink-muted light:text-[11px] light:font-semibold light:uppercase light:tracking-[0.12em]">{label}</p>;
 }
 
 function SideLink({ item, active, collapsed, onClick }: { item: NavItem; active: boolean; collapsed: boolean; onClick: () => void }) {
@@ -314,11 +327,11 @@ function SideLink({ item, active, collapsed, onClick }: { item: NavItem; active:
       aria-current={active ? "page" : undefined}
       className={cn(
         "group/link relative flex items-center gap-3 rounded-xl text-[14px] font-medium transition-colors duration-200",
-        active ? "bg-raised text-ink" : "text-ink-secondary hover:bg-raised/60 hover:text-ink",
+        active ? "bg-raised text-ink light:bg-primary-soft light:text-primary-text" : "text-ink-secondary hover:bg-raised/60 hover:text-ink",
         collapsed ? "mx-auto size-10 justify-center" : "w-full px-3 py-2",
       )}
     >
-      <Icon className={cn("size-[18px] shrink-0 transition-colors", active ? "text-ink" : "text-ink-muted group-hover/link:text-ink-secondary")} strokeWidth={1.75} />
+      <Icon className={cn("size-[18px] shrink-0 transition-colors", active ? "text-ink light:text-primary-text" : "text-ink-muted group-hover/link:text-ink-secondary")} strokeWidth={1.75} />
       {!collapsed ? <span className="flex-1 truncate">{item.label}</span> : null}
       {item.badge ? (
         collapsed ? (

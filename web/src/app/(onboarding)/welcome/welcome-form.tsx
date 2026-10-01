@@ -25,7 +25,7 @@ type Values = {
   websiteUrl: string | null;
 };
 
-const card = "rounded-[var(--radius-card)] bg-surface p-4";
+const card = "card bg-surface p-4";
 
 /**
  * The step right after the email is confirmed: the IEEE member number first (skipped when the

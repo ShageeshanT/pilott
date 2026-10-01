@@ -4,6 +4,7 @@ import * as React from "react";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { Logo } from "@/components/ui/logo";
+import { ThemeToggle } from "@/components/ui/theme";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
@@ -36,6 +37,7 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="ml-auto hidden items-center gap-2 md:flex">
+          <ThemeToggle />
           <ButtonLink href="/login" variant="outline" size="lg">
             Sign in
           </ButtonLink>
@@ -43,7 +45,8 @@ export function SiteHeader() {
             Get started <ArrowRight />
           </ButtonLink>
         </div>
-        <button type="button" onClick={() => setOpen((o) => !o)} className="ml-auto flex size-10 items-center justify-center rounded-full bg-surface text-ink md:hidden" aria-label="Menu" aria-expanded={open}>
+        <ThemeToggle className="ml-auto md:hidden" />
+        <button type="button" onClick={() => setOpen((o) => !o)} className="flex size-10 items-center justify-center rounded-full bg-surface text-ink md:hidden" aria-label="Menu" aria-expanded={open}>
           {open ? <X className="size-5" /> : <Menu className="size-5" />}
         </button>
       </div>

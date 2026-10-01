@@ -13,7 +13,8 @@ const LOGOS: { src: string; alt: string; h: string }[] = [
 
 /**
  * Infinite, pause-on-hover carousel of the branch and chapter logos. Pure CSS animation.
- * The artwork was drawn for white paper, so on the dark page it is shown as light line art.
+ * The artwork was drawn for white paper, so on the dark page it is shown as light line art
+ * and on the light page as it is, in grey.
  */
 export function LogoMarquee({ className }: { className?: string }) {
   const track = [...LOGOS, ...LOGOS];
@@ -21,7 +22,7 @@ export function LogoMarquee({ className }: { className?: string }) {
     <div className={cn("relative overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_10%,black_90%,transparent)]", className)}>
       <div className="flex w-max animate-marquee items-center gap-12 pr-12 hover:[animation-play-state:paused] md:gap-16 md:pr-16">
         {track.map((l, i) => (
-          <img key={`${l.src}-${i}`} src={l.src} alt={i < LOGOS.length ? l.alt : ""} aria-hidden={i >= LOGOS.length} className={cn("w-auto shrink-0 select-none object-contain opacity-55 transition-opacity duration-300 [filter:grayscale(1)_invert(1)_brightness(1.3)] hover:opacity-90", l.h)} draggable={false} loading="lazy" />
+          <img key={`${l.src}-${i}`} src={l.src} alt={i < LOGOS.length ? l.alt : ""} aria-hidden={i >= LOGOS.length} className={cn("w-auto shrink-0 select-none object-contain opacity-55 transition-opacity duration-300 [filter:grayscale(1)_invert(1)_brightness(1.3)] light:[filter:grayscale(1)] hover:opacity-90", l.h)} draggable={false} loading="lazy" />
         ))}
       </div>
     </div>

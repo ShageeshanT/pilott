@@ -52,7 +52,7 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/b
             const approvable = event.status === "proposed" && canApproveEvent(user, scope);
             const reportable = event.status === "completed" && canManageEvent(user, scope);
             return (
-              <article key={event.id} className={cn("flex flex-col rounded-[var(--radius-card)] bg-surface p-4 animate-fade-up", `stagger-${Math.min(i, 8)}`)}>
+              <article key={event.id} className={cn("flex flex-col card bg-surface p-4 animate-fade-up", `stagger-${Math.min(i, 8)}`)}>
                 <Link href={`${base}/events/${event.id}`} className="card-hover flex items-start gap-3.5 rounded-[var(--radius-control)]">
                   <DateTile date={event.startsAt} tone={hot ? "hot" : event.status === "proposed" ? "warm" : "idle"} />
                   <div className="min-w-0 flex-1">

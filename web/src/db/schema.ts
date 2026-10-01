@@ -46,6 +46,13 @@ export const eventStatusEnum = pgEnum("event_status", [
 export const taskStatusEnum = pgEnum("task_status", ["todo", "in_progress", "done"]);
 export const taskPriorityEnum = pgEnum("task_priority", ["low", "medium", "high"]);
 export const importStatusEnum = pgEnum("import_status", ["pending", "completed", "failed"]);
+// A volunteer's seat on an event's organizing committee, when it came through the project registry:
+// "invited" by the organisers (the volunteer confirms), "requested" by the volunteer (the organisers
+// confirm), "registered" once both agree. Backing out deletes the row.
+export const ocStatusEnum = pgEnum("oc_status", ["invited", "requested", "registered"]);
+export const feedbackStatusEnum = pgEnum("feedback_status", ["submitted", "verified"]);
+export const leadershipPollEnum = pgEnum("leadership_poll", ["not_ready", "team_lead", "event_chair"]);
+export const serviceLetterStatusEnum = pgEnum("service_letter_status", ["pending", "in_progress", "ready", "delivered", "rejected"]);
 
 export type Role = (typeof roleEnum.enumValues)[number];
 export type ScopeType = (typeof scopeTypeEnum.enumValues)[number];
@@ -55,6 +62,10 @@ export type EventType = (typeof eventTypeEnum.enumValues)[number];
 export type EventStatus = (typeof eventStatusEnum.enumValues)[number];
 export type TaskStatus = (typeof taskStatusEnum.enumValues)[number];
 export type TaskPriority = (typeof taskPriorityEnum.enumValues)[number];
+export type OcStatus = (typeof ocStatusEnum.enumValues)[number];
+export type FeedbackStatus = (typeof feedbackStatusEnum.enumValues)[number];
+export type LeadershipPoll = (typeof leadershipPollEnum.enumValues)[number];
+export type ServiceLetterStatus = (typeof serviceLetterStatusEnum.enumValues)[number];
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -374,6 +385,115 @@ export const tasks = pgTable(
   ],
 );
 
+// ---------- Volunteering ----------
+// A person's volunteering record is read from what already exists (event committee seats and
+// event teams in role_assignments) plus the seats below, which come through the project registry.
+export const eventVolunteers = pgTable(
+  "event_volunteers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    branchId: uuid("branch_id")
+      .notNull()
+      .references(() => studentBranches.id, { onDelete: "cascade" }),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    // What they do on the OC, in the organisers' words: "OC Member", "Photographer", "Usher".
+    role: text("role").notNull().default("OC Member"),
+    status: ocStatusEnum("status").notNull().default("invited"),
+    // The volunteer's line when asking to join ("I can help with design").
+    note: text("note"),
+    invitedById: uuid("invited_by_id").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("event_volunteers_event_user_idx").on(t.eventId, t.userId),
+    index("event_volunteers_user_idx").on(t.userId),
+    index("event_volunteers_branch_status_idx").on(t.branchId, t.status),
+  ],
+);
+
+// What a volunteer writes after an event is over, and the ExCom's word on it. One per person per event.
+export const volunteerFeedback = pgTable(
+  "volunteer_feedback",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    branchId: uuid("branch_id")
+      .notNull()
+      .references(() => studentBranches.id, { onDelete: "cascade" }),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    status: feedbackStatusEnum("status").notNull().default("submitted"),
+    impactStatement: text("impact_statement").notNull(),
+    skills: jsonb("skills").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    // Self-reported, then confirmed (or corrected) when the feedback is verified.
+    hours: integer("hours").notNull(),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
+    // Shown on the volunteer's record once verified.
+    excomComment: text("excom_comment"),
+    verifiedById: uuid("verified_by_id").references(() => users.id, { onDelete: "set null" }),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    // Private to the ExCom: never selected for the volunteer's own pages.
+    performanceRating: integer("performance_rating"),
+    leadershipPoll: leadershipPollEnum("leadership_poll"),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("volunteer_feedback_event_user_idx").on(t.eventId, t.userId), index("volunteer_feedback_user_idx").on(t.userId)],
+);
+
+export const serviceLetterRequests = pgTable(
+  "service_letter_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    branchId: uuid("branch_id")
+      .notNull()
+      .references(() => studentBranches.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    year: integer("year").notNull(),
+    status: serviceLetterStatusEnum("status").notNull().default("pending"),
+    neededBy: date("needed_by").notNull(),
+    estimatedDelivery: date("estimated_delivery").notNull(),
+    // The completed events the letter should cover.
+    eventIds: jsonb("event_ids").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    note: text("note"),
+    // Internal note from the ExCom; the volunteer only sees it when the request is rejected.
+    adminNote: text("admin_note"),
+    processedById: uuid("processed_by_id").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("service_letters_user_year_idx").on(t.branchId, t.userId, t.year), index("service_letters_branch_status_idx").on(t.branchId, t.status)],
+);
+
+export const awards = pgTable(
+  "awards",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    branchId: uuid("branch_id")
+      .notNull()
+      .references(() => studentBranches.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull().default("Volunteer of the Month"),
+    caption: text("caption").notNull(),
+    // 1-12, or null for a yearly award.
+    periodMonth: integer("period_month"),
+    periodYear: integer("period_year").notNull(),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("awards_branch_idx").on(t.branchId, t.periodYear), index("awards_user_idx").on(t.userId)],
+);
+
 // ---------- Activity ----------
 export const activityLog = pgTable(
   "activity_log",
@@ -404,3 +524,7 @@ export type Team = typeof teams.$inferSelect;
 export type RoleAssignment = typeof roleAssignments.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
 export type Activity = typeof activityLog.$inferSelect;
+export type EventVolunteer = typeof eventVolunteers.$inferSelect;
+export type VolunteerFeedback = typeof volunteerFeedback.$inferSelect;
+export type ServiceLetterRequest = typeof serviceLetterRequests.$inferSelect;
+export type Award = typeof awards.$inferSelect;

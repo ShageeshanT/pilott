@@ -15,6 +15,26 @@ const SETUP_IN_BUILD = !!process.env.VERCEL;
 
 declare global {
   var __pilottDb: Promise<Db> | undefined;
+  var __pilottMigrations: string | undefined;
+}
+
+function usesPostgres() {
+  return /^postgres(ql)?:\/\//i.test(process.env.DATABASE_URL?.trim() ?? "");
+}
+
+/** Changes whenever a migration is added: the journal lists them all. */
+function migrationStamp() {
+  try {
+    return String(fs.statSync(path.join(MIGRATIONS, "meta", "_journal.json")).mtimeMs);
+  } catch {
+    return "";
+  }
+}
+
+/** Runs any migrations the open connection has not seen yet. */
+async function migrateOpen(db: Db) {
+  const { migrate } = usesPostgres() ? await import("drizzle-orm/postgres-js/migrator") : await import("drizzle-orm/pglite/migrator");
+  await (migrate as (db: Db, config: { migrationsFolder: string }) => Promise<void>)(db, { migrationsFolder: MIGRATIONS });
 }
 
 async function connect(setup: boolean): Promise<Db> {
@@ -70,10 +90,27 @@ async function open(setup: boolean): Promise<Db> {
 /** Lazily connects once per process; also migrates and bootstraps, unless the build already did. */
 export function getDb(): Promise<Db> {
   if (!globalThis.__pilottDb) {
+    globalThis.__pilottMigrations = migrationStamp();
     globalThis.__pilottDb = open(!SETUP_IN_BUILD).catch((err) => {
       globalThis.__pilottDb = undefined;
       throw err;
     });
+  } else if (process.env.NODE_ENV === "development") {
+    // Hot reload keeps the connection across code changes, so a migration added while `next dev`
+    // is running would never be applied and every query on a new table would fail until someone
+    // restarted the server. Apply it on the next query instead.
+    const stamp = migrationStamp();
+    if (globalThis.__pilottMigrations !== stamp) {
+      globalThis.__pilottMigrations = stamp;
+      globalThis.__pilottDb = globalThis.__pilottDb.then(async (db) => {
+        try {
+          await migrateOpen(db);
+        } catch (err) {
+          console.error("[pilott] could not apply new migrations to the running database; restart the dev server", err);
+        }
+        return db;
+      });
+    }
   }
   return globalThis.__pilottDb;
 }

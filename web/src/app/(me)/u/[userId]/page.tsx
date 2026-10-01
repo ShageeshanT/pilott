@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Award, BadgeCheck, CalendarDays, Mail, Rocket, ShieldCheck, Star, Users } from "lucide-react";
+import { Award, BadgeCheck, CalendarDays, HeartHandshake, Mail, Rocket, ShieldCheck, Star, Users } from "lucide-react";
 import { getUserProfile } from "@/data/people";
+import { getVolunteerRecord } from "@/data/volunteering";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -9,14 +10,18 @@ import { Card } from "@/components/ui/card";
 import { GitHubIcon, GlobeIcon, InstagramIcon, LinkedInIcon, XIcon } from "@/components/ui/social-icons";
 import { requireUser } from "@/lib/auth";
 import { describeRole, EVENT_STATUS_COLORS, EVENT_STATUS_LABELS } from "@/lib/constants";
-import { formatDate, fullName } from "@/lib/utils";
+import { formatDate, fullName, pluralize } from "@/lib/utils";
 
 export default async function PublicProfilePage(props: PageProps<"/u/[userId]">) {
   const me = await requireUser();
   const { userId } = await props.params;
   const profile = await getUserProfile(userId);
   if (!profile) notFound();
-  const { user, member, roles, ledEvents, stats } = profile;
+  const { user, member, roles, ledEvents, stats, branches } = profile;
+  // The volunteering record across every branch the person is in. Only verified work shows hours and skills.
+  const record = await getVolunteerRecord(user.id);
+  const experiences = [...record.active, ...record.past];
+  const slugOf = new Map(branches.map((b) => [b.id, b.slug]));
   const paid = user.memberStatus === "active";
   const verified = !!user.verifiedAt;
 
@@ -101,6 +106,62 @@ export default async function PublicProfilePage(props: PageProps<"/u/[userId]">)
           </div>
         </div>
       </Card>
+
+      {experiences.length || record.awards.length ? (
+        <Card className="mt-4 animate-fade-up stagger-1">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pb-1 pt-3.5">
+            <span className="text-[14px] font-semibold">Volunteering</span>
+            <span className="text-[12.5px] text-ink-muted">
+              {[
+                pluralize(record.past.length, "event"),
+                record.insights.totalHours ? `${pluralize(record.insights.totalHours, "verified hour")}` : null,
+                record.awards.length ? pluralize(record.awards.length, "award") : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </div>
+          {record.insights.skills.length || record.awards.length ? (
+            <div className="flex flex-wrap gap-1.5 px-4 pb-2 pt-1.5">
+              {record.awards.map((a) => (
+                <Badge key={a.id} color="amber" size="xs">
+                  <Award /> {a.title}
+                </Badge>
+              ))}
+              {record.insights.skills.map((s) => (
+                <Badge key={s} color="cyan" size="xs">
+                  {s}
+                </Badge>
+              ))}
+            </div>
+          ) : null}
+          <div className="divide-y divide-line">
+            {experiences.map((e) => {
+              const slug = slugOf.get(e.event.branchId);
+              const over = e.event.status === "completed" || e.event.status === "reported";
+              return (
+                <div key={e.event.id} className="flex items-center gap-3 px-4 py-2.5 text-[13px]">
+                  <HeartHandshake className="size-4 shrink-0 text-ink-muted" />
+                  <span className="min-w-0 flex-1 truncate">
+                    {slug ? (
+                      <Link href={`/b/${slug}/events/${e.event.id}`} className="font-semibold hover:text-primary-text">
+                        {e.event.title}
+                      </Link>
+                    ) : (
+                      <span className="font-semibold">{e.event.title}</span>
+                    )}
+                    <span className="text-ink-muted"> · {e.role}</span>
+                  </span>
+                  <span className="shrink-0 text-[12px] text-ink-muted">{formatDate(e.event.startsAt, "d MMM yyyy")}</span>
+                  <Badge color={e.feedback?.status === "verified" ? "mint" : over ? "zinc" : "sky"} size="xs">
+                    {e.feedback?.status === "verified" ? `Verified · ${e.feedback.hours} h` : over ? "Completed" : "Active"}
+                  </Badge>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      ) : null}
 
       {ledEvents.length ? (
         <Card className="mt-4 animate-fade-up stagger-1">

@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { chapters, eventChapters, events, roleAssignments, tasks, teams, users, type Event, type EventStatus, type Role, type Team } from "@/db/schema";
+import { chapters, eventChapters, events, eventVolunteers, roleAssignments, tasks, teams, users, type Event, type EventStatus, type Role, type Team } from "@/db/schema";
 import { publicUserColumns, type PublicUser } from "./people";
 
 const eventId = sql`${events}.${sql.identifier("id")}`;
@@ -10,14 +10,17 @@ const eventFirstChapter = sql`${events}.${sql.identifier("chapter_id")}`;
  * Names of the chapters organising an event, its first chapter first; empty for a branch-wide
  * event. Drivers hand json back either parsed or as text, so both are accepted.
  */
-const chapterNames = sql<string[]>`(select coalesce(json_agg(c.name order by (c.id = ${eventFirstChapter}) desc, c.name), '[]'::json) from ${eventChapters} ec join ${chapters} c on c.id = ec.chapter_id where ec.event_id = ${eventId})`.mapWith(
+export const chapterNames = sql<string[]>`(select coalesce(json_agg(c.name order by (c.id = ${eventFirstChapter}) desc, c.name), '[]'::json) from ${eventChapters} ec join ${chapters} c on c.id = ec.chapter_id where ec.event_id = ${eventId})`.mapWith(
   (v: unknown) => (typeof v === "string" ? JSON.parse(v) : v) as string[],
 );
 
 /** Ids of the chapters organising an event, first chapter first. Used to decide who may approve it. */
-const chapterIds = sql<string[]>`(select coalesce(json_agg(ec.chapter_id order by (ec.chapter_id = ${eventFirstChapter}) desc), '[]'::json) from ${eventChapters} ec where ec.event_id = ${eventId})`.mapWith(
+export const chapterIds = sql<string[]>`(select coalesce(json_agg(ec.chapter_id order by (ec.chapter_id = ${eventFirstChapter}) desc), '[]'::json) from ${eventChapters} ec where ec.event_id = ${eventId})`.mapWith(
   (v: unknown) => (typeof v === "string" ? JSON.parse(v) : v) as string[],
 );
+
+/** Everyone on the event's committee or teams, plus the volunteers who registered through the registry. */
+export const ocSize = sql<number>`(select count(*)::int from (select ra.user_id from ${roleAssignments} ra left join ${teams} t on t.id = ra.scope_id and ra.scope_type = 'team' where (ra.scope_type = 'event' and ra.scope_id = ${eventId}) or t.event_id = ${eventId} union select ev.user_id from ${eventVolunteers} ev where ev.event_id = ${eventId} and ev.status = 'registered') oc)`;
 
 export type EventListRow = {
   event: Event;
@@ -27,7 +30,7 @@ export type EventListRow = {
   chapterIds: string[];
   taskTotal: number;
   taskDone: number;
-  /** Everyone on the organizing committee or one of the event's teams. */
+  /** Everyone on the organizing committee, one of the event's teams, or registered as a volunteer. */
   ocSize: number;
 };
 
@@ -49,7 +52,7 @@ export async function listEvents(
       chapterIds,
       taskTotal: sql<number>`(select count(*)::int from ${tasks} where ${tasks.eventId} = ${events.id})`,
       taskDone: sql<number>`(select count(*)::int from ${tasks} where ${tasks.eventId} = ${events.id} and ${tasks.status} = 'done')`,
-      ocSize: sql<number>`(select count(distinct ra.user_id)::int from ${roleAssignments} ra left join ${teams} t on t.id = ra.scope_id and ra.scope_type = 'team' where (ra.scope_type = 'event' and ra.scope_id = ${events.id}) or t.event_id = ${events.id})`,
+      ocSize,
     })
     .from(events)
     .leftJoin(users, eq(users.id, events.leadUserId))

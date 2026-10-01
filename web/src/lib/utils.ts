@@ -44,6 +44,11 @@ export function formatRelative(d: Date | string | null | undefined) {
   return formatDistanceToNow(date, { addSuffix: true });
 }
 
+/** For yyyy-mm-dd date columns: formatted as that calendar day, wherever the server or reader is. */
+export function formatDay(d: string | null | undefined, fmt = "d MMM yyyy") {
+  return d ? formatDate(`${d.slice(0, 10)}T00:00:00`, fmt) : "—";
+}
+
 /** For yyyy-mm-dd date columns. */
 export function dueLabel(d: string | null | undefined) {
   if (!d) return null;

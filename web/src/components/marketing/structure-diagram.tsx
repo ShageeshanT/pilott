@@ -41,15 +41,15 @@ const EDGES: [string, string][] = [
   ["program", "tasks"],
 ];
 
-// Every box is the same dark plate; the outline colour says what kind of thing it is.
+// Each kind of box takes its tint from the theme tokens, so the diagram reads in the dark and the light look.
 const STYLE: Record<Node["kind"], { fill: string; stroke: string; text: string; sub: string }> = {
-  root: { fill: "#f2f3f5", stroke: "#f2f3f5", text: "#161617", sub: "#55585e" },
-  excom: { fill: "#262a4a", stroke: "#262a4a", text: "#c9d0ff", sub: "#9aa4ff" },
-  chapter: { fill: "#2e2f32", stroke: "#2e2f32", text: "#f2f3f5", sub: "#8b8f96" },
-  team: { fill: "#1c2c45", stroke: "#1c2c45", text: "#a9c6ff", sub: "#6fa5ff" },
-  event: { fill: "#3b2a1e", stroke: "#3b2a1e", text: "#ffc08a", sub: "#ffab66" },
-  oc: { fill: "#173537", stroke: "#173537", text: "#9af3eb", sub: "#5fe6dc" },
-  task: { fill: "#1a6dff", stroke: "#1a6dff", text: "#fff", sub: "rgba(255,255,255,.8)" },
+  root: { fill: "var(--color-ink)", stroke: "var(--color-ink)", text: "var(--color-canvas)", sub: "var(--color-ink-muted)" },
+  excom: { fill: "var(--color-chip-indigo-bg)", stroke: "var(--color-chip-indigo-bg)", text: "var(--color-chip-indigo-text)", sub: "var(--color-chip-indigo-text)" },
+  chapter: { fill: "var(--color-raised)", stroke: "var(--color-line-strong)", text: "var(--color-ink)", sub: "var(--color-ink-muted)" },
+  team: { fill: "var(--color-primary-bg)", stroke: "var(--color-primary-bg)", text: "var(--color-primary-text)", sub: "var(--color-primary-text)" },
+  event: { fill: "var(--color-chip-orange-bg)", stroke: "var(--color-chip-orange-bg)", text: "var(--color-chip-orange-text)", sub: "var(--color-chip-orange-text)" },
+  oc: { fill: "var(--color-chip-cyan-bg)", stroke: "var(--color-chip-cyan-bg)", text: "var(--color-chip-cyan-text)", sub: "var(--color-chip-cyan-text)" },
+  task: { fill: "var(--color-primary)", stroke: "var(--color-primary)", text: "#fff", sub: "rgba(255,255,255,.8)" },
 };
 
 const H = 46;
@@ -69,7 +69,7 @@ export function StructureDiagram() {
     <div className="dot-grid scrollbar-thin overflow-x-auto rounded-[32px] bg-surface p-4 md:p-8">
       <svg viewBox="0 0 960 520" className="mx-auto h-auto w-full min-w-[640px] max-w-[980px]" role="img" aria-labelledby="structure-title">
         <title id="structure-title">How a branch is organised in Pilott: the Student Branch account, its ExCom and standing teams, chapters with their own ExCom, events with an organizing committee and teams, and tasks.</title>
-        <g fill="none" stroke="#4a4c52" strokeWidth="1.6" strokeLinecap="round">
+        <g fill="none" stroke="var(--color-line-strong)" strokeWidth="1.6" strokeLinecap="round">
           {EDGES.map(([a, b]) => (
             <path key={`${a}-${b}`} d={path(byId[a], byId[b])} strokeDasharray={b === "tasks" || a === "event" ? "1 7" : undefined} className={a === "event" || b === "tasks" ? "animate-dash" : undefined} />
           ))}
@@ -93,11 +93,11 @@ export function StructureDiagram() {
       </svg>
       <div className="caption mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 text-ink-muted">
         <Legend color="bg-ink" label="Student Branch" />
-        <Legend color="bg-[#9aa4ff]" label="SB ExCom" />
+        <Legend color="bg-chip-indigo-text" label="SB ExCom" />
         <Legend color="bg-line-strong" label="Chapters, each with an ExCom" />
         <Legend color="bg-brand-orange" label="Events" />
         <Legend color="bg-brand-cyan" label="Organizing committee" />
-        <Legend color="bg-[#6fa5ff]" label="Teams (lead + members)" />
+        <Legend color="bg-primary-text" label="Teams (lead + members)" />
         <Legend color="bg-primary" label="Tasks" />
       </div>
     </div>

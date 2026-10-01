@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 import { Logo } from "@/components/ui/logo";
+import { ThemeToggle } from "@/components/ui/theme";
 
 /**
  * Sign-in, sign-up and the email code: the illustration on the left (wide screens), the form on
@@ -14,7 +15,7 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
           <img src="/brand/auth-hero.webp" alt="" aria-hidden className="absolute inset-0 size-full object-cover object-[50%_40%] animate-fade-in" draggable={false} fetchPriority="high" />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-[#0a0d18] via-[#0a0d18]/70 to-transparent" />
           <div className="absolute left-8 top-8">
-            <Logo href="/" height={28} />
+            <Logo href="/" height={28} tone="light" />
           </div>
           <div className="absolute inset-x-8 bottom-8 max-w-md">
             <p className="text-[1.9rem] font-semibold leading-[1.1] tracking-[-0.03em] text-white">
@@ -25,7 +26,8 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
         </div>
       </aside>
 
-      <main className="scrollbar-thin flex min-w-0 flex-1 flex-col overflow-y-auto">
+      <main className="scrollbar-thin relative flex min-w-0 flex-1 flex-col overflow-y-auto">
+        <ThemeToggle className="absolute right-3 top-3" />
         <div className="flex items-center px-5 pt-5 lg:hidden">
           <Logo href="/" height={24} />
         </div>

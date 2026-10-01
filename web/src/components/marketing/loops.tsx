@@ -108,7 +108,7 @@ function Loop({ loop, cx, active, onPick }: { loop: (typeof LOOPS)[number]; cx: 
   const [rightX, rightY] = at(cx, 30);
   const [leftX, leftY] = at(cx, 150);
   const orbit = `M ${cx} ${CY - R} A ${R} ${R} 0 1 1 ${cx - 0.01} ${CY - R}`;
-  const stroke = active ? "var(--color-primary-text)" : "#4a4c52";
+  const stroke = active ? "var(--color-primary-text)" : "var(--color-line-strong)";
   const label = active ? "var(--color-ink)" : "var(--color-ink-muted)";
 
   return (

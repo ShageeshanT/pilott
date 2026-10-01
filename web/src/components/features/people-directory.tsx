@@ -154,7 +154,7 @@ export function PeopleDirectory({
               <div
                 key={p.user.id}
                 className={cn(
-                  "group relative flex gap-3 rounded-[var(--radius-card)] bg-surface p-4 transition-[box-shadow,background-color] duration-200 animate-fade-up",
+                  "group relative flex gap-3 card bg-surface p-4 transition-[box-shadow,background-color] duration-200 animate-fade-up",
                   `stagger-${Math.min(i, 8)}`,
                   isSelected ? "bg-primary-soft ring-2 ring-primary/60" : "hover:bg-raised",
                 )}

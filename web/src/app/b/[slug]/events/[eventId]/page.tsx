@@ -7,6 +7,7 @@ import { listBranchChapters } from "@/data/chapters";
 import { getEvent } from "@/data/events";
 import { branchOptions } from "@/data/options";
 import { listTasks } from "@/data/tasks";
+import { getEventFeedback, getEventVolunteers, getMyFeedback, getVolunteerRecord } from "@/data/volunteering";
 import { Avatar, AvatarStack } from "@/components/ui/avatar";
 import { Badge, chipClass } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -21,8 +22,10 @@ import { ReportEventDialog } from "@/components/features/report-event-dialog";
 import { RemoveRoleButton } from "@/components/features/role-buttons";
 import { TaskDialog } from "@/components/features/task-dialog";
 import { TeamDialog } from "@/components/features/team-dialogs";
+import type { InvitePerson } from "@/components/features/volunteer/event-dialogs";
+import { FeedbackCard, SeatNotice, VolunteersCard, type Participant } from "@/components/features/volunteer/event-volunteers";
 import { getBranchContext } from "@/lib/branch-context";
-import { EVENT_STATUS_COLORS, EVENT_STATUS_LABELS, EVENT_TYPE_COLORS, EVENT_TYPE_LABELS, type ChipColor } from "@/lib/constants";
+import { DONE_EVENT_STATUSES, EVENT_STATUS_COLORS, EVENT_STATUS_LABELS, EVENT_TYPE_COLORS, EVENT_TYPE_LABELS, OPEN_EVENT_STATUSES, type ChipColor } from "@/lib/constants";
 import { canApproveEvent, canEditTask, canManageEvent, isEventExcom, isTeamMember } from "@/lib/permissions";
 import { chapterShort, cn, formatDateTime, fullName, pluralize } from "@/lib/utils";
 
@@ -70,7 +73,27 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
     );
   }
 
-  const [tasks, options] = await Promise.all([listTasks(branch.id, { eventId: event.id, status: "all" }), branchOptions(branch.id)]);
+  const open = OPEN_EVENT_STATUSES.includes(event.status);
+  const done = DONE_EVENT_STATUSES.includes(event.status);
+  const [tasks, options, seatRows, record, myFeedback, feedbackRows] = await Promise.all([
+    listTasks(branch.id, { eventId: event.id, status: "all" }),
+    branchOptions(branch.id),
+    getEventVolunteers(event.id),
+    getVolunteerRecord(user.id, branch.id),
+    getMyFeedback(event.id, user.id),
+    canManage && done ? getEventFeedback(event.id) : Promise.resolve([]),
+  ]);
+  // Everyone on the OC, once each, under their most senior seat: committee, then teams, then registry volunteers.
+  const participants = new Map<string, Participant>();
+  for (const s of committee) participants.set(s.user.id, { user: s.user, role: s.positionTitle ?? "Committee member" });
+  for (const t of teams) {
+    for (const m of t.members) if (!participants.has(m.user.id)) participants.set(m.user.id, { user: m.user, role: `${t.team.name} ${m.role === "lead" ? "lead" : "team"}` });
+  }
+  for (const r of seatRows) if (r.seat.status === "registered" && !participants.has(r.user.id)) participants.set(r.user.id, { user: r.user, role: r.seat.role });
+  const mySeat = seatRows.find((r) => r.user.id === user.id)?.seat ?? null;
+  const pending = new Set(seatRows.map((r) => r.user.id));
+  const everyone: InvitePerson[] = options.people;
+  const invitable = everyone.filter((p) => !participants.has(p.id) && !pending.has(p.id));
   const onCommittee = isEventExcom(user, event.id);
   const onATeam = teams.some((t) => isTeamMember(user, t.team.id));
   const canAddTasks = canManage || onCommittee || onATeam || ctx.canContribute;
@@ -126,6 +149,10 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
       />
 
       <EventStatusBar event={event} canApprove={canApprove} canManage={canManage} />
+
+      {user.isOwner ? null : (
+        <SeatNotice event={event} base={base} open={open} done={done} mySeat={mySeat} onEvent={participants.has(user.id)} myFeedback={myFeedback} slots={record.slots} />
+      )}
 
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2 animate-fade-up stagger-1">
@@ -230,7 +257,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
                 const leads = members.filter((m) => m.role === "lead");
                 const rest = members.filter((m) => m.role !== "lead");
                 return (
-                  <Link key={team.id} href={`${base}/teams/${team.id}`} className={cn("card-hover flex flex-col rounded-[var(--radius-card)] bg-surface p-4 animate-fade-up", `stagger-${Math.min(i, 8)}`)}>
+                  <Link key={team.id} href={`${base}/teams/${team.id}`} className={cn("card-hover flex flex-col card bg-surface p-4 animate-fade-up", `stagger-${Math.min(i, 8)}`)}>
                     <div className="flex items-start gap-3">
                       <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", chipClass(team.color as ChipColor))}>
                         <UsersRound className="size-4" />
@@ -261,6 +288,11 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
             </Card>
           )}
         </Section>
+      </div>
+
+      <div className="mt-6 space-y-4">
+        <VolunteersCard eventId={event.id} rows={seatRows} canManage={canManage} canInvite={canManage && event.status !== "cancelled" && event.status !== "proposed"} people={invitable} />
+        {canManage && done ? <FeedbackCard participants={[...participants.values()]} rows={feedbackRows} viewerId={user.id} /> : null}
       </div>
 
       <div className="mt-6">

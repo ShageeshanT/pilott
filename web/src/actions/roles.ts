@@ -4,7 +4,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { chapters, events, roleAssignments, studentBranches, teams, users } from "@/db/schema";
+import { chapters, events, eventVolunteers, roleAssignments, studentBranches, teams, users } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { fail, optStr, str, strList, succeed, type ActionState } from "@/lib/action-state";
 import { canManageBranch, canManageChapter, canManageEvent, canManageTeam } from "@/lib/permissions";
@@ -176,6 +176,7 @@ export async function removeFromBranch(fd: FormData): Promise<ActionState> {
   if (target?.isOwner) return fail("The Student Branch account cannot be removed from its own branch.");
   const name = await userName(userId);
   await db.delete(roleAssignments).where(and(eq(roleAssignments.userId, userId), eq(roleAssignments.branchId, branchId)));
+  await db.delete(eventVolunteers).where(and(eq(eventVolunteers.userId, userId), eq(eventVolunteers.branchId, branchId)));
   await db.update(events).set({ leadUserId: null }).where(and(eq(events.branchId, branchId), eq(events.leadUserId, userId)));
   await logActivity(db, { branchId, actorUserId: me.id, action: "member.removed", entityType: "user", entityId: userId, summary: `${name} was removed from the branch` });
   revalidatePath("/", "layout");

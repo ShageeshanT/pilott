@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { ArrowRight, CalendarDays, CheckCircle2, ClipboardList, Layers, MapPin, ShieldCheck, Sparkles, Users, Video } from "lucide-react";
+import { ArrowRight, CalendarDays, CheckCircle2, ClipboardList, HeartHandshake, Layers, MapPin, ShieldCheck, Sparkles, Users, Video } from "lucide-react";
 import { recentActivity } from "@/data/activity";
 import { branchStats } from "@/data/branches";
 import { listEvents, upcomingEvents } from "@/data/events";
 import { branchOptions } from "@/data/options";
 import { listTasks } from "@/data/tasks";
 import { listTeams } from "@/data/teams";
+import { getFeedbackToVerify, getJoinRequests, getRegistry, getVolunteerRecord } from "@/data/volunteering";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, chipClass } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -33,7 +34,7 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
   const ctx = await getBranchContext(slug);
   const { branch, user, base } = ctx;
 
-  const [stats, upcoming, proposed, completed, myTasks, activity, options, teams] = await Promise.all([
+  const [stats, upcoming, proposed, completed, myTasks, activity, options, teams, record, registry, joinRequests, toVerify] = await Promise.all([
     ctx.isManager ? branchStats(branch.id) : null,
     upcomingEvents(branch.id, 4),
     ctx.isManager ? listEvents(branch.id, { status: "proposed" }) : Promise.resolve([]),
@@ -42,7 +43,17 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
     recentActivity(branch.id, 7),
     branchOptions(branch.id),
     listTeams(branch.id),
+    getVolunteerRecord(user.id, branch.id),
+    getRegistry(branch.id, user.id),
+    getJoinRequests(branch.id, user),
+    getFeedbackToVerify(branch.id, user),
   ]);
+  // Volunteering to-dos: the person's own first, then what the events they run are waiting on.
+  const waiting: { key: string; href: string; text: string; hint?: string }[] = [];
+  for (const i of registry.invites) waiting.push({ key: `i${i.event.id}`, href: `${base}/events/${i.event.id}#volunteers`, text: `Invitation: ${i.event.title}`, hint: `Join the OC as ${i.seat.role}` });
+  for (const e of record.feedbackDue) waiting.push({ key: `f${e.event.id}`, href: `${base}/volunteer/feedback/${e.event.id}`, text: `Share feedback: ${e.event.title}`, hint: "So it counts on your record" });
+  if (joinRequests.length) waiting.push({ key: "join", href: `${base}/registry`, text: `${pluralize(joinRequests.length, "volunteer")} asked to join your events`, hint: "Accept or decline in the project registry" });
+  for (const v of toVerify.slice(0, 4)) waiting.push({ key: `v${v.feedback.id}`, href: `${base}/events/${v.event.id}#feedback`, text: `Verify ${fullName(v.person)}'s feedback`, hint: v.event.title });
   const toReport = completed.filter((row) => canManageEvent(user, { ...row.event, chapterIds: row.chapterIds }));
   const myTeams = teams.filter((t) => isTeamMember(user, t.team.id));
   const paidPct = stats && stats.roster.total ? Math.round((stats.roster.paid / stats.roster.total) * 100) : 0;
@@ -70,6 +81,23 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
+          {waiting.length ? (
+            <Card className="animate-fade-up">
+              <CardHeader title="Volunteering" icon={<HeartHandshake />} />
+              <CardContent className="space-y-2 pt-0">
+                {waiting.map((w) => (
+                  <Link key={w.key} href={w.href} className="flex items-center gap-3 rounded-2xl bg-raised/70 px-4 py-3 transition-colors duration-200 hover:bg-line-strong/60">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold">{w.text}</span>
+                      {w.hint ? <span className="block truncate text-xs text-ink-muted">{w.hint}</span> : null}
+                    </span>
+                    <ArrowRight className="size-4 shrink-0 text-ink-muted" />
+                  </Link>
+                ))}
+              </CardContent>
+            </Card>
+          ) : null}
+
           {proposed.length ? (
             <Card className="border-accent/35 animate-fade-up">
               <CardHeader title="To approve" icon={<Sparkles />} />
