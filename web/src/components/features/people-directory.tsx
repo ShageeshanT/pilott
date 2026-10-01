@@ -105,12 +105,12 @@ export function PeopleDirectory({
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-2 animate-fade-up">
         <div className="relative min-w-60 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-ink-muted" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, handle, programme or member number" className="h-8 pl-8" />
+          <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-ink-muted" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, handle, programme or member number" className="rounded-full bg-surface pl-11" />
         </div>
-        <div className="inline-flex gap-0.5 rounded-[var(--radius-card)] border border-line bg-surface p-0.5">
+        <div className="inline-flex gap-1 rounded-full bg-surface p-1">
           {FILTERS.map((f) => (
-            <button key={f.key} type="button" onClick={() => setFilter(f.key)} className={cn("h-7 rounded-[var(--radius-control)] px-3 font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] transition-colors duration-200", filter === f.key ? "bg-ink text-canvas" : "text-ink-secondary hover:bg-hover hover:text-ink")}>
+            <button key={f.key} type="button" onClick={() => setFilter(f.key)} className={cn("h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-200", filter === f.key ? "bg-line-strong text-ink" : "text-ink-secondary hover:bg-hover hover:text-ink")}>
               {f.label}
             </button>
           ))}
@@ -130,7 +130,7 @@ export function PeopleDirectory({
       </div>
 
       {canManage && selectMode && selected.size > 0 ? (
-        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-[var(--radius-card)] border border-primary-ring bg-primary-soft px-4 py-2.5 text-sm text-primary-text animate-pop">
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-[var(--radius-card)] bg-primary-soft px-4 py-2.5 text-sm text-primary-text animate-pop">
           <span className="font-semibold">{selected.size} selected</span>
           <Button size="sm" onClick={() => setTeamOpen(true)}>
             <UsersRound /> Add to a team
@@ -154,9 +154,9 @@ export function PeopleDirectory({
               <div
                 key={p.user.id}
                 className={cn(
-                  "group relative flex gap-3 rounded-[var(--radius-card)] border bg-surface p-3.5 transition-[border-color,background-color] duration-200 animate-fade-up",
+                  "group relative flex gap-3 rounded-[var(--radius-card)] bg-surface p-4 transition-[box-shadow,background-color] duration-200 animate-fade-up",
                   `stagger-${Math.min(i, 8)}`,
-                  isSelected ? "border-primary-text bg-primary-soft" : "border-line hover:border-line-strong hover:bg-raised/60",
+                  isSelected ? "bg-primary-soft ring-2 ring-primary/60" : "hover:bg-raised",
                 )}
               >
                 {selectMode ? (
@@ -173,7 +173,7 @@ export function PeopleDirectory({
                       <Link href={`/u/${p.user.handle ?? p.user.id}`} className="block truncate font-display text-[16.5px] leading-tight transition-colors hover:text-primary-text">
                         {fullName(p.user)}
                       </Link>
-                      <div className="mt-0.5 truncate font-mono text-[10.5px] text-ink-muted">{p.user.handle ? `@${p.user.handle}` : p.user.email}</div>
+                      <div className="mt-0.5 truncate text-[12px] text-ink-muted">{p.user.handle ? `@${p.user.handle}` : p.user.email}</div>
                     </div>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -246,7 +246,7 @@ export function PeopleDirectory({
                       </Badge>
                     ) : null}
                     {teamRoles.length ? (
-                      <span className="self-center font-mono text-[10px] uppercase tracking-[0.06em] text-ink-muted">
+                      <span className="self-center text-[12px] text-ink-muted">
                         {teamRoles.length} team{teamRoles.length === 1 ? "" : "s"}
                       </span>
                     ) : null}

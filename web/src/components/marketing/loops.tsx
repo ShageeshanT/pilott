@@ -61,7 +61,7 @@ export function Loops() {
 
   return (
     <div onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)}>
-      <div className="dot-grid border border-line bg-canvas px-2 py-4 sm:px-6 sm:py-8">
+      <div className="dot-grid rounded-[32px] bg-surface px-2 py-4 sm:px-6 sm:py-8">
         {/* Wide screens: all three side by side. */}
         <svg viewBox="0 0 1080 410" className="hidden h-auto w-full md:block" role="img" aria-label="Three loops: membership, branch and event">
           {LOOPS.map((l, i) => (
@@ -74,7 +74,7 @@ export function Loops() {
         </svg>
       </div>
 
-      <div className="mt-4 grid gap-4 md:grid-cols-3">
+      <div className="mt-3 grid gap-3 md:grid-cols-3">
         {LOOPS.map((l, i) => {
           const on = active === i;
           return (
@@ -84,17 +84,17 @@ export function Loops() {
               onClick={() => pick(i)}
               onFocus={() => pick(i)}
               aria-pressed={on}
-              className={cn("group flex flex-col border p-5 text-left transition-[border-color,background-color] duration-300 sm:p-6", on ? "border-primary-text/70 bg-surface" : "border-line hover:border-line-strong hover:bg-surface/60")}
+              className={cn("group flex flex-col rounded-[28px] p-5 text-left transition-[background-color,box-shadow] duration-300 sm:p-6", on ? "bg-raised ring-1 ring-primary/50" : "bg-surface hover:bg-raised/70")}
             >
               <span className="flex items-center gap-3">
-                <span className={cn("flex size-3.5 items-center justify-center rounded-full border transition-colors duration-300", on ? "border-primary-text" : "border-line-strong")}>
-                  <span className={cn("size-1.5 rounded-full transition-[background-color,scale] duration-300", on ? "scale-100 bg-primary-text" : "scale-0 bg-primary-text")} />
+                <span className={cn("flex size-4 items-center justify-center rounded-full border-2 transition-colors duration-300", on ? "border-primary" : "border-line-strong")}>
+                  <span className={cn("size-1.5 rounded-full transition-[background-color,scale] duration-300", on ? "scale-100 bg-primary" : "scale-0 bg-primary")} />
                 </span>
-                <span className="text-[15px] font-medium text-ink">{l.tag}</span>
-                <span className="label-mono ml-auto text-[9.5px] text-ink-muted">{l.rhythm}</span>
+                <span className="text-[15px] font-semibold text-ink">{l.tag}</span>
+                <span className="caption ml-auto rounded-full bg-canvas/40 px-2.5 py-0.5 text-ink-muted">{l.rhythm}</span>
               </span>
-              <span className="mt-3 pl-[1.65rem] font-display text-[1.55rem] leading-[1.15] tracking-[-0.01em] text-ink">{l.lead}</span>
-              <span className="mt-2.5 pl-[1.65rem] text-[13.5px] leading-relaxed text-ink-secondary">{l.text}</span>
+              <span className="mt-3 pl-7 text-[1.3rem] font-semibold leading-[1.2] tracking-[-0.02em] text-ink">{l.lead}</span>
+              <span className="mt-2 pl-7 text-[14px] leading-relaxed text-ink-secondary">{l.text}</span>
             </button>
           );
         })}
@@ -108,12 +108,12 @@ function Loop({ loop, cx, active, onPick }: { loop: (typeof LOOPS)[number]; cx: 
   const [rightX, rightY] = at(cx, 30);
   const [leftX, leftY] = at(cx, 150);
   const orbit = `M ${cx} ${CY - R} A ${R} ${R} 0 1 1 ${cx - 0.01} ${CY - R}`;
-  const stroke = active ? "var(--color-primary-text)" : "#3a5580";
+  const stroke = active ? "var(--color-primary-text)" : "#4a4c52";
   const label = active ? "var(--color-ink)" : "var(--color-ink-muted)";
 
   return (
     <g className="cursor-pointer" onClick={onPick}>
-      <circle cx={cx} cy={CY} r={R + 24} fill="none" stroke="var(--color-primary)" strokeWidth="1" className="transition-opacity duration-500" opacity={active ? 0.28 : 0} />
+      <circle cx={cx} cy={CY} r={R + 24} fill="none" stroke="var(--color-primary)" strokeWidth="1" className="transition-opacity duration-500" opacity={active ? 0.3 : 0} />
       <circle cx={cx} cy={CY} r={R} fill="transparent" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" strokeDasharray="1 7" className={cn("transition-[stroke] duration-500", active && "animate-dash")} />
 
       {/* Direction of travel */}
@@ -137,9 +137,9 @@ function Loop({ loop, cx, active, onPick }: { loop: (typeof LOOPS)[number]; cx: 
           [leftX, leftY],
         ] as const
       ).map(([x, y], i) => (
-        <circle key={i} cx={x} cy={y} r="7.5" fill="var(--color-canvas)" stroke={stroke} strokeWidth="1.6" className="transition-[stroke] duration-500" />
+        <circle key={i} cx={x} cy={y} r="7.5" fill="var(--color-surface)" stroke={stroke} strokeWidth="1.8" className="transition-[stroke] duration-500" />
       ))}
-      <g fontFamily="var(--font-mono)" fontSize="14" fill={label} className="transition-[fill] duration-500">
+      <g fontFamily="var(--font-sans)" fontWeight="500" fontSize="15" fill={label} className="transition-[fill] duration-500">
         <text x={topX} y={topY + 38} textAnchor="middle">
           {loop.steps[0]}
         </text>
@@ -152,9 +152,9 @@ function Loop({ loop, cx, active, onPick }: { loop: (typeof LOOPS)[number]; cx: 
       </g>
 
       {/* Name plate */}
-      <rect x={cx - 104} y={CY - 38} width="208" height="36" fill={active ? "var(--color-primary)" : "var(--color-canvas)"} stroke={active ? "var(--color-primary)" : "var(--color-line-strong)"} className="transition-[fill,stroke] duration-500" />
-      <text x={cx} y={CY - 15} textAnchor="middle" fontFamily="var(--font-mono)" fontSize="13" letterSpacing="2" fill={active ? "#fff" : "var(--color-ink-secondary)"} className="transition-[fill] duration-500">
-        {loop.tag.toUpperCase()}
+      <rect x={cx - 104} y={CY - 38} width="208" height="36" rx="18" fill={active ? "var(--color-primary)" : "var(--color-raised)"} stroke="none" className="transition-[fill,stroke] duration-500" />
+      <text x={cx} y={CY - 14.5} textAnchor="middle" fontFamily="var(--font-sans)" fontWeight="600" fontSize="15" fill={active ? "#fff" : "var(--color-ink-secondary)"} className="transition-[fill] duration-500">
+        {loop.tag}
       </text>
       <text x={cx} y={CY + 24} textAnchor="middle" fontFamily="var(--font-sans)" fontSize="13" fill={active ? "var(--color-ink-secondary)" : "var(--color-ink-muted)"} className="transition-[fill] duration-500">
         {loop.words}

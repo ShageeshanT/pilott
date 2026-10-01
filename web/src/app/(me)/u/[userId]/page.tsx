@@ -55,7 +55,7 @@ export default async function PublicProfilePage(props: PageProps<"/u/[userId]">)
                   {fullName(user)}
                   {verified && paid ? <BadgeCheck className="size-6 shrink-0 fill-brand-blue text-white" aria-label="Verified IEEE member" /> : null}
                 </h1>
-                {user.handle ? <p className="mt-1 font-mono text-[12px] text-ink-muted">@{user.handle}</p> : null}
+                {user.handle ? <p className="mt-1 text-[12px] text-ink-muted">@{user.handle}</p> : null}
               </div>
               {me.id === user.id ? (
                 <ButtonLink href="/profile" variant="outline" size="sm" className="shrink-0">
@@ -69,11 +69,11 @@ export default async function PublicProfilePage(props: PageProps<"/u/[userId]">)
 
             <div className="mt-4 flex flex-wrap gap-2">
               {links.map(({ label, href, Icon }) => (
-                <a key={label} href={href!} target="_blank" rel="noreferrer" aria-label={label} title={label} className="flex size-9 items-center justify-center rounded-[var(--radius-control)] border border-line-strong text-ink-secondary transition-all duration-200 hover:-translate-y-0.5 hover:border-primary-text hover:text-ink">
+                <a key={label} href={href!} target="_blank" rel="noreferrer" aria-label={label} title={label} className="flex size-9 items-center justify-center rounded-2xl text-ink-secondary transition-all duration-200 hover:-translate-y-0.5 hover:border-primary-text hover:text-ink bg-raised/60">
                   <Icon className="size-4" />
                 </a>
               ))}
-              <a href={`mailto:${user.email}`} aria-label="Email" title={user.email} className="flex size-9 items-center justify-center rounded-[var(--radius-control)] border border-line-strong text-ink-secondary transition-all duration-200 hover:-translate-y-0.5 hover:border-primary-text hover:text-ink">
+              <a href={`mailto:${user.email}`} aria-label="Email" title={user.email} className="flex size-9 items-center justify-center rounded-2xl text-ink-secondary transition-all duration-200 hover:-translate-y-0.5 hover:border-primary-text hover:text-ink bg-raised/60">
                 <Mail className="size-4" />
               </a>
             </div>
@@ -82,7 +82,7 @@ export default async function PublicProfilePage(props: PageProps<"/u/[userId]">)
               <div className="mt-4 flex flex-wrap gap-1.5">
                 {chips.map((c) => {
                   const chip = (
-                    <span className="inline-flex h-7 items-center gap-1.5 rounded-[var(--radius-control)] border border-line-strong bg-raised/50 px-2.5 text-[12px] font-medium text-ink [&_svg]:size-3.5 [&_svg]:text-primary-text">
+                    <span className="inline-flex h-7 items-center gap-1.5 rounded-2xl bg-raised/50 px-2.5 text-[12px] font-medium text-ink [&_svg]:size-3.5 [&_svg]:text-primary-text">
                       {c.icon} {c.label}
                     </span>
                   );

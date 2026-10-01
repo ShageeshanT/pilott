@@ -11,7 +11,7 @@ export function LinkTabs({ items, className }: { items: TabItem[]; className?: s
   const pathname = usePathname();
   const params = useSearchParams();
   return (
-    <nav className={cn("scrollbar-thin mb-3 flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-[var(--radius-card)] border border-line bg-surface p-0.5", className)} aria-label="Tabs">
+    <nav className={cn("scrollbar-thin mb-4 flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-surface p-1", className)} aria-label="Tabs">
       {items.map((item) => {
         let active: boolean;
         if (item.param) {
@@ -26,13 +26,13 @@ export function LinkTabs({ items, className }: { items: TabItem[]; className?: s
             key={item.href}
             href={item.href}
             className={cn(
-              "inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-control)] px-3 font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] transition-colors duration-200",
-              active ? "bg-ink text-canvas" : "text-ink-secondary hover:bg-hover hover:text-ink",
+              "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium transition-colors duration-200",
+              active ? "bg-line-strong text-ink" : "text-ink-secondary hover:bg-hover hover:text-ink",
             )}
             aria-current={active ? "page" : undefined}
           >
             {item.label}
-            {typeof item.count === "number" ? <span className={cn("rounded-xs px-1 text-[10px] tabular-nums", active ? "bg-canvas/15" : "bg-hover")}>{item.count}</span> : null}
+            {typeof item.count === "number" ? <span className={cn("rounded-full px-1.5 text-[11.5px] leading-[18px] tabular-nums", active ? "bg-canvas/40" : "bg-raised")}>{item.count}</span> : null}
           </Link>
         );
       })}

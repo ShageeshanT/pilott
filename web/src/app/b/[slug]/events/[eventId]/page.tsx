@@ -230,7 +230,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
                 const leads = members.filter((m) => m.role === "lead");
                 const rest = members.filter((m) => m.role !== "lead");
                 return (
-                  <Link key={team.id} href={`${base}/teams/${team.id}`} className={cn("card-hover flex flex-col rounded-[var(--radius-card)] border border-line bg-surface p-4 animate-fade-up", `stagger-${Math.min(i, 8)}`)}>
+                  <Link key={team.id} href={`${base}/teams/${team.id}`} className={cn("card-hover flex flex-col rounded-[var(--radius-card)] bg-surface p-4 animate-fade-up", `stagger-${Math.min(i, 8)}`)}>
                     <div className="flex items-start gap-3">
                       <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", chipClass(team.color as ChipColor))}>
                         <UsersRound className="size-4" />

@@ -1,26 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Geist_Mono, Manrope, Newsreader } from "next/font/google";
+import { Figtree } from "next/font/google";
 import { Toaster } from "sonner";
 import "./globals.css";
 
-// Newsreader sets the headings and the big numbers, Manrope keeps body text compact and crisp,
-// Geist Mono carries labels, buttons and table heads.
-const display = Newsreader({
-  variable: "--font-display-face",
-  subsets: ["latin"],
-  style: ["normal", "italic"],
-  axes: ["opsz"],
-  display: "swap",
-});
-
-const sans = Manrope({
+// One friendly sans for the whole product; headings are simply heavier.
+const sans = Figtree({
   variable: "--font-sans-face",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-const mono = Geist_Mono({
-  variable: "--font-mono-face",
   subsets: ["latin"],
   display: "swap",
 });
@@ -38,7 +23,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#060d1b",
+  themeColor: "#161617",
   colorScheme: "dark",
   width: "device-width",
   initialScale: 1,
@@ -46,7 +31,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${display.variable} ${sans.variable} ${mono.variable} h-full antialiased`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${sans.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
         {children}
         <Toaster
@@ -54,7 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           theme="dark"
           richColors
           closeButton
-          toastOptions={{ className: "font-sans !rounded-[var(--radius-card)] !shadow-[var(--shadow-pop)] !text-[13px]" }}
+          toastOptions={{ className: "font-sans !rounded-2xl !shadow-[var(--shadow-pop)] !text-[13px]" }}
         />
       </body>
     </html>

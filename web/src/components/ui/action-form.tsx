@@ -91,7 +91,7 @@ export function FormError({ className }: { className?: string }) {
     <div
       role="alert"
       className={cn(
-        "flex items-start gap-2.5 rounded-[var(--radius-control)] border border-danger-bg bg-danger-soft px-3.5 py-2.5 text-sm font-medium text-danger-dark animate-fade-in",
+        "flex items-start gap-2.5 rounded-2xl bg-danger-bg px-4 py-3 text-sm font-medium text-danger-dark animate-fade-in",
         className,
       )}
     >

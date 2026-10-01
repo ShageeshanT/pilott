@@ -43,13 +43,13 @@ const EDGES: [string, string][] = [
 
 // Every box is the same dark plate; the outline colour says what kind of thing it is.
 const STYLE: Record<Node["kind"], { fill: string; stroke: string; text: string; sub: string }> = {
-  root: { fill: "#eef2f8", stroke: "#eef2f8", text: "#060d1b", sub: "#3d4a63" },
-  excom: { fill: "#141a3d", stroke: "#6d7cff", text: "#c9d0ff", sub: "#8f9bff" },
-  chapter: { fill: "#0a1426", stroke: "#2a3f5e", text: "#eef2f8", sub: "#7886a0" },
-  team: { fill: "#0c1a38", stroke: "#2f6bff", text: "#a9c6ff", sub: "#7eaaff" },
-  event: { fill: "#23150c", stroke: "#ff8a2a", text: "#ffc08a", sub: "#ffab66" },
-  oc: { fill: "#08262a", stroke: "#1fe0d3", text: "#9af3eb", sub: "#5fe6dc" },
-  task: { fill: "#2f6bff", stroke: "#2f6bff", text: "#fff", sub: "rgba(255,255,255,.8)" },
+  root: { fill: "#f2f3f5", stroke: "#f2f3f5", text: "#161617", sub: "#55585e" },
+  excom: { fill: "#262a4a", stroke: "#262a4a", text: "#c9d0ff", sub: "#9aa4ff" },
+  chapter: { fill: "#2e2f32", stroke: "#2e2f32", text: "#f2f3f5", sub: "#8b8f96" },
+  team: { fill: "#1c2c45", stroke: "#1c2c45", text: "#a9c6ff", sub: "#6fa5ff" },
+  event: { fill: "#3b2a1e", stroke: "#3b2a1e", text: "#ffc08a", sub: "#ffab66" },
+  oc: { fill: "#173537", stroke: "#173537", text: "#9af3eb", sub: "#5fe6dc" },
+  task: { fill: "#1a6dff", stroke: "#1a6dff", text: "#fff", sub: "rgba(255,255,255,.8)" },
 };
 
 const H = 46;
@@ -66,10 +66,10 @@ function path(a: Node, b: Node) {
 export function StructureDiagram() {
   const byId = Object.fromEntries(NODES.map((n) => [n.id, n]));
   return (
-    <div className="dot-grid scrollbar-thin overflow-x-auto border border-line bg-canvas p-4 md:p-8">
+    <div className="dot-grid scrollbar-thin overflow-x-auto rounded-[32px] bg-surface p-4 md:p-8">
       <svg viewBox="0 0 960 520" className="mx-auto h-auto w-full min-w-[640px] max-w-[980px]" role="img" aria-labelledby="structure-title">
         <title id="structure-title">How a branch is organised in Pilott: the Student Branch account, its ExCom and standing teams, chapters with their own ExCom, events with an organizing committee and teams, and tasks.</title>
-        <g fill="none" stroke="#3a5580" strokeWidth="1.4" strokeLinecap="round">
+        <g fill="none" stroke="#4a4c52" strokeWidth="1.6" strokeLinecap="round">
           {EDGES.map(([a, b]) => (
             <path key={`${a}-${b}`} d={path(byId[a], byId[b])} strokeDasharray={b === "tasks" || a === "event" ? "1 7" : undefined} className={a === "event" || b === "tasks" ? "animate-dash" : undefined} />
           ))}
@@ -78,12 +78,12 @@ export function StructureDiagram() {
           const s = STYLE[n.kind];
           return (
             <g key={n.id} transform={`translate(${n.x - n.w / 2} ${n.y - H / 2})`} className="transition-transform duration-300 ease-[var(--ease-glide)] [transform-box:fill-box] [transform-origin:center] hover:scale-[1.04]">
-              <rect width={n.w} height={H} rx="3" fill={s.fill} stroke={s.stroke} strokeWidth="1.2" />
+              <rect width={n.w} height={H} rx="14" fill={s.fill} stroke={s.stroke} strokeWidth="1.2" />
               <text x={n.w / 2} y={n.sub ? 19 : 28} textAnchor="middle" fontFamily="var(--font-sans)" fontWeight="600" fontSize={n.kind === "root" ? 14.5 : 13} fill={s.text}>
                 {n.label}
               </text>
               {n.sub ? (
-                <text x={n.w / 2} y={35} textAnchor="middle" fontFamily="var(--font-mono)" fontWeight="400" fontSize="9.5" fill={s.sub}>
+                <text x={n.w / 2} y={35} textAnchor="middle" fontFamily="var(--font-sans)" fontWeight="500" fontSize="10.5" fill={s.sub}>
                   {n.sub}
                 </text>
               ) : null}
@@ -91,13 +91,13 @@ export function StructureDiagram() {
           );
         })}
       </svg>
-      <div className="label-mono mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2 text-[9.5px] text-ink-muted">
+      <div className="caption mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 text-ink-muted">
         <Legend color="bg-ink" label="Student Branch" />
-        <Legend color="bg-[#6d7cff]" label="SB ExCom" />
+        <Legend color="bg-[#9aa4ff]" label="SB ExCom" />
         <Legend color="bg-line-strong" label="Chapters, each with an ExCom" />
         <Legend color="bg-brand-orange" label="Events" />
         <Legend color="bg-brand-cyan" label="Organizing committee" />
-        <Legend color="border border-primary bg-primary-soft" label="Teams (lead + members)" />
+        <Legend color="bg-[#6fa5ff]" label="Teams (lead + members)" />
         <Legend color="bg-primary" label="Tasks" />
       </div>
     </div>
@@ -107,7 +107,7 @@ export function StructureDiagram() {
 function Legend({ color, label }: { color: string; label: string }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span className={`size-2 ${color}`} /> {label}
+      <span className={`size-2 rounded-full ${color}`} /> {label}
     </span>
   );
 }

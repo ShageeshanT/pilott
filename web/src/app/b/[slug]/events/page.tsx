@@ -52,7 +52,7 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/b
             const approvable = event.status === "proposed" && canApproveEvent(user, scope);
             const reportable = event.status === "completed" && canManageEvent(user, scope);
             return (
-              <article key={event.id} className={cn("flex flex-col rounded-[var(--radius-card)] border border-line bg-surface p-4 animate-fade-up", `stagger-${Math.min(i, 8)}`)}>
+              <article key={event.id} className={cn("flex flex-col rounded-[var(--radius-card)] bg-surface p-4 animate-fade-up", `stagger-${Math.min(i, 8)}`)}>
                 <Link href={`${base}/events/${event.id}`} className="card-hover flex items-start gap-3.5 rounded-[var(--radius-control)]">
                   <DateTile date={event.startsAt} tone={hot ? "hot" : event.status === "proposed" ? "warm" : "idle"} />
                   <div className="min-w-0 flex-1">
@@ -78,7 +78,7 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/b
                 </Link>
                 <div className="mt-3 flex items-center gap-3 border-t border-line pt-3">
                   {taskTotal ? (
-                    <span className="inline-flex items-center gap-2 font-mono text-[10.5px] font-medium tabular-nums text-ink-muted">
+                    <span className="inline-flex items-center gap-2 text-[12px] font-medium tabular-nums text-ink-muted">
                       <span className="h-[3px] w-16 overflow-hidden bg-line-strong/60">
                         <span className={cn("block h-full", pct === 100 ? "bg-success" : "brand-gradient-cool")} style={{ width: `${pct}%` }} />
                       </span>
@@ -87,7 +87,7 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/b
                   ) : (
                     <span className="text-xs text-ink-muted">No tasks yet</span>
                   )}
-                  <span className="inline-flex items-center gap-1 font-mono text-[10.5px] tabular-nums text-ink-muted">
+                  <span className="inline-flex items-center gap-1 text-[12px] tabular-nums text-ink-muted">
                     <Users className="size-3.5" /> {ocSize}
                   </span>
                   <span className="ml-auto inline-flex items-center gap-2">

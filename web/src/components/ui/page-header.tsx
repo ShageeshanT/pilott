@@ -16,11 +16,11 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("mb-4 flex flex-wrap items-end justify-between gap-x-2.5 gap-y-3 border-b border-line pb-3.5 animate-fade-up", className)}>
+    <div className={cn("mb-5 flex flex-wrap items-end justify-between gap-x-2.5 gap-y-3 animate-fade-up", className)}>
       <div className="min-w-0">
-        {eyebrow ? <div className="eyebrow mb-2">{eyebrow}</div> : null}
-        <h1 className="line-clamp-2 break-words text-[1.6rem] sm:text-[1.9rem]">{title}</h1>
-        {description ? <p className="mt-1.5 max-w-2xl text-[13px] text-ink-secondary">{description}</p> : null}
+        {eyebrow ? <div className="eyebrow mb-1">{eyebrow}</div> : null}
+        <h1 className="line-clamp-2 break-words text-[1.6rem] sm:text-[1.8rem]">{title}</h1>
+        {description ? <p className="mt-1.5 max-w-2xl text-[13.5px] text-ink-secondary">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
@@ -41,10 +41,10 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={cn("hatch-soft flex flex-col items-center justify-center px-5 py-9 text-center", className)}>
-      {icon ? <div className="mb-3 flex size-10 items-center justify-center rounded-[var(--radius-control)] border border-primary-ring/70 bg-surface text-primary-text [&_svg]:size-[18px]">{icon}</div> : null}
-      <h3 className="text-[16px]">{title}</h3>
-      {description ? <p className="mt-1 max-w-sm text-[12.5px] text-ink-secondary">{description}</p> : null}
+    <div className={cn("flex flex-col items-center justify-center px-5 py-10 text-center", className)}>
+      {icon ? <div className="mb-3 flex size-11 items-center justify-center rounded-full bg-raised text-ink-secondary [&_svg]:size-5">{icon}</div> : null}
+      <h3 className="text-[15.5px]">{title}</h3>
+      {description ? <p className="mt-1 max-w-sm text-[13px] text-ink-secondary">{description}</p> : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );
@@ -80,14 +80,14 @@ export function StatCard({
   const body = (
     <>
       <div className="flex items-start justify-between gap-3">
-        <div className="label-mono text-ink-muted">{label}</div>
+        <div className="text-[13px] font-medium text-ink-secondary">{label}</div>
         {icon ? <div className={cn("flex shrink-0 items-center justify-center [&_svg]:size-4", statTones[tone])}>{icon}</div> : null}
       </div>
-      <div className="mt-3 font-display text-[2.35rem] font-normal leading-none tracking-[-0.02em] tabular-nums">{value}</div>
-      {hint ? <div className="mt-2 text-[11.5px] text-ink-secondary">{hint}</div> : null}
+      <div className="mt-3 text-[2rem] font-semibold leading-none tracking-[-0.02em] tabular-nums">{value}</div>
+      {hint ? <div className="mt-2 text-[12.5px] text-ink-muted">{hint}</div> : null}
     </>
   );
-  const cls = cn("block rounded-[var(--radius-card)] border border-line bg-surface px-4 py-3.5 animate-fade-up", href && "card-hover", className);
+  const cls = cn("block rounded-[var(--radius-card)] bg-surface px-5 py-4 animate-fade-up", href && "card-hover", className);
   if (href) {
     return (
       <Link href={href} className={cls}>
@@ -113,10 +113,10 @@ export function Section({
 }) {
   return (
     <section className={cn("animate-fade-up", className)}>
-      <div className="mb-2.5 flex flex-wrap items-end justify-between gap-2">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 className="text-[1.3rem]">{title}</h2>
-          {description ? <p className="mt-0.5 text-[12.5px] text-ink-secondary">{description}</p> : null}
+          <h2 className="text-[1.2rem]">{title}</h2>
+          {description ? <p className="mt-0.5 text-[13px] text-ink-secondary">{description}</p> : null}
         </div>
         {actions}
       </div>

@@ -38,7 +38,7 @@ export function EventStatusBar({ event, canApprove, canManage }: { event: Event;
   const current = STEPS.indexOf(event.status);
   const actions = nextStatuses(event, canApprove, canManage);
   return (
-    <div className="rounded-[var(--radius-card)] border border-line bg-surface p-4 animate-fade-up">
+    <div className="rounded-[var(--radius-card)] bg-surface p-5 animate-fade-up">
       {event.status === "cancelled" ? (
         <div className="text-sm font-semibold text-danger-dark">This event was cancelled.</div>
       ) : (
@@ -50,14 +50,14 @@ export function EventStatusBar({ event, canApprove, canManage }: { event: Event;
               <li key={step} className="flex items-center">
                 <span
                   className={cn(
-                    "flex items-center gap-1.5 rounded-[var(--radius-control)] border px-2.5 py-1 font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] transition-colors",
-                    active ? "border-ink bg-ink text-canvas" : done ? "border-success/30 bg-success-soft text-success-dark" : "border-dashed border-line-strong text-ink-muted",
+                    "flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-medium transition-colors",
+                    active ? "bg-primary text-white" : done ? "bg-success-bg text-success-dark" : "bg-raised text-ink-muted",
                   )}
                 >
-                  {done ? <Check className="size-3.5" /> : <span className={cn("size-1.5", active ? "bg-primary animate-pulse" : "bg-current opacity-50")} />}
+                  {done ? <Check className="size-3.5" /> : <span className={cn("size-1.5 rounded-full", active ? "bg-white animate-pulse" : "bg-current opacity-50")} />}
                   {EVENT_STATUS_LABELS[step]}
                 </span>
-                {i < STEPS.length - 1 ? <span className={cn("mx-1.5 h-px w-4 sm:w-7", i < current ? "bg-success/70" : "bg-line-strong")} /> : null}
+                {i < STEPS.length - 1 ? <span className={cn("mx-1.5 h-0.5 w-4 rounded-full sm:w-7", i < current ? "bg-success/60" : "bg-line-strong")} /> : null}
               </li>
             );
           })}

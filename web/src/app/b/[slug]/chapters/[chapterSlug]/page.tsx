@@ -123,7 +123,7 @@ export default async function ChapterPage({ params }: PageProps<"/b/[slug]/chapt
             <CardContent className="space-y-2 pt-0">
               {teams.length ? (
                 teams.map((t) => (
-                  <Link key={t.id} href={`${base}/teams/${t.id}`} className="flex items-center gap-2.5 rounded-xl border border-line px-3 py-2.5 text-sm transition-colors hover:bg-hover">
+                  <Link key={t.id} href={`${base}/teams/${t.id}`} className="flex items-center gap-2.5 rounded-2xl px-3 py-2.5 text-sm transition-colors hover:bg-raised bg-raised/60">
                     <span className={cn("size-2 shrink-0", chipClass(t.color as ChipColor), "bg-current")} />
                     <span className="truncate font-semibold">{t.name}</span>
                     {t.kind === "event" ? (
@@ -149,7 +149,7 @@ export default async function ChapterPage({ params }: PageProps<"/b/[slug]/chapt
             <CardContent className="space-y-2 pt-0">
               {events.length ? (
                 events.map((e) => (
-                  <div key={e.id} className="flex items-center gap-2 rounded-xl border border-line px-3 py-2.5 text-sm">
+                  <div key={e.id} className="flex items-center gap-2 rounded-2xl px-3 py-2.5 text-sm bg-raised/60">
                     <Link href={`${base}/events/${e.id}`} className="min-w-0 flex-1 hover:text-primary-text">
                       <span className="block truncate font-semibold">{e.title}</span>
                       <span className="block text-xs text-ink-muted">

@@ -27,7 +27,7 @@ export default async function TeamsPage({ params }: PageProps<"/b/[slug]/teams">
   const grid = (rows: typeof teams) => (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {rows.map((t, i) => (
-        <Link key={t.team.id} href={`${base}/teams/${t.team.id}`} className={cn("card-hover flex flex-col rounded-[var(--radius-card)] border border-line bg-surface p-4 animate-fade-up", `stagger-${Math.min(i, 8)}`)}>
+        <Link key={t.team.id} href={`${base}/teams/${t.team.id}`} className={cn("card-hover flex flex-col rounded-[var(--radius-card)] bg-surface p-4 animate-fade-up", `stagger-${Math.min(i, 8)}`)}>
           <div className="flex items-start gap-3">
             <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", chipClass(t.team.color as ChipColor))}>
               {t.team.kind === "event" ? <CalendarDays className="size-4" /> : <UsersRound className="size-4" />}

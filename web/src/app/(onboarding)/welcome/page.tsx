@@ -12,7 +12,7 @@ export default async function WelcomePage() {
     <div className="animate-fade-up">
       <div className="eyebrow mb-3">You are in</div>
       <h1 className="text-[2.1rem]">
-        Welcome, <em className="brand-text pr-1 font-normal italic">{user.firstName}</em>
+        Welcome, <span className="brand-text">{user.firstName}</span>
       </h1>
       <p className="mt-2 text-[13px] text-ink-secondary">{membership ? "Your email matched the IEEE roster. Add a photo and your handles, or skip." : "Two quick things, both optional."}</p>
       <div className="mt-4">

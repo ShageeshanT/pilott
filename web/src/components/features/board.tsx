@@ -83,8 +83,8 @@ export function Board({
           <section
             key={status}
             className={cn(
-              "flex min-h-56 flex-col rounded-[var(--radius-card)] border transition-colors duration-200",
-              active ? "border-primary-text bg-primary-soft" : "border-line bg-canvas",
+              "flex min-h-56 flex-col rounded-[var(--radius-card)] transition-colors duration-200",
+              active ? "bg-primary-soft ring-2 ring-primary/50" : "bg-surface",
             )}
             onDragOver={(e) => {
               e.preventDefault();
@@ -98,10 +98,10 @@ export function Board({
               void drop(status);
             }}
           >
-            <header className="flex items-center gap-2 border-b border-line px-3 py-2">
-              <span className={cn("size-1.5", DOT[status])} />
-              <h3 className="label-mono text-ink-secondary">{TASK_STATUS_LABELS[status]}</h3>
-              <span className="font-mono text-[10.5px] tabular-nums text-ink-muted">{String(cards.length).padStart(2, "0")}</span>
+            <header className="flex items-center gap-2 px-4 pb-1 pt-3">
+              <span className={cn("size-2 rounded-full", DOT[status])} />
+              <h3 className="text-[14px] font-semibold">{TASK_STATUS_LABELS[status]}</h3>
+              <span className="rounded-full bg-raised px-2 text-[12px] font-medium leading-5 tabular-nums text-ink-secondary">{cards.length}</span>
               {canCreate ? (
                 <TaskDialog
                   branchId={branchId}
@@ -115,7 +115,7 @@ export function Board({
                 />
               ) : null}
             </header>
-            <div className="scrollbar-thin flex-1 space-y-2 overflow-y-auto p-2">
+            <div className="scrollbar-thin flex-1 space-y-2 overflow-y-auto p-2.5">
               {cards.map((r) => (
                 <div
                   key={r.task.id}
@@ -134,11 +134,11 @@ export function Board({
                 </div>
               ))}
               {cards.length === 0 ? (
-                <div className={cn("hatch-soft flex h-24 items-center justify-center rounded-[var(--radius-card)] border border-dashed text-xs font-medium", active ? "border-primary-text text-primary-text" : "border-line-strong text-ink-muted")}>
+                <div className={cn("flex h-24 items-center justify-center rounded-2xl border border-dashed text-[13px] font-medium", active ? "border-primary-text text-primary-text" : "border-line-strong text-ink-muted")}>
                   {dragging ? HINT[status] : "Nothing here"}
                 </div>
               ) : active ? (
-                <div className="hatch flex h-12 items-center justify-center rounded-[var(--radius-card)] border border-dashed border-primary-text text-xs font-medium text-primary-text">{HINT[status]}</div>
+                <div className="flex h-12 items-center justify-center rounded-2xl border border-dashed border-primary-text text-[13px] font-medium text-primary-text">{HINT[status]}</div>
               ) : null}
             </div>
             {canCreate ? <ColumnComposer branchId={branchId} status={status} defaults={defaults} people={options.people} /> : null}
@@ -163,7 +163,7 @@ function ColumnComposer({
 }) {
   const box = React.useRef<HTMLDivElement>(null);
   return (
-    <div ref={box} className="border-t border-line p-2">
+    <div ref={box} className="p-2.5 pt-0">
       <ActionForm
         action={createTask}
         resetOnSuccess

@@ -25,7 +25,7 @@ type Values = {
   websiteUrl: string | null;
 };
 
-const card = "rounded-[var(--radius-card)] border border-line bg-surface p-4";
+const card = "rounded-[var(--radius-card)] bg-surface p-4";
 
 /**
  * The step right after the email is confirmed: the IEEE member number first (skipped when the
@@ -52,10 +52,10 @@ export function WelcomeSteps({
         <h2 className="text-[1.25rem]">IEEE membership</h2>
         {membership ? (
           <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
-            <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-primary-ring/70 bg-primary-soft px-2.5 py-1 font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-primary-text">
+            <span className="inline-flex items-center gap-1.5 rounded-2xl bg-primary-soft px-2.5 py-1 text-[12px] font-medium text-primary-text">
               <BadgeCheck className="size-3.5" /> Verified member
             </span>
-            <span className="font-mono text-[12px] text-ink-secondary">#{membership.number}</span>
+            <span className="text-[12px] text-ink-secondary">#{membership.number}</span>
             <span className={membership.paid ? "text-[12px] font-semibold text-success-dark" : "text-[12px] font-semibold text-warning-dark"}>{membership.paid ? "Paid" : "Payment due"}</span>
           </p>
         ) : (

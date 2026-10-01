@@ -29,20 +29,20 @@ export default async function VerifyEmailPage(props: PageProps<"/verify-email">)
   return (
     <div>
       <div className="eyebrow">One more step</div>
-      <h1 className="mt-4 text-[2.4rem]">Check your email</h1>
-      <p className="mt-2 text-[13px] text-ink-secondary">
+      <h1 className="mt-1 text-[1.75rem]">Check your email</h1>
+      <p className="mt-2 text-[14px] text-ink-secondary">
         We sent a 6-digit code to <span className="font-semibold text-ink">{me.email}</span>. It works for 15 minutes.
       </p>
 
       {devCode ? (
-        <p className="mt-3 rounded-[var(--radius-control)] hatch-soft border border-dashed border-line-strong px-3 py-2 text-[12px] text-ink-secondary">
-          Local dev, no mail server set up. Your code is <span className="font-mono font-medium tracking-[0.2em] text-ink">{devCode}</span>
+        <p className="mt-3 rounded-2xl bg-raised px-4 py-3 text-[12.5px] text-ink-secondary">
+          Local dev, no mail server set up. Your code is <span className="font-medium text-ink">{devCode}</span>
         </p>
       ) : null}
 
       <VerifyForm serverNow={status.now} resendAt={status.resendAt} cooldownSeconds={RESEND_COOLDOWN_SECONDS} notice={notice} />
 
-      <form action={startOver} className="mt-6 border-t border-line pt-4 text-[12.5px] text-ink-secondary">
+      <form action={startOver} className="mt-6 text-center text-[13px] text-ink-secondary">
         Wrong email?{" "}
         <button type="submit" className="font-semibold text-primary-text hover:underline">
           Start over

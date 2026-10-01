@@ -2,7 +2,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 export function Card({ className, hover, ...props }: React.HTMLAttributes<HTMLDivElement> & { hover?: boolean }) {
-  return <div className={cn("rounded-[var(--radius-card)] border border-line bg-surface", hover && "card-hover", className)} {...props} />;
+  return <div className={cn("rounded-[var(--radius-card)] bg-surface", hover && "card-hover", className)} {...props} />;
 }
 
 export function CardHeader({
@@ -14,12 +14,12 @@ export function CardHeader({
   ...props
 }: React.HTMLAttributes<HTMLDivElement> & { title: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode; icon?: React.ReactNode }) {
   return (
-    <div className={cn("flex flex-wrap items-start justify-between gap-2 px-4 pt-3.5 pb-2.5", className)} {...props}>
+    <div className={cn("flex flex-wrap items-start justify-between gap-2 px-5 pt-4 pb-3", className)} {...props}>
       <div className="flex min-w-0 items-start gap-2.5">
-        {icon ? <span className="mt-px flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-primary-ring/60 bg-primary-soft text-primary-text [&_svg]:size-3.5">{icon}</span> : null}
+        {icon ? <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-raised text-ink-secondary [&_svg]:size-4">{icon}</span> : null}
         <div className="min-w-0">
-          <h3 className="text-[16px] leading-tight">{title}</h3>
-          {description ? <p className="mt-0.5 text-[12.5px] text-ink-secondary">{description}</p> : null}
+          <h3 className="text-[15.5px] leading-tight">{title}</h3>
+          {description ? <p className="mt-1 text-[13px] text-ink-secondary">{description}</p> : null}
         </div>
       </div>
       {actions ? <div className="flex shrink-0 items-center gap-1.5">{actions}</div> : null}
@@ -28,9 +28,9 @@ export function CardHeader({
 }
 
 export function CardContent({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("px-4 py-3", className)} {...props} />;
+  return <div className={cn("px-5 py-3", className)} {...props} />;
 }
 
 export function CardFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex items-center justify-end gap-2 border-t border-line px-4 py-2.5", className)} {...props} />;
+  return <div className={cn("flex items-center justify-end gap-2 px-5 pb-4 pt-2", className)} {...props} />;
 }

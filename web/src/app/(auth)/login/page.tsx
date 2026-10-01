@@ -20,10 +20,10 @@ export default async function LoginPage(props: PageProps<"/login">) {
   return (
     <div>
       <div className="eyebrow">Welcome back</div>
-      <h1 className="mt-4 text-[2.4rem]">Sign in</h1>
-      <p className="mt-2 text-[13px] text-ink-secondary">The SLIIT student branch workspace.</p>
+      <h1 className="mt-1 text-[1.75rem]">Sign in</h1>
+      <p className="mt-1.5 text-[13.5px] text-ink-secondary">The SLIIT student branch workspace.</p>
 
-      <ActionForm action={signIn} className="mt-7 space-y-4" silent>
+      <ActionForm action={signIn} className="mt-6 space-y-3.5" silent>
         <input type="hidden" name="next" value={next} />
         <FormError />
         <Field name="email" label="Email">
@@ -32,12 +32,12 @@ export default async function LoginPage(props: PageProps<"/login">) {
         <Field name="password" label="Password">
           <PasswordInput autoComplete="current-password" placeholder="••••••••" required />
         </Field>
-        <SubmitButton className="w-full" variant="gradient" size="lg" pendingText="Signing in…">
+        <SubmitButton className="w-full" variant="gradient" size="xl" pendingText="Signing in…">
           Sign in <ArrowRight />
         </SubmitButton>
       </ActionForm>
 
-      <p className="mt-6 border-t border-line pt-5 text-[13px] text-ink-secondary">
+      <p className="mt-5 text-center text-[13.5px] text-ink-secondary">
         New here?{" "}
         <Link href="/signup" className="font-semibold text-primary-text underline-offset-4 hover:underline">
           Create an account

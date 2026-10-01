@@ -110,12 +110,12 @@ export function AvatarUpload({ user, size = "2xl", className }: { user: AvatarUs
         </span>
       </button>
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/*" className="sr-only" onChange={onPick} tabIndex={-1} />
-      <div className="flex items-center gap-3 font-mono text-[10.5px] font-medium uppercase tracking-[0.08em]">
-        <button type="button" onClick={() => input.current?.click()} disabled={pending} className="uppercase tracking-[0.08em] text-primary-text underline-offset-4 hover:underline">
+      <div className="flex items-center gap-3 text-[12px] font-medium">
+        <button type="button" onClick={() => input.current?.click()} disabled={pending} className="text-primary-text underline-offset-4 hover:underline">
           {shown.avatarUrl ? "Change photo" : "Add a photo"}
         </button>
         {shown.avatarUrl && !pending ? (
-          <button type="button" onClick={onRemove} className="uppercase tracking-[0.08em] text-ink-muted transition-colors hover:text-danger-dark">
+          <button type="button" onClick={onRemove} className="text-ink-muted transition-colors hover:text-danger-dark">
             Remove
           </button>
         ) : null}

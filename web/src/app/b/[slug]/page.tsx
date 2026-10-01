@@ -53,7 +53,7 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
         eyebrow={formatDate(new Date(), "EEEE, d MMMM")}
         title={
           <>
-            {greeting()}, <em className="brand-text pr-1 font-normal italic">{user.firstName}</em>
+            {greeting()}, <span className="brand-text">{user.firstName}</span>
           </>
         }
         actions={ctx.canPropose ? <QuickEventDialog branchId={branch.id} branchSlug={branch.slug} appearance="header" /> : null}
@@ -77,7 +77,7 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
                 {proposed.map(({ event, lead, chapterIds }) => {
                   const approvable = canApproveEvent(user, { branchId: event.branchId, chapterId: event.chapterId, chapterIds });
                   return (
-                    <div key={event.id} className="flex items-center gap-3 rounded-[var(--radius-control)] border border-line bg-raised/40 px-4 py-3">
+                    <div key={event.id} className="flex items-center gap-3 rounded-2xl bg-raised/70 px-4 py-3">
                       <Link href={`${base}/events/${event.id}`} className="min-w-0 flex-1 hover:text-primary-text">
                         <div className="truncate text-sm font-semibold">{event.title}</div>
                         <div className="text-xs text-ink-muted">
@@ -98,7 +98,7 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
               <CardHeader title="Needs a report" icon={<ClipboardList />} />
               <CardContent className="space-y-2 pt-0">
                 {toReport.slice(0, 4).map(({ event }) => (
-                  <div key={event.id} className="flex items-center gap-3 rounded-[var(--radius-control)] border border-line bg-raised/40 px-4 py-3">
+                  <div key={event.id} className="flex items-center gap-3 rounded-2xl bg-raised/70 px-4 py-3">
                     <Link href={`${base}/events/${event.id}`} className="min-w-0 flex-1 truncate text-sm font-semibold hover:text-primary-text">
                       {event.title}
                     </Link>
@@ -122,7 +122,7 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
               {upcoming.length ? (
                 <div className="grid gap-3 sm:grid-cols-2">
                   {upcoming.map(({ event, lead, chapterNames }) => (
-                    <Link key={event.id} href={`${base}/events/${event.id}`} className="card-hover flex gap-3 rounded-[var(--radius-control)] border border-line bg-raised/40 p-3.5">
+                    <Link key={event.id} href={`${base}/events/${event.id}`} className="card-hover flex gap-3 rounded-2xl bg-raised/70 p-3.5">
                       <DateTile date={event.startsAt} tone={event.status === "proposed" ? "warm" : "hot"} />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-semibold">{event.title}</div>
@@ -162,7 +162,7 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
                     {actor ? <Avatar user={actor} size="xs" className="mt-0.5" /> : <span className="mt-0.5 size-6 rounded-full bg-hover" />}
                     <div className="min-w-0 flex-1">
                       <span className="text-ink-secondary">{a.summary}</span>
-                      <span className="ml-2 whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.06em] text-ink-muted">{formatRelative(a.createdAt)}</span>
+                      <span className="ml-2 whitespace-nowrap text-[12px] text-ink-muted">{formatRelative(a.createdAt)}</span>
                     </div>
                   </div>
                 ))
@@ -207,7 +207,7 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
             <CardContent className="space-y-2 pt-0">
               {myTeams.length ? (
                 myTeams.map((t) => (
-                  <Link key={t.team.id} href={`${base}/teams/${t.team.id}`} className="flex items-center gap-3 rounded-[var(--radius-control)] border border-line bg-raised/40 px-3.5 py-2.5 transition-colors duration-200 hover:border-line-strong hover:bg-raised">
+                  <Link key={t.team.id} href={`${base}/teams/${t.team.id}`} className="flex items-center gap-3 rounded-2xl bg-raised/70 px-3.5 py-2.5 transition-colors duration-200 hover:bg-line-strong/60">
                     <span className={cn("flex size-8 items-center justify-center rounded-[var(--radius-control)]", chipClass(t.team.color as ChipColor))}>
                       <Layers className="size-4" />
                     </span>

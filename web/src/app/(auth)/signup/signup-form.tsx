@@ -67,7 +67,7 @@ export function SignUpForm({ branches, emailCodes }: { branches: { id: string; n
   };
 
   return (
-    <ActionForm action={signUp} className="mt-7 space-y-4" silent>
+    <ActionForm action={signUp} className="mt-5 space-y-3" silent>
       <FormError />
       <div className="grid grid-cols-2 gap-2.5">
         <Field name="firstName" label="First name">
@@ -77,12 +77,12 @@ export function SignUpForm({ branches, emailCodes }: { branches: { id: string; n
           <Input autoComplete="family-name" required value={last} onChange={(e) => onName(first, e.target.value)} maxLength={60} />
         </Field>
       </div>
-      <Field name="email" label="IEEE email" hint={emailCodes ? "The address on your IEEE account. We'll send a code to confirm it." : "The address on your IEEE account."}>
+      <Field name="email" label="IEEE email" hint={emailCodes ? "We'll send a code to confirm it." : undefined}>
         <Input type="email" autoComplete="email" placeholder="you@my.sliit.lk" required maxLength={120} />
       </Field>
       <Field name="handle" label="Username" hint={<HandleHint status={status} handle={handle} onPick={(h) => { setOwnHandle(true); setHandle(h); }} />}>
         <div className="relative">
-          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-ink-muted">@</span>
+          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[13.5px] text-ink-muted">@</span>
           <Input
             value={handle}
             onChange={(e) => {
@@ -95,10 +95,10 @@ export function SignUpForm({ branches, emailCodes }: { branches: { id: string; n
             required
             maxLength={30}
             placeholder="your-name"
-            className={cn("pl-7 pr-8", status.kind === "available" && "border-success/60 focus:border-success focus:ring-success/20")}
+            className={cn("pl-8 pr-9", status.kind === "available" && "border-success/60 focus:border-success focus:ring-success/20")}
             aria-describedby="handle-status"
           />
-          <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2">
+          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2">
             {status.kind === "checking" ? (
               <Loader2 className="size-4 animate-spin text-ink-muted" />
             ) : status.kind === "available" ? (
@@ -111,8 +111,8 @@ export function SignUpForm({ branches, emailCodes }: { branches: { id: string; n
           </span>
         </div>
       </Field>
-      <Field name="password" label="Password" hint="At least 8 characters.">
-        <PasswordInput autoComplete="new-password" required minLength={8} maxLength={100} />
+      <Field name="password" label="Password">
+        <PasswordInput autoComplete="new-password" required minLength={8} maxLength={100} placeholder="At least 8 characters" />
       </Field>
       {only ? (
         <input type="hidden" name="branchId" value={only.id} />
@@ -130,7 +130,7 @@ export function SignUpForm({ branches, emailCodes }: { branches: { id: string; n
           </Select>
         </Field>
       )}
-      <SubmitButton className="w-full" variant="gradient" size="lg" pendingText="Creating account…" disabled={!branches.length || status.kind !== "available"}>
+      <SubmitButton className="w-full" variant="gradient" size="xl" pendingText="Creating account…" disabled={!branches.length || status.kind !== "available"}>
         Create account <ArrowRight />
       </SubmitButton>
     </ActionForm>

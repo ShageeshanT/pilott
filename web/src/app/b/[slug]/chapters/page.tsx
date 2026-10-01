@@ -40,19 +40,19 @@ export default async function ChaptersPage({ params }: PageProps<"/b/[slug]/chap
                 key={c.chapter.id}
                 href={`${base}/chapters/${c.chapter.slug}`}
                 title={c.catalog.name}
-                className={cn("card-hover flex flex-col justify-between gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-3 animate-fade-up", `stagger-${Math.min(i, 8)}`)}
+                className={cn("card-hover flex flex-col justify-between gap-3 rounded-[var(--radius-card)] bg-surface p-3 animate-fade-up", `stagger-${Math.min(i, 8)}`)}
               >
-                <div className={cn("flex h-[4.5rem] items-center rounded-[var(--radius-control)] px-3.5", logo ? "bg-plate" : "hatch-soft border border-line")}>
+                <div className={cn("flex h-[4.5rem] items-center rounded-2xl px-4", logo ? "bg-plate" : "bg-raised/60")}>
                   {logo ? (
                     <img src={logo.src} alt={logo.alt} className="max-h-12 max-w-full object-contain object-left" loading="lazy" />
                   ) : (
                     <span className="flex items-center gap-2.5">
-                      <span className="flex h-9 min-w-9 items-center justify-center rounded-[var(--radius-control)] border border-primary-ring bg-primary-soft px-2 font-mono text-[10.5px] font-medium tracking-[0.04em] text-primary-text">{c.catalog.code}</span>
+                      <span className="flex h-9 min-w-9 items-center justify-center rounded-2xl bg-primary-soft px-2 text-[12px] font-medium text-primary-text">{c.catalog.code}</span>
                       <span className="font-display text-[16px] leading-snug">{c.catalog.name}</span>
                     </span>
                   )}
                 </div>
-                <p className="px-1 font-mono text-[10.5px] uppercase tracking-[0.06em] text-ink-muted">{counts.length ? counts.join(" · ") : "Nothing yet"}</p>
+                <p className="px-1 text-[12px] text-ink-muted">{counts.length ? counts.join(" · ") : "Nothing yet"}</p>
               </Link>
             );
           })}
@@ -107,7 +107,7 @@ function CatalogRow({
   university: string | null;
 }) {
   return (
-    <label className="flex cursor-pointer items-start gap-2.5 rounded-[var(--radius-control)] border border-line p-2.5 transition-colors duration-200 hover:bg-hover has-[:checked]:border-primary-ring has-[:checked]:bg-primary-soft">
+    <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-raised/60 p-3 transition-colors duration-200 hover:bg-raised has-[:checked]:bg-primary-bg">
       <Checkbox name="catalogId" value={entry.id} defaultChecked={checked} className="mt-0.5" />
       <span className="min-w-0">
         <span className="block text-[13px] font-semibold">

@@ -55,7 +55,7 @@ export function EventForm({
             </Field>
             {chapters.length ? (
               <div role="group" aria-labelledby="organised-by">
-                <div className="mb-1.5 flex items-baseline justify-between gap-2 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-ink-secondary">
+                <div className="mb-1.5 flex items-baseline justify-between gap-2 text-[12px] font-medium text-ink-secondary">
                   <span id="organised-by">Organised by</span>
                   <span className="text-[9.5px] font-normal text-ink-muted">Optional</span>
                 </div>
@@ -65,7 +65,7 @@ export function EventForm({
                     <label
                       key={c.id}
                       title={c.name}
-                      className="inline-flex h-8 cursor-pointer select-none items-center gap-2 rounded-[var(--radius-control)] border border-line-strong px-2.5 text-[12.5px] font-medium text-ink-secondary transition-colors duration-200 hover:bg-hover hover:text-ink has-[:checked]:border-primary-text has-[:checked]:bg-primary-soft has-[:checked]:text-ink"
+                      className="inline-flex h-9 cursor-pointer select-none items-center gap-2 rounded-full bg-raised px-3.5 text-[13px] font-medium text-ink-secondary transition-colors duration-200 hover:bg-line-strong hover:text-ink has-[:checked]:bg-primary-bg has-[:checked]:text-ink"
                     >
                       <Checkbox name="chapterIds" value={c.id} defaultChecked={organising.has(c.id)} className="size-3.5" />
                       {chapterShort(c.name)}
@@ -114,7 +114,7 @@ export function EventForm({
               <Input defaultValue={e?.budgetEstimate ?? ""} inputMode="decimal" placeholder="45000" />
             </Field>
             {!e && canApprove ? (
-              <div className="rounded-[var(--radius-control)] border border-line bg-raised/50 p-3.5">
+              <div className="rounded-2xl bg-raised/60 p-4">
                 <Switch name="approveNow" label={<span className="font-semibold">Approve immediately</span>} />
                 <p className="mt-1.5 pl-[3.1rem] text-xs text-ink-muted">Otherwise it starts as a proposal for the ExCom to approve.</p>
               </div>

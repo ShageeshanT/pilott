@@ -94,7 +94,7 @@ export default async function RegistryPage(props: PageProps<"/owner/members">) {
                   const name = [member.firstName, member.lastName].filter(Boolean).join(" ") || "—";
                   return (
                     <TR key={member.id}>
-                      <TD className="font-mono text-[11.5px] text-ink-secondary">{member.memberNumber}</TD>
+                      <TD className="text-[12.5px] text-ink-secondary">{member.memberNumber}</TD>
                       <TD className="max-w-[14rem] truncate font-semibold" title={name}>
                         {name}
                       </TD>

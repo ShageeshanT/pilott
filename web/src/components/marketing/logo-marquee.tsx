@@ -21,7 +21,7 @@ export function LogoMarquee({ className }: { className?: string }) {
     <div className={cn("relative overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_10%,black_90%,transparent)]", className)}>
       <div className="flex w-max animate-marquee items-center gap-12 pr-12 hover:[animation-play-state:paused] md:gap-16 md:pr-16">
         {track.map((l, i) => (
-          <img key={`${l.src}-${i}`} src={l.src} alt={i < LOGOS.length ? l.alt : ""} aria-hidden={i >= LOGOS.length} className={cn("w-auto shrink-0 select-none object-contain opacity-60 transition-opacity duration-300 [filter:grayscale(1)_invert(1)_brightness(1.35)_contrast(1.05)] hover:opacity-100", l.h)} draggable={false} loading="lazy" />
+          <img key={`${l.src}-${i}`} src={l.src} alt={i < LOGOS.length ? l.alt : ""} aria-hidden={i >= LOGOS.length} className={cn("w-auto shrink-0 select-none object-contain opacity-55 transition-opacity duration-300 [filter:grayscale(1)_invert(1)_brightness(1.3)] hover:opacity-90", l.h)} draggable={false} loading="lazy" />
         ))}
       </div>
     </div>

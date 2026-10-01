@@ -24,29 +24,29 @@ export function DialogContent({
   const widths = { sm: "max-w-sm", md: "max-w-md", lg: "max-w-xl" };
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim/70 backdrop-blur-[3px] data-[state=open]:animate-fade-in" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim/60 backdrop-blur-[2px] data-[state=open]:animate-fade-in" />
       <DialogPrimitive.Content
         className={cn(
-          "fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-[var(--radius-card)] border border-line-strong bg-surface shadow-[var(--shadow-pop)] outline-none data-[state=open]:animate-pop",
+          "fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-[28px] bg-surface shadow-[var(--shadow-pop)] outline-none data-[state=open]:animate-pop",
           widths[size],
           className,
         )}
         {...props}
       >
-        <div className="flex items-start justify-between gap-4 px-5 pt-4 pb-2.5">
+        <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-3">
           <div>
-            <DialogPrimitive.Title className="font-display text-[19px] font-medium leading-tight tracking-[-0.01em]">{title}</DialogPrimitive.Title>
+            <DialogPrimitive.Title className="text-[19px] font-semibold leading-tight tracking-[-0.01em]">{title}</DialogPrimitive.Title>
             {description ? (
-              <DialogPrimitive.Description className="mt-0.5 text-[12.5px] text-ink-secondary">{description}</DialogPrimitive.Description>
+              <DialogPrimitive.Description className="mt-1 text-[13px] text-ink-secondary">{description}</DialogPrimitive.Description>
             ) : (
               <DialogPrimitive.Description className="sr-only">{title}</DialogPrimitive.Description>
             )}
           </div>
-          <DialogPrimitive.Close className="rounded-[var(--radius-control)] p-1.5 text-ink-muted transition-colors hover:bg-hover hover:text-ink" aria-label="Close">
+          <DialogPrimitive.Close className="flex size-8 shrink-0 items-center justify-center rounded-full bg-raised text-ink-secondary transition-colors hover:bg-line-strong hover:text-ink" aria-label="Close">
             <X className="size-4" />
           </DialogPrimitive.Close>
         </div>
-        <div className="scrollbar-thin overflow-y-auto px-5 pb-5 pt-1">{children}</div>
+        <div className="scrollbar-thin overflow-y-auto px-6 pb-6 pt-1">{children}</div>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );

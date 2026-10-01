@@ -55,7 +55,7 @@ export default async function ImportDetailPage(props: PageProps<"/owner/imports/
           <CardHeader title="Column mapping used" />
           <CardContent className="grid gap-2 pt-0 sm:grid-cols-2">
             {IMPORT_FIELDS.map((f) => (
-              <div key={f.key} className="flex items-center justify-between rounded-xl border border-line px-3 py-2 text-sm">
+              <div key={f.key} className="flex items-center justify-between rounded-2xl px-3 py-2 text-sm bg-raised/60">
                 <span className="text-ink-secondary">{f.label}</span>
                 <span className="font-semibold">{imp.columnMapping[f.key] ?? <span className="font-normal text-ink-muted">—</span>}</span>
               </div>

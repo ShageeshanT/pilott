@@ -49,11 +49,11 @@ export default async function ProfilePage(props: PageProps<"/profile">) {
             <CardContent className="flex flex-col items-center gap-3 py-6 text-center">
               <AvatarUpload user={avatarFields(user)} size="xl" />
               {user.verifiedAt ? (
-                <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-primary-ring/70 bg-primary-soft px-2.5 py-1 font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-primary-text">
+                <span className="inline-flex items-center gap-1.5 rounded-2xl bg-primary-soft px-2.5 py-1 text-[12px] font-medium text-primary-text">
                   <BadgeCheck className="size-3.5" /> Verified{paid && member?.paidThrough ? ` · paid ${member.paidThrough}` : paid ? " · paid" : " · unpaid"}
                 </span>
               ) : (
-                <span className="rounded-[var(--radius-control)] border border-dashed border-line-strong px-2.5 py-1 font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-ink-muted">Not verified yet</span>
+                <span className="rounded-2xl px-2.5 py-1 text-[12px] font-medium text-ink-muted bg-raised/60">Not verified yet</span>
               )}
             </CardContent>
           </Card>

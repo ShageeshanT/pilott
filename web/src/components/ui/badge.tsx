@@ -59,9 +59,9 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-[var(--radius-control)] font-medium [&_svg]:size-3 [&_svg]:shrink-0",
-        size === "xs" ? "h-[18px] px-1.5 text-[10.5px]" : size === "sm" ? "h-[22px] px-2 text-[11.5px]" : "h-7 px-3 text-[12.5px]",
-        outline ? "border border-line-strong bg-transparent text-ink-secondary" : chipClass(color),
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-full font-medium [&_svg]:size-3 [&_svg]:shrink-0",
+        size === "xs" ? "h-5 px-2 text-[11px]" : size === "sm" ? "h-6 px-2.5 text-[12px]" : "h-7 px-3 text-[13px]",
+        outline ? "bg-raised text-ink-secondary" : chipClass(color),
         className,
       )}
       {...props}

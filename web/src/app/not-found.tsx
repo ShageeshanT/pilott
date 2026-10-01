@@ -1,25 +1,18 @@
 import { ArrowRight } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
-import { Logo } from "@/components/ui/logo";
+import { LogoMark } from "@/components/ui/logo";
 
 export const metadata = { title: "Not found" };
 
 export default function NotFound() {
   return (
-    <div className="hatch-soft flex min-h-dvh items-center justify-center px-5 py-10">
-      <div className="ticks w-full max-w-md border border-primary/70 bg-canvas p-7 sm:p-9 animate-fade-up">
-        <div>
-          <Logo href="/" height={24} />
-        </div>
-        <div className="eyebrow mt-9">Error 404</div>
-        <h1 className="mt-4 text-[2.6rem]">
-          Off the <em className="brand-text pr-1 italic">route.</em>
-        </h1>
-        <p className="mt-3 text-[13.5px] leading-relaxed text-ink-secondary">That page does not exist, or it is not yours to open.</p>
-        <ButtonLink href="/" variant="gradient" size="lg" className="mt-7">
-          Back to home <ArrowRight />
-        </ButtonLink>
-      </div>
+    <div className="flex min-h-dvh flex-col items-center justify-center px-5 py-10 text-center">
+      <LogoMark size="lg" className="animate-fade-in" />
+      <h1 className="mt-8 text-[2.2rem] animate-fade-up">This page took off without you</h1>
+      <p className="mt-3 max-w-md text-[15px] leading-relaxed text-ink-secondary animate-fade-up stagger-1">It does not exist, or it is not yours to open.</p>
+      <ButtonLink href="/" variant="gradient" size="xl" className="mt-9 w-full max-w-xs animate-fade-up stagger-2">
+        Back to home <ArrowRight />
+      </ButtonLink>
     </div>
   );
 }

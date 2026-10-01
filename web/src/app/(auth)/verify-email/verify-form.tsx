@@ -78,7 +78,7 @@ export function VerifyForm({ serverNow, resendAt, cooldownSeconds, notice }: { s
                 <div
                   key={i}
                   className={cn(
-                    "flex h-12 items-center justify-center rounded-[var(--radius-control)] border bg-canvas/60 font-mono text-[1.35rem] font-medium tabular-nums transition-[border-color,box-shadow] duration-150",
+                    "flex h-12 items-center justify-center rounded-[var(--radius-control)] border bg-canvas/60 text-[1.35rem] font-medium tabular-nums transition-[border-color,box-shadow] duration-150",
                     error ? "border-danger/70" : isActive ? "border-primary-text ring-[3px] ring-primary/25" : digit ? "border-line-strong" : "border-line",
                   )}
                 >
@@ -130,7 +130,7 @@ export function VerifyForm({ serverNow, resendAt, cooldownSeconds, notice }: { s
           type="button"
           onClick={() => React.startTransition(() => resend())}
           disabled={wait > 0 || resending}
-          className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-line-strong px-3 py-1.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] text-ink transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:text-ink-muted"
+          className="inline-flex items-center gap-1.5 rounded-2xl px-3 py-1.5 text-[12px] font-medium text-ink transition-colors hover:bg-raised disabled:cursor-not-allowed disabled:text-ink-muted bg-raised/60"
         >
           {resending ? <Loader2 className="size-3.5 animate-spin" /> : <RotateCw className="size-3.5" />}
           {wait > 0 ? `Resend in ${wait}s` : "Send a new code"}

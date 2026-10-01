@@ -81,7 +81,7 @@ export function TeamDialog({
                   key={s}
                   type="button"
                   onClick={() => setName(s)}
-                  className={cn("h-7 rounded-[var(--radius-control)] border px-2.5 text-[12px] font-medium transition-colors duration-200", name === s ? "border-primary-text bg-primary-soft text-primary-text" : "border-line-strong text-ink-secondary hover:bg-hover hover:text-ink")}
+                  className={cn("h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-200", name === s ? "bg-primary-bg text-primary-text" : "bg-raised text-ink-secondary hover:bg-line-strong hover:text-ink")}
                 >
                   {s}
                 </button>
@@ -94,7 +94,7 @@ export function TeamDialog({
             </Field>
           ) : (
             <details>
-              <summary className="cursor-pointer select-none font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-ink-muted">Description</summary>
+              <summary className="cursor-pointer select-none text-[12px] font-medium text-ink-muted">Description</summary>
               <Field name="description" label="What this team does" optional className="mt-3">
                 <Textarea rows={2} />
               </Field>
@@ -126,7 +126,7 @@ export function TeamDialog({
           ) : null}
           {team ? (
             <div>
-              <span className="mb-1.5 block font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-ink-secondary">Colour</span>
+              <span className="mb-1.5 block text-[12px] font-medium text-ink-secondary">Colour</span>
               <input type="hidden" name="color" value={color} />
               <div className="flex flex-wrap gap-1.5">
                 {CHIP_COLORS.map((c) => (
@@ -173,7 +173,7 @@ export function AddMembersDialog({ teamId, people, existingIds, trigger }: { tea
           <input type="hidden" name="teamId" value={teamId} />
           <FormError />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people" />
-          <div className="scrollbar-thin max-h-72 space-y-1 overflow-y-auto rounded-[var(--radius-control)] border border-line-strong bg-canvas/60 p-1.5">
+          <div className="scrollbar-thin max-h-72 space-y-1 overflow-y-auto rounded-2xl bg-canvas/60 p-1.5">
             {candidates.length ? (
               candidates.map((p) => (
                 <label key={p.id} className="flex cursor-pointer items-center gap-3 rounded-[var(--radius-control)] px-2.5 py-2 transition-colors hover:bg-hover has-[:checked]:bg-primary-bg">

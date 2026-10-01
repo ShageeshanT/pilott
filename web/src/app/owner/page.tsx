@@ -43,8 +43,8 @@ export default async function OwnerHome() {
           <CardContent className="space-y-2 pt-0">
             {branches.length ? (
               branches.map((b) => (
-                <Link key={b.branch.id} href={`/b/${b.branch.slug}`} className="flex items-center gap-4 rounded-[var(--radius-control)] border border-line bg-raised/40 px-4 py-3 transition-colors duration-200 hover:border-line-strong hover:bg-raised">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-primary-ring bg-primary-soft text-primary-text">
+                <Link key={b.branch.id} href={`/b/${b.branch.slug}`} className="flex items-center gap-4 rounded-2xl bg-raised/70 px-4 py-3 transition-colors duration-200 hover:bg-line-strong/60">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary-text">
                     <Building2 className="size-5" />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -68,7 +68,7 @@ export default async function OwnerHome() {
           <CardContent className="space-y-2 pt-0">
             {imports.length ? (
               imports.map(({ imp }) => (
-                <Link key={imp.id} href={`/owner/imports/${imp.id}`} className="block rounded-xl border border-line p-3 transition-colors hover:bg-hover">
+                <Link key={imp.id} href={`/owner/imports/${imp.id}`} className="block rounded-2xl p-3 transition-colors hover:bg-raised bg-raised/60">
                   <div className="flex items-center justify-between gap-2">
                     <span className="truncate text-sm font-semibold">{imp.fileName}</span>
                     <Badge color={imp.status === "completed" ? "mint" : imp.status === "failed" ? "rose" : "amber"} size="xs">

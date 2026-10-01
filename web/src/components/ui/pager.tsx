@@ -3,7 +3,7 @@ import { ButtonLink } from "./button";
 /** Footer under a paged table: count on the left, previous / next on the right. */
 export function Pager({ total, page, pages, prev, next, note }: { total: number; page: number; pages: number; prev: string | null; next: string | null; note?: string }) {
   return (
-    <div className="flex items-center justify-between gap-3 border-t border-line px-3.5 py-2 font-mono text-[10.5px] uppercase tracking-[0.08em] text-ink-muted">
+    <div className="flex items-center justify-between gap-3 border-t border-line px-5 py-3 text-[12.5px] text-ink-muted">
       <span className="truncate">
         {total} {total === 1 ? "member" : "members"}
         {pages > 1 ? ` · page ${page + 1} of ${pages}` : ""}

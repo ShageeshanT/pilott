@@ -75,7 +75,7 @@ export function Avatar({
   const face = user.avatarUrl ? (
     <img src={user.avatarUrl} alt="" className="size-full rounded-full object-cover" draggable={false} />
   ) : (
-    <span aria-hidden className={cn("flex size-full select-none items-center justify-center rounded-full font-mono font-medium tracking-tight", tone, s.text)}>
+    <span aria-hidden className={cn("flex size-full select-none items-center justify-center rounded-full font-medium tracking-tight", tone, s.text)}>
       {initials(user)}
     </span>
   );
