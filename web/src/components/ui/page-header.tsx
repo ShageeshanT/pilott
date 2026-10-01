@@ -16,11 +16,11 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("mb-3 flex flex-wrap items-end justify-between gap-2.5 animate-fade-up", className)}>
+    <div className={cn("mb-4 flex flex-wrap items-end justify-between gap-x-2.5 gap-y-3 border-b border-line pb-3.5 animate-fade-up", className)}>
       <div className="min-w-0">
-        {eyebrow ? <div className="mb-1 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-primary-text">{eyebrow}</div> : null}
-        <h1 className="line-clamp-2 break-words text-[1.35rem] sm:text-[1.5rem]">{title}</h1>
-        {description ? <p className="mt-1 max-w-2xl text-[13px] text-ink-secondary">{description}</p> : null}
+        {eyebrow ? <div className="eyebrow mb-2">{eyebrow}</div> : null}
+        <h1 className="line-clamp-2 break-words text-[1.6rem] sm:text-[1.9rem]">{title}</h1>
+        {description ? <p className="mt-1.5 max-w-2xl text-[13px] text-ink-secondary">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
@@ -41,9 +41,9 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col items-center justify-center px-5 py-8 text-center", className)}>
-      {icon ? <div className="mb-3 flex size-11 items-center justify-center rounded-xl bg-primary-bg text-primary-text [&_svg]:size-5">{icon}</div> : null}
-      <h3 className="text-[14px] font-semibold">{title}</h3>
+    <div className={cn("hatch-soft flex flex-col items-center justify-center px-5 py-9 text-center", className)}>
+      {icon ? <div className="mb-3 flex size-10 items-center justify-center rounded-[var(--radius-control)] border border-primary-ring/70 bg-surface text-primary-text [&_svg]:size-[18px]">{icon}</div> : null}
+      <h3 className="text-[16px]">{title}</h3>
       {description ? <p className="mt-1 max-w-sm text-[12.5px] text-ink-secondary">{description}</p> : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
@@ -51,13 +51,13 @@ export function EmptyState({
 }
 
 const statTones = {
-  default: "bg-hover text-ink-secondary",
-  primary: "bg-primary-bg text-primary-text",
-  success: "bg-success-bg text-success-dark",
-  warning: "bg-warning-bg text-warning-dark",
-  danger: "bg-danger-bg text-danger-dark",
-  accent: "bg-accent-bg text-accent-text",
-  cyan: "bg-chip-cyan-bg text-chip-cyan-text",
+  default: "text-ink-muted",
+  primary: "text-primary-text",
+  success: "text-success",
+  warning: "text-warning",
+  danger: "text-danger",
+  accent: "text-accent",
+  cyan: "text-brand-cyan",
 };
 
 export function StatCard({
@@ -80,14 +80,14 @@ export function StatCard({
   const body = (
     <>
       <div className="flex items-start justify-between gap-3">
-        <div className="text-[12px] font-semibold text-ink-secondary">{label}</div>
-        {icon ? <div className={cn("flex size-7 shrink-0 items-center justify-center rounded-lg [&_svg]:size-[15px]", statTones[tone])}>{icon}</div> : null}
+        <div className="label-mono text-ink-muted">{label}</div>
+        {icon ? <div className={cn("flex shrink-0 items-center justify-center [&_svg]:size-4", statTones[tone])}>{icon}</div> : null}
       </div>
-      <div className="mt-1.5 font-display text-[1.6rem] font-bold leading-none tracking-[-0.02em]">{value}</div>
-      {hint ? <div className="mt-1.5 text-[11.5px] text-ink-muted">{hint}</div> : null}
+      <div className="mt-3 font-display text-[2.35rem] font-normal leading-none tracking-[-0.02em] tabular-nums">{value}</div>
+      {hint ? <div className="mt-2 text-[11.5px] text-ink-secondary">{hint}</div> : null}
     </>
   );
-  const cls = cn("block rounded-[var(--radius-card)] border border-line bg-surface px-4 py-3.5 shadow-[var(--shadow-card)] animate-fade-up", href && "card-hover", className);
+  const cls = cn("block rounded-[var(--radius-card)] border border-line bg-surface px-4 py-3.5 animate-fade-up", href && "card-hover", className);
   if (href) {
     return (
       <Link href={href} className={cls}>
@@ -115,8 +115,8 @@ export function Section({
     <section className={cn("animate-fade-up", className)}>
       <div className="mb-2.5 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 className="text-[15px]">{title}</h2>
-          {description ? <p className="text-[12.5px] text-ink-secondary">{description}</p> : null}
+          <h2 className="text-[1.3rem]">{title}</h2>
+          {description ? <p className="mt-0.5 text-[12.5px] text-ink-secondary">{description}</p> : null}
         </div>
         {actions}
       </div>

@@ -28,7 +28,7 @@ export default async function ImportDetailPage(props: PageProps<"/owner/imports/
           title={imp.fileName}
           description={`Completed ${formatDateTime(imp.completedAt)}`}
           actions={
-            <ButtonLink href="/owner/members" pill>
+            <ButtonLink href="/owner/members">
               Open registry
             </ButtonLink>
           }
@@ -103,7 +103,7 @@ export default async function ImportDetailPage(props: PageProps<"/owner/imports/
           </CardContent>
           <CardFooter className="justify-between">
             <div className="flex flex-wrap gap-2 text-xs text-ink-muted">{imp.errors.length ? <Badge color="amber">{imp.errors.length} parse warnings</Badge> : <Badge color="mint">Parsed cleanly</Badge>}</div>
-            <SubmitButton pendingText="Importing…" variant="gradient" pill>
+            <SubmitButton pendingText="Importing…" variant="gradient">
               Run import
             </SubmitButton>
           </CardFooter>

@@ -51,7 +51,7 @@ function useHandleStatus(handle: string): HandleStatus {
   return check.available ? { kind: "available" } : { kind: "taken", suggestion: check.suggestion };
 }
 
-export function SignUpForm({ branches }: { branches: { id: string; name: string }[] }) {
+export function SignUpForm({ branches, emailCodes }: { branches: { id: string; name: string }[]; emailCodes: boolean }) {
   const only = branches.length === 1 ? branches[0] : null;
   const [first, setFirst] = React.useState("");
   const [last, setLast] = React.useState("");
@@ -67,7 +67,7 @@ export function SignUpForm({ branches }: { branches: { id: string; name: string 
   };
 
   return (
-    <ActionForm action={signUp} className="mt-5 space-y-3" silent keepValues>
+    <ActionForm action={signUp} className="mt-7 space-y-4" silent>
       <FormError />
       <div className="grid grid-cols-2 gap-2.5">
         <Field name="firstName" label="First name">
@@ -77,7 +77,7 @@ export function SignUpForm({ branches }: { branches: { id: string; name: string 
           <Input autoComplete="family-name" required value={last} onChange={(e) => onName(first, e.target.value)} maxLength={60} />
         </Field>
       </div>
-      <Field name="email" label="IEEE email" hint="The address on your IEEE account. We'll send a code to confirm it.">
+      <Field name="email" label="IEEE email" hint={emailCodes ? "The address on your IEEE account. We'll send a code to confirm it." : "The address on your IEEE account."}>
         <Input type="email" autoComplete="email" placeholder="you@my.sliit.lk" required maxLength={120} />
       </Field>
       <Field name="handle" label="Username" hint={<HandleHint status={status} handle={handle} onPick={(h) => { setOwnHandle(true); setHandle(h); }} />}>
@@ -95,14 +95,14 @@ export function SignUpForm({ branches }: { branches: { id: string; name: string 
             required
             maxLength={30}
             placeholder="your-name"
-            className={cn("pl-7 pr-8", status.kind === "available" && "border-success/60 focus:border-success focus:ring-success-bg")}
+            className={cn("pl-7 pr-8", status.kind === "available" && "border-success/60 focus:border-success focus:ring-success/20")}
             aria-describedby="handle-status"
           />
           <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2">
             {status.kind === "checking" ? (
               <Loader2 className="size-4 animate-spin text-ink-muted" />
             ) : status.kind === "available" ? (
-              <span className="flex size-[18px] items-center justify-center rounded-full bg-success text-white animate-pop">
+              <span className="flex size-[18px] items-center justify-center rounded-full bg-success text-canvas animate-pop">
                 <Check className="size-3" strokeWidth={3} />
               </span>
             ) : status.kind === "taken" || status.kind === "invalid" ? (

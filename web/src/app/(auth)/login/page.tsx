@@ -19,11 +19,11 @@ export default async function LoginPage(props: PageProps<"/login">) {
   if (me) redirect(next.startsWith("/") && !next.startsWith("//") ? next : await homeFor(me));
   return (
     <div>
-      <div className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-primary-text">Welcome back</div>
-      <h1 className="mt-1.5 text-[1.6rem]">Sign in</h1>
-      <p className="mt-1 text-[13px] text-ink-secondary">The SLIIT student branch workspace.</p>
+      <div className="eyebrow">Welcome back</div>
+      <h1 className="mt-4 text-[2.4rem]">Sign in</h1>
+      <p className="mt-2 text-[13px] text-ink-secondary">The SLIIT student branch workspace.</p>
 
-      <ActionForm action={signIn} className="mt-5 space-y-3" silent keepValues>
+      <ActionForm action={signIn} className="mt-7 space-y-4" silent>
         <input type="hidden" name="next" value={next} />
         <FormError />
         <Field name="email" label="Email">
@@ -37,9 +37,9 @@ export default async function LoginPage(props: PageProps<"/login">) {
         </SubmitButton>
       </ActionForm>
 
-      <p className="mt-5 text-[13px] text-ink-secondary">
+      <p className="mt-6 border-t border-line pt-5 text-[13px] text-ink-secondary">
         New here?{" "}
-        <Link href="/signup" className="font-semibold text-primary-text hover:underline">
+        <Link href="/signup" className="font-semibold text-primary-text underline-offset-4 hover:underline">
           Create an account
         </Link>
       </p>

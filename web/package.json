@@ -2,13 +2,18 @@
   "name": "pilott",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "db:setup": "tsx --env-file-if-exists=.env scripts/setup-db.ts",
+    "build:vercel": "npm run db:setup && next build"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.8",

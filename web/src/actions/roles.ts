@@ -4,11 +4,13 @@ import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { chapters, roleAssignments, studentBranches, teams, users } from "@/db/schema";
+import { chapters, events, roleAssignments, studentBranches, teams, users } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { fail, optStr, str, strList, succeed, type ActionState } from "@/lib/action-state";
-import { canManageBranch, canManageChapter, canManageTeam } from "@/lib/permissions";
+import { canManageBranch, canManageChapter, canManageEvent, canManageTeam } from "@/lib/permissions";
 import { logActivity } from "@/lib/activity";
+import { withChapters, withTeamChapters } from "@/lib/event-chapters";
+import { setEventChair } from "@/lib/event-committee";
 import { fullName } from "@/lib/utils";
 
 const dateOpt = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal(""));
@@ -19,33 +21,49 @@ async function userName(userId: string) {
   return u ? fullName(u) : "Someone";
 }
 
-/** Branch ExCom: makes the user a branch admin with a position title and term. */
+async function inBranch(userId: string, branchId: string) {
+  const db = await getDb();
+  const [row] = await db
+    .select({ id: roleAssignments.id })
+    .from(roleAssignments)
+    .where(and(eq(roleAssignments.userId, userId), eq(roleAssignments.branchId, branchId)))
+    .limit(1);
+  return !!row;
+}
+
+function term(fd: FormData) {
+  return { termStart: dateOpt.parse(str(fd, "termStart")) || null, termEnd: dateOpt.parse(str(fd, "termEnd")) || null };
+}
+
+/** Student Branch ExCom: a seat on the branch committee with a position and term. Gives full branch access. */
 export async function assignBranchOfficer(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const me = await getCurrentUser();
   if (!me) return fail("Sign in first.");
   const branchId = str(fd, "branchId");
   const userId = str(fd, "userId");
-  if (!canManageBranch(me, branchId)) return fail("Only branch admins can assign officers.");
+  if (!canManageBranch(me, branchId)) return fail("Only the SB ExCom can appoint to the ExCom.");
   if (!userId) return fail("Pick a person.", { userId: "Required" });
-  const positionTitle = optStr(fd, "positionTitle");
-  const termStart = dateOpt.parse(str(fd, "termStart")) || null;
-  const termEnd = dateOpt.parse(str(fd, "termEnd")) || null;
+  const positionTitle = optStr(fd, "positionTitle") ?? "Executive Committee Member";
+  const { termStart, termEnd } = term(fd);
 
   const db = await getDb();
+  const [target] = await db.select({ isOwner: users.isOwner }).from(users).where(eq(users.id, userId)).limit(1);
+  if (!target) return fail("That person no longer exists.");
+  if (target.isOwner) return fail("The Student Branch account sits above the ExCom; it does not take a seat.");
   await db
     .insert(roleAssignments)
-    .values({ userId, scopeType: "branch", scopeId: branchId, branchId, role: "admin", positionTitle, termStart, termEnd, assignedById: me.id })
+    .values({ userId, scopeType: "branch", scopeId: branchId, branchId, role: "excom", positionTitle, termStart, termEnd, assignedById: me.id })
     .onConflictDoUpdate({
       target: [roleAssignments.userId, roleAssignments.scopeType, roleAssignments.scopeId],
-      set: { role: "admin", positionTitle, termStart, termEnd, assignedById: me.id, updatedAt: new Date() },
+      set: { role: "excom", positionTitle, termStart, termEnd, assignedById: me.id, updatedAt: new Date() },
     });
   const name = await userName(userId);
-  await logActivity(db, { branchId, actorUserId: me.id, action: "role.officer", entityType: "user", entityId: userId, summary: `${name} appointed ${positionTitle ?? "branch admin"}` });
+  await logActivity(db, { branchId, actorUserId: me.id, action: "role.sb_excom", entityType: "user", entityId: userId, summary: `${name} appointed SB ${positionTitle}` });
   revalidatePath("/", "layout");
-  return succeed(`${name} is now ${positionTitle ?? "a branch admin"}.`);
+  return succeed(`${name} is now SB ${positionTitle}.`);
 }
 
-/** Chapter officers get manager access to that chapter. */
+/** Chapter ExCom: a seat on that chapter's committee. Gives access to the chapter, its teams and its events. */
 export async function assignChapterOfficer(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const me = await getCurrentUser();
   if (!me) return fail("Sign in first.");
@@ -53,30 +71,57 @@ export async function assignChapterOfficer(_prev: ActionState, fd: FormData): Pr
   const userId = str(fd, "userId");
   const db = await getDb();
   const [ch] = await db.select().from(chapters).where(eq(chapters.id, chapterId)).limit(1);
-  if (!ch) return fail("Chapter not found.");
-  if (!canManageChapter(me, ch.branchId, ch.id)) return fail("Not allowed.");
+  if (!ch) return fail("Chapter not found.", { chapterId: "Pick a chapter" });
+  if (!canManageChapter(me, ch.branchId, ch.id)) return fail("Only the SB ExCom or this chapter's ExCom can appoint here.");
   if (!userId) return fail("Pick a person.", { userId: "Required" });
-  const [membership] = await db
-    .select({ id: roleAssignments.id })
-    .from(roleAssignments)
-    .where(and(eq(roleAssignments.userId, userId), eq(roleAssignments.branchId, ch.branchId)))
-    .limit(1);
-  if (!membership) return fail("That person is not part of this branch yet.");
-  const positionTitle = optStr(fd, "positionTitle");
+  if (!(await inBranch(userId, ch.branchId))) return fail("That person is not part of this branch yet.");
+  const positionTitle = optStr(fd, "positionTitle") ?? "Committee Member";
+  const { termStart, termEnd } = term(fd);
   await db
     .insert(roleAssignments)
-    .values({ userId, scopeType: "chapter", scopeId: ch.id, branchId: ch.branchId, role: "manager", positionTitle, assignedById: me.id })
+    .values({ userId, scopeType: "chapter", scopeId: ch.id, branchId: ch.branchId, role: "excom", positionTitle, termStart, termEnd, assignedById: me.id })
     .onConflictDoUpdate({
       target: [roleAssignments.userId, roleAssignments.scopeType, roleAssignments.scopeId],
-      set: { role: "manager", positionTitle, assignedById: me.id, updatedAt: new Date() },
+      set: { role: "excom", positionTitle, termStart, termEnd, assignedById: me.id, updatedAt: new Date() },
     });
   const name = await userName(userId);
-  await logActivity(db, { branchId: ch.branchId, actorUserId: me.id, action: "role.chapter", entityType: "user", entityId: userId, summary: `${name} appointed ${positionTitle ?? "officer"} of ${ch.name}` });
+  await logActivity(db, { branchId: ch.branchId, actorUserId: me.id, action: "role.chapter_excom", entityType: "user", entityId: userId, summary: `${name} appointed ${positionTitle} of ${ch.name}` });
   revalidatePath("/", "layout");
-  return succeed(`${name} added to ${ch.name}.`);
+  return succeed(`${name} is now ${positionTitle} of ${ch.name}.`);
 }
 
-/** Removes one role row. Branch admins are downgraded to volunteer instead of removed. */
+/**
+ * Event organizing committee: Chair, Vice Chair, Secretary, … The Chair is also mirrored onto
+ * events.lead_user_id so lists can show who runs the event without another join.
+ */
+export async function assignEventOfficer(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const me = await getCurrentUser();
+  if (!me) return fail("Sign in first.");
+  const eventId = str(fd, "eventId");
+  const userId = str(fd, "userId");
+  const db = await getDb();
+  const [ev] = await db.select().from(events).where(eq(events.id, eventId)).limit(1);
+  if (!ev) return fail("Event not found.");
+  if (!canManageEvent(me, await withChapters(db, ev))) return fail("Only the event committee or the ExCom above it can appoint here.");
+  if (!userId) return fail("Pick a person.", { userId: "Required" });
+  if (!(await inBranch(userId, ev.branchId))) return fail("That person is not part of this branch yet.");
+  const positionTitle = optStr(fd, "positionTitle") ?? "Committee Member";
+
+  await db
+    .insert(roleAssignments)
+    .values({ userId, scopeType: "event", scopeId: ev.id, branchId: ev.branchId, role: "excom", positionTitle, assignedById: me.id })
+    .onConflictDoUpdate({
+      target: [roleAssignments.userId, roleAssignments.scopeType, roleAssignments.scopeId],
+      set: { role: "excom", positionTitle, assignedById: me.id, updatedAt: new Date() },
+    });
+  if (positionTitle === "Chair") await setEventChair(db, ev.id, userId, me.id);
+  const name = await userName(userId);
+  await logActivity(db, { branchId: ev.branchId, actorUserId: me.id, action: "role.event_excom", entityType: "event", entityId: ev.id, summary: `${name} appointed ${positionTitle} of "${ev.title}"` });
+  revalidatePath("/", "layout");
+  return succeed(`${name} is now ${positionTitle} of ${ev.title}.`);
+}
+
+/** Removes one role row. SB ExCom members are downgraded to volunteer so they stay in the branch. */
 export async function removeRole(fd: FormData): Promise<ActionState> {
   const me = await getCurrentUser();
   if (!me) return fail("Sign in first.");
@@ -87,14 +132,29 @@ export async function removeRole(fd: FormData): Promise<ActionState> {
 
   if (ra.scopeType === "branch") {
     if (!canManageBranch(me, ra.branchId)) return fail("Not allowed.");
-    if (ra.userId === me.id && !me.isOwner) return fail("You cannot remove your own admin access.");
+    if (ra.userId === me.id && !me.isOwner) return fail("You cannot remove your own ExCom seat.");
+    if (ra.role === "owner") return fail("The Student Branch account cannot be removed.");
     await db.update(roleAssignments).set({ role: "volunteer", positionTitle: null, termStart: null, termEnd: null, updatedAt: new Date() }).where(eq(roleAssignments.id, id));
   } else if (ra.scopeType === "chapter") {
     if (!canManageChapter(me, ra.branchId, ra.scopeId!)) return fail("Not allowed.");
     await db.delete(roleAssignments).where(eq(roleAssignments.id, id));
+  } else if (ra.scopeType === "event") {
+    const [ev] = await db.select().from(events).where(eq(events.id, ra.scopeId!)).limit(1);
+    if (!ev || !canManageEvent(me, await withChapters(db, ev))) return fail("Not allowed.");
+    await db.delete(roleAssignments).where(eq(roleAssignments.id, id));
+    if (ev.leadUserId === ra.userId) {
+      // The Chair left: hand the event to whoever else sits on the committee, or nobody.
+      const [next] = await db
+        .select({ userId: roleAssignments.userId })
+        .from(roleAssignments)
+        .where(and(eq(roleAssignments.scopeType, "event"), eq(roleAssignments.scopeId, ev.id)))
+        .limit(1);
+      if (next) await setEventChair(db, ev.id, next.userId, me.id);
+      else await db.update(events).set({ leadUserId: null, updatedAt: new Date() }).where(eq(events.id, ev.id));
+    }
   } else if (ra.scopeType === "team") {
     const [team] = await db.select().from(teams).where(eq(teams.id, ra.scopeId!)).limit(1);
-    if (!team || !canManageTeam(me, team)) return fail("Not allowed.");
+    if (!team || !canManageTeam(me, await withTeamChapters(db, team))) return fail("Not allowed.");
     await db.delete(roleAssignments).where(eq(roleAssignments.id, id));
   } else {
     return fail("Not allowed.");
@@ -103,17 +163,20 @@ export async function removeRole(fd: FormData): Promise<ActionState> {
   return succeed("Role removed.");
 }
 
-/** Kick someone out of the branch entirely (all branch, chapter and team roles). */
+/** Kick someone out of the branch entirely (all branch, chapter, event and team roles). */
 export async function removeFromBranch(fd: FormData): Promise<ActionState> {
   const me = await getCurrentUser();
   if (!me) return fail("Sign in first.");
   const branchId = str(fd, "branchId");
   const userId = str(fd, "userId");
-  if (!canManageBranch(me, branchId)) return fail("Only branch admins can remove people.");
+  if (!canManageBranch(me, branchId)) return fail("Only the SB ExCom can remove people.");
   if (userId === me.id) return fail("You cannot remove yourself.");
   const db = await getDb();
+  const [target] = await db.select({ isOwner: users.isOwner }).from(users).where(eq(users.id, userId)).limit(1);
+  if (target?.isOwner) return fail("The Student Branch account cannot be removed from its own branch.");
   const name = await userName(userId);
   await db.delete(roleAssignments).where(and(eq(roleAssignments.userId, userId), eq(roleAssignments.branchId, branchId)));
+  await db.update(events).set({ leadUserId: null }).where(and(eq(events.branchId, branchId), eq(events.leadUserId, userId)));
   await logActivity(db, { branchId, actorUserId: me.id, action: "member.removed", entityType: "user", entityId: userId, summary: `${name} was removed from the branch` });
   revalidatePath("/", "layout");
   return succeed(`${name} removed from the branch.`);
@@ -131,14 +194,14 @@ export async function addToTeam(_prev: ActionState, fd: FormData): Promise<Actio
   const db = await getDb();
   const [team] = await db.select().from(teams).where(eq(teams.id, teamId)).limit(1);
   if (!team) return fail("Team not found.");
-  if (!canManageTeam(me, team)) return fail("Not allowed.");
+  if (!canManageTeam(me, await withTeamChapters(db, team))) return fail("Not allowed.");
 
   // Only people already in the branch can join its teams.
-  const inBranch = await db
+  const inBranchRows = await db
     .selectDistinct({ userId: roleAssignments.userId })
     .from(roleAssignments)
     .where(and(eq(roleAssignments.branchId, team.branchId), inArray(roleAssignments.userId, userIds)));
-  const allowed = new Set(inBranch.map((r) => r.userId));
+  const allowed = new Set(inBranchRows.map((r) => r.userId));
   const rows = userIds.filter((id) => allowed.has(id));
   if (!rows.length) return fail("None of the selected people are in this branch.");
 
@@ -165,7 +228,7 @@ export async function setTeamRole(fd: FormData): Promise<ActionState> {
   const [ra] = await db.select().from(roleAssignments).where(eq(roleAssignments.id, id)).limit(1);
   if (!ra || ra.scopeType !== "team" || !ra.scopeId) return fail("Not found.");
   const [team] = await db.select().from(teams).where(eq(teams.id, ra.scopeId)).limit(1);
-  if (!team || !canManageTeam(me, team)) return fail("Not allowed.");
+  if (!team || !canManageTeam(me, await withTeamChapters(db, team))) return fail("Not allowed.");
   await db.update(roleAssignments).set({ role, updatedAt: new Date() }).where(eq(roleAssignments.id, id));
   revalidatePath("/", "layout");
   return succeed(role === "lead" ? "Promoted to team lead." : "Changed to team member.");

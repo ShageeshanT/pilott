@@ -17,10 +17,12 @@ import {
   Home,
   KanbanSquare,
   Layers,
+  Loader2,
   LogOut,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  Plus,
   Settings,
   ShieldCheck,
   Upload,
@@ -31,6 +33,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import { Logo, LogoMark } from "@/components/ui/logo";
 import {
   DropdownMenu,
@@ -39,6 +42,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { QuickEventDialog } from "@/components/features/quick-event-dialog";
 import { SIDEBAR_COOKIE } from "@/lib/sidebar";
 import { cn, fullName } from "@/lib/utils";
 
@@ -91,6 +95,7 @@ export function AppShell({
   signOutAction,
   children,
   wide,
+  propose,
 }: {
   user: ShellUser;
   nav: NavGroup[];
@@ -100,9 +105,12 @@ export function AppShell({
   signOutAction: () => Promise<void>;
   children: React.ReactNode;
   wide?: boolean;
+  /** When set, a Propose button stays in the sidebar and the phone bar. */
+  propose?: { branchId: string; branchSlug: string };
 }) {
   const [collapsed, setCollapsed] = React.useState(defaultCollapsed);
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [signingOut, startSignOut] = React.useTransition();
   const pathname = usePathname();
   const wideScreen = useWideScreen();
   const c = collapsed && wideScreen;
@@ -126,12 +134,14 @@ export function AppShell({
   const closeMobile = () => setMobileOpen(false);
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-canvas">
-      {mobileOpen ? <div className="fixed inset-0 z-30 bg-ink/40 animate-fade-in md:hidden" onClick={closeMobile} /> : null}
+    <div className="relative flex h-dvh overflow-hidden bg-canvas">
+      {/* The flight path: the whole mark as one hairline across the top of the app. */}
+      <div aria-hidden className="brand-line pointer-events-none absolute inset-x-0 top-0 z-50 h-px opacity-70" />
+      {mobileOpen ? <div className="fixed inset-0 z-30 bg-scrim/70 backdrop-blur-[2px] animate-fade-in md:hidden" onClick={closeMobile} /> : null}
 
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-[240px] flex-col border-r border-line bg-surface transition-[transform,width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] md:static md:translate-x-0",
+          "fixed inset-y-0 left-0 z-40 flex w-[240px] flex-col border-r border-line bg-canvas transition-[transform,width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] md:static md:translate-x-0",
           c ? "cursor-pointer md:w-[56px]" : "md:w-[236px]",
           mobileOpen ? "translate-x-0" : "-translate-x-full",
         )}
@@ -144,26 +154,41 @@ export function AppShell({
         }}
       >
         {/* Brand row */}
-        <div className={cn("flex h-11 shrink-0 items-center", c ? "justify-center" : "justify-between pl-3.5 pr-2")}>
+        <div className={cn("flex h-12 shrink-0 items-center border-b border-line", c ? "justify-center" : "justify-between pl-4 pr-2")}>
           {c ? (
             <Link href="/" title="Pilott" aria-label="Pilott home">
               <LogoMark size="sm" />
             </Link>
           ) : (
-            <Logo href="/" height={24} />
+            <Logo href="/" height={22} />
           )}
           {!c ? (
-            <button type="button" onClick={closeMobile} className="inline-flex size-7 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.06] md:hidden" aria-label="Close menu">
+            <button type="button" onClick={closeMobile} className="inline-flex size-7 items-center justify-center rounded-md text-ink-muted hover:bg-hover hover:text-ink md:hidden" aria-label="Close menu">
               <X className="size-4" />
             </button>
           ) : null}
         </div>
 
-        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-2">
+        {propose ? (
+          <div className={cn("shrink-0 px-2 pt-2", c && "flex justify-center")}>
+            <QuickEventDialog
+              branchId={propose.branchId}
+              branchSlug={propose.branchSlug}
+              trigger={
+                <Button variant="gradient" size={c ? "icon-sm" : "sm"} className={c ? undefined : "w-full"} aria-label="Propose an event" title="Propose an event">
+                  <Plus />
+                  {c ? null : "Propose"}
+                </Button>
+              }
+            />
+          </div>
+        ) : null}
+
+        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-2 pt-2.5">
           {nav.map((group, gi) => (
             <div key={group.label ?? gi}>
               {group.label ? <Divider collapsed={c} label={group.label} /> : gi > 0 ? <Divider collapsed={c} /> : null}
-              <nav className="space-y-0.5 px-2" aria-label={group.label ?? "Main"}>
+              <nav className="space-y-px px-2" aria-label={group.label ?? "Main"}>
                 {group.items.map((item) => (
                   <SideLink key={item.href} item={item} active={isActive(item)} collapsed={c} onClick={closeMobile} />
                 ))}
@@ -178,7 +203,7 @@ export function AppShell({
             <button
               type="button"
               onClick={toggle}
-              className="hidden size-8 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-ink/[0.06] hover:text-ink md:inline-flex"
+              className="hidden size-8 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-hover hover:text-ink md:inline-flex"
               aria-label="Expand sidebar"
               title="Expand sidebar"
             >
@@ -187,7 +212,7 @@ export function AppShell({
           ) : null}
           <DropdownMenu>
             <DropdownMenuTrigger
-              className={cn("flex min-w-0 items-center gap-2 rounded-lg text-left transition-colors hover:bg-ink/[0.05]", c ? "p-1" : "flex-1 px-2 py-1.5")}
+              className={cn("flex min-w-0 items-center gap-2 rounded-md text-left transition-colors hover:bg-hover", c ? "p-1" : "flex-1 px-2 py-1.5")}
               title={c ? fullName(user) : undefined}
               aria-label="Account menu"
             >
@@ -195,7 +220,7 @@ export function AppShell({
               {!c ? (
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[12.5px] font-semibold leading-tight">{fullName(user)}</span>
-                  <span className="block truncate text-[11.5px] leading-tight text-ink-muted">{user.handle ? `@${user.handle}` : user.email}</span>
+                  <span className="mt-0.5 block truncate font-mono text-[10px] leading-tight text-ink-muted">{user.handle ? `@${user.handle}` : user.email}</span>
                 </span>
               ) : null}
             </DropdownMenuTrigger>
@@ -216,20 +241,25 @@ export function AppShell({
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <form action={signOutAction}>
-                <DropdownMenuItem asChild>
-                  <button type="submit" className="w-full">
-                    <LogOut /> Sign out
-                  </button>
-                </DropdownMenuItem>
-              </form>
+              {/* Not a <form>: Radix closes the menu on pointer-up, before a submit button inside it would get its click. */}
+              <DropdownMenuItem
+                disabled={signingOut}
+                onSelect={(e) => {
+                  e.preventDefault();
+                  startSignOut(async () => {
+                    await signOutAction();
+                  });
+                }}
+              >
+                {signingOut ? <Loader2 className="animate-spin" /> : <LogOut />} {signingOut ? "Signing out…" : "Sign out"}
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           {!c ? (
             <button
               type="button"
               onClick={toggle}
-              className="hidden size-8 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-ink/[0.06] hover:text-ink md:inline-flex"
+              className="hidden size-8 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-hover hover:text-ink md:inline-flex"
               aria-label="Collapse sidebar"
               title="Collapse sidebar"
             >
@@ -240,18 +270,31 @@ export function AppShell({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-12 shrink-0 items-center gap-2.5 border-b border-line bg-surface px-3 md:hidden">
-          <button type="button" className="inline-flex size-8 items-center justify-center rounded-md hover:bg-ink/[0.06]" onClick={() => setMobileOpen(true)} aria-label="Open menu">
+        <header className="flex h-12 shrink-0 items-center gap-2.5 border-b border-line bg-canvas px-3 md:hidden">
+          <button type="button" className="inline-flex size-8 items-center justify-center rounded-md hover:bg-hover" onClick={() => setMobileOpen(true)} aria-label="Open menu">
             <Menu className="size-5" />
           </button>
           <LogoMark size="xs" />
-          <span className="truncate text-[13px] font-semibold">{title}</span>
-          <Link href={`/u/${user.handle ?? user.id}`} className="ml-auto" aria-label="My profile">
-            <Avatar user={user} size="sm" />
-          </Link>
+          <span className="label-mono truncate text-ink-secondary">{title}</span>
+          <div className="ml-auto flex items-center gap-2">
+            {propose ? (
+              <QuickEventDialog
+                branchId={propose.branchId}
+                branchSlug={propose.branchSlug}
+                trigger={
+                  <Button variant="gradient" size="icon-sm" aria-label="Propose an event">
+                    <Plus />
+                  </Button>
+                }
+              />
+            ) : null}
+            <Link href={`/u/${user.handle ?? user.id}`} aria-label="My profile">
+              <Avatar user={user} size="sm" />
+            </Link>
+          </div>
         </header>
         <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
-          <main className={cn("mx-auto w-full px-3.5 py-4 sm:px-5 lg:px-6 lg:py-5", wide ? "max-w-[1360px]" : "max-w-6xl")}>{children}</main>
+          <main className={cn("mx-auto w-full px-3.5 py-4 sm:px-5 lg:px-7 lg:py-6", wide ? "max-w-[1360px]" : "max-w-6xl")}>{children}</main>
         </div>
       </div>
     </div>
@@ -259,8 +302,13 @@ export function AppShell({
 }
 
 function Divider({ collapsed, label }: { collapsed: boolean; label?: string }) {
-  if (collapsed || !label) return <div className="mx-3 my-2 h-px bg-line" />;
-  return <p className="mt-3 px-4 pb-1 text-[11px] font-medium text-ink-muted">{label}</p>;
+  if (collapsed || !label) return <div className="mx-3 my-2.5 h-px bg-line" />;
+  return (
+    <p className="label-mono mt-4 flex items-center gap-2 px-4 pb-1.5 text-[9.5px] text-ink-muted">
+      {label}
+      <span aria-hidden className="h-px flex-1 bg-line" />
+    </p>
+  );
 }
 
 function SideLink({ item, active, collapsed, onClick }: { item: NavItem; active: boolean; collapsed: boolean; onClick: () => void }) {
@@ -272,18 +320,20 @@ function SideLink({ item, active, collapsed, onClick }: { item: NavItem; active:
       title={item.label}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "relative flex items-center gap-2 rounded-md text-[13px] font-medium transition-colors",
-        active ? "bg-ink/[0.07] text-ink" : "text-ink-secondary hover:bg-ink/[0.05] hover:text-ink",
-        collapsed ? "mx-auto size-9 justify-center" : "w-full px-2.5 py-[6px]",
+        "group/link relative flex items-center gap-2.5 rounded-md text-[13px] font-medium transition-colors duration-200",
+        active ? "bg-hover text-ink" : "text-ink-secondary hover:bg-hover/60 hover:text-ink",
+        collapsed ? "mx-auto size-9 justify-center" : "w-full px-2.5 py-[7px]",
       )}
     >
-      <Icon className={cn("size-4 shrink-0", active ? "text-primary" : "")} />
+      {/* Active marker: a short bar that grows in from the rail. */}
+      <span aria-hidden className={cn("absolute left-0 top-1/2 w-0.5 -translate-y-1/2 rounded-full bg-primary-text transition-[height,opacity] duration-300 ease-[var(--ease-glide)]", active ? "h-4 opacity-100" : "h-0 opacity-0 group-hover/link:h-2 group-hover/link:opacity-60")} />
+      <Icon className={cn("size-4 shrink-0 transition-colors", active ? "text-primary-text" : "text-ink-muted group-hover/link:text-ink-secondary")} />
       {!collapsed ? <span className="flex-1 truncate">{item.label}</span> : null}
       {item.badge ? (
         collapsed ? (
-          <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-accent ring-2 ring-surface" />
+          <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-accent ring-2 ring-canvas" />
         ) : (
-          <span className="rounded-full bg-accent-bg px-1.5 text-[10.5px] font-bold leading-[18px] text-accent-text">{item.badge}</span>
+          <span className="rounded-xs bg-accent-bg px-1.5 font-mono text-[10px] font-medium leading-[17px] text-accent-text">{item.badge}</span>
         )
       ) : null}
     </Link>

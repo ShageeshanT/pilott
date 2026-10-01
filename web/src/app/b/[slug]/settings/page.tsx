@@ -27,7 +27,7 @@ export default async function SettingsPage({ params }: PageProps<"/b/[slug]/sett
       .select({ role: roleAssignments, user: publicUserColumns })
       .from(roleAssignments)
       .innerJoin(users, eq(users.id, roleAssignments.userId))
-      .where(and(eq(roleAssignments.scopeType, "branch"), eq(roleAssignments.scopeId, branch.id), eq(roleAssignments.role, "admin"))),
+      .where(and(eq(roleAssignments.scopeType, "branch"), eq(roleAssignments.scopeId, branch.id), eq(roleAssignments.role, "excom"))),
     branchPeopleOptions(branch.id),
   ]);
 
@@ -40,7 +40,8 @@ export default async function SettingsPage({ params }: PageProps<"/b/[slug]/sett
         </div>
         <Card className="lg:col-span-2 animate-fade-up stagger-1">
           <CardHeader
-            title="Executive committee"
+            title="Student Branch ExCom"
+            description="Chair, Vice Chair, Secretary… The ExCom manages the whole branch."
             icon={<Award />}
             actions={
               <AppointDialog
@@ -48,7 +49,7 @@ export default async function SettingsPage({ params }: PageProps<"/b/[slug]/sett
                 branchId={branch.id}
                 people={people}
                 trigger={
-                  <Button size="sm" pill>
+                  <Button size="sm">
                     <UserPlus /> Appoint
                   </Button>
                 }
@@ -73,7 +74,7 @@ export default async function SettingsPage({ params }: PageProps<"/b/[slug]/sett
                 </div>
               ))
             ) : (
-              <p className="px-2 py-4 text-sm text-ink-secondary">No officers yet.</p>
+              <p className="px-2 py-4 text-sm text-ink-secondary">No ExCom seats yet. Appoint the Chair first.</p>
             )}
           </CardContent>
         </Card>

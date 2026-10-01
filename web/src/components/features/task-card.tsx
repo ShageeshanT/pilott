@@ -49,7 +49,7 @@ export function MoveButtons({
         <Button
           variant={next === "done" ? "secondary" : "ghost"}
           size={compact ? "icon-xs" : "sm"}
-          className={next === "done" ? "bg-success-bg text-success-dark hover:bg-emerald-200" : undefined}
+          className={next === "done" ? "bg-success-bg text-success-dark hover:bg-success/25 hover:text-ink" : undefined}
           onClick={() => go(next)}
           disabled={pending}
           aria-label={`Move to ${TASK_STATUS_LABELS[next]}`}
@@ -96,8 +96,8 @@ export function TaskCard({
   return (
     <div
       className={cn(
-        "group relative rounded-[var(--radius-card)] border border-line bg-surface px-3 py-2.5 shadow-[var(--shadow-card)] transition-[box-shadow,transform,opacity] duration-200 hover:shadow-[var(--shadow-lift)]",
-        "before:absolute before:bottom-2.5 before:left-0 before:top-2.5 before:w-[3px] before:rounded-r-full",
+        "group relative rounded-[var(--radius-card)] border border-line bg-surface px-3 py-2.5 transition-[box-shadow,transform,opacity,border-color,background-color] duration-200 hover:border-line-strong hover:bg-raised",
+        "before:absolute before:bottom-2.5 before:left-[-1px] before:top-2.5 before:w-0.5",
         PRIORITY_STRIPE[task.priority],
         done && "opacity-60",
         ghost && "opacity-40 scale-[0.98]",
@@ -116,7 +116,7 @@ export function TaskCard({
             task={task}
             canDelete
             trigger={
-              <Button variant="ghost" size="icon-xs" className="-mr-1.5 -mt-1.5 opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100" aria-label="Edit task">
+              <Button variant="ghost" size="icon-xs" className="-mr-1.5 -mt-1.5 opacity-70 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100" aria-label="Edit task">
                 <Pencil />
               </Button>
             }
@@ -146,7 +146,7 @@ export function TaskCard({
             </Badge>
           ) : null}
           {due ? (
-            <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold", due.tone === "danger" ? "text-danger" : due.tone === "warning" ? "text-warning-dark" : "text-ink-muted")}>
+            <span className={cn("inline-flex items-center gap-1 font-mono text-[10.5px] font-medium", due.tone === "danger" ? "text-danger" : due.tone === "warning" ? "text-warning-dark" : "text-ink-muted")}>
               <CalendarClock className="size-3.5" /> {due.text}
             </span>
           ) : null}

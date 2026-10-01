@@ -29,6 +29,20 @@
       "when": 1790359251774,
       "tag": "0003_blushing_ender_wiggin",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1790393385667,
+      "tag": "0004_hierarchy",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1790770460931,
+      "tag": "0005_event_chapters",
+      "breakpoints": true
     }
   ]
 }

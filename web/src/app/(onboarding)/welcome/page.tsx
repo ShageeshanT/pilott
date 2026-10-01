@@ -10,8 +10,11 @@ export default async function WelcomePage() {
 
   return (
     <div className="animate-fade-up">
-      <h1 className="text-[1.5rem]">Welcome, {user.firstName}</h1>
-      <p className="mt-0.5 text-[13px] text-ink-secondary">{membership ? "Your email matched the IEEE roster. Add a photo and your handles, or skip." : "Two quick things, both optional."}</p>
+      <div className="eyebrow mb-3">You are in</div>
+      <h1 className="text-[2.1rem]">
+        Welcome, <em className="brand-text pr-1 font-normal italic">{user.firstName}</em>
+      </h1>
+      <p className="mt-2 text-[13px] text-ink-secondary">{membership ? "Your email matched the IEEE roster. Add a photo and your handles, or skip." : "Two quick things, both optional."}</p>
       <div className="mt-4">
         <WelcomeSteps
           avatar={avatarFields(user)}

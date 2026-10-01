@@ -4,7 +4,8 @@ import * as React from "react";
 import Link from "next/link";
 import { useTransition } from "react";
 import { toast } from "sonner";
-import { CheckSquare, MoreHorizontal, Search, ShieldPlus, Square, UserMinus, UsersRound, UserCircle2, X } from "lucide-react";
+import { CheckSquare, MoreHorizontal, Search, ShieldPlus, Square, Trash2, UserMinus, UsersRound, UserCircle2, X } from "lucide-react";
+import { deleteUserAccount } from "@/actions/owner";
 import { addToTeam, removeFromBranch } from "@/actions/roles";
 import type { PersonRow } from "@/data/people";
 import { ActionForm, FormError } from "@/components/ui/action-form";
@@ -17,12 +18,12 @@ import { Field } from "@/components/ui/field";
 import { Input, Select } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/page-header";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { ROLE_COLORS, ROLE_LABELS } from "@/lib/constants";
+import { describeRole, MEMBERSHIP_STATUS_COLORS, MEMBERSHIP_STATUS_LABELS, ROLE_COLORS, ROLE_LABELS } from "@/lib/constants";
 import { cn, fullName } from "@/lib/utils";
-import { AppointDialog, type ChapterOption, type PersonOption } from "./appoint-dialog";
+import { AppointDialog, type AppointMode, type ChapterOption, type PersonOption } from "./appoint-dialog";
 
 type TeamOption = { id: string; name: string; kind: "standing" | "event" };
-type Filter = "all" | "verified" | "officers" | "unverified";
+type Filter = "all" | "verified" | "excom" | "unverified";
 
 export function PeopleDirectory({
   branchId,
@@ -30,13 +31,17 @@ export function PeopleDirectory({
   teams,
   chapters,
   canManage,
+  isOwner,
   meId,
 }: {
   branchId: string;
   people: PersonRow[];
   teams: TeamOption[];
   chapters: ChapterOption[];
+  /** SB ExCom: appoint, add to teams, remove from the branch. */
   canManage: boolean;
+  /** The Student Branch account: can also delete accounts outright. */
+  isOwner: boolean;
   meId: string;
 }) {
   const [q, setQ] = React.useState("");
@@ -44,7 +49,7 @@ export function PeopleDirectory({
   const [selectMode, setSelectMode] = React.useState(false);
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
   const [teamOpen, setTeamOpen] = React.useState(false);
-  const [appoint, setAppoint] = React.useState<{ mode: "branch" | "chapter"; userId: string } | null>(null);
+  const [appoint, setAppoint] = React.useState<{ mode: AppointMode; userId: string } | null>(null);
   const [pending, start] = useTransition();
 
   const filtered = React.useMemo(() => {
@@ -52,7 +57,7 @@ export function PeopleDirectory({
     return people.filter((p) => {
       if (filter === "verified" && !p.user.verifiedAt) return false;
       if (filter === "unverified" && p.user.verifiedAt) return false;
-      if (filter === "officers" && !p.roles.some((r) => r.role === "admin" || r.role === "manager")) return false;
+      if (filter === "excom" && !p.roles.some((r) => r.role === "excom" && r.scopeType !== "event")) return false;
       if (!s) return true;
       return `${p.user.firstName} ${p.user.lastName} ${p.user.email} ${p.user.handle ?? ""} ${p.user.headline ?? ""} ${p.user.degreeProgram ?? ""} ${p.user.ieeeMemberNumber ?? ""}`.toLowerCase().includes(s);
     });
@@ -68,35 +73,44 @@ export function PeopleDirectory({
       return next;
     });
   }
-  function remove(p: PersonRow) {
-    if (!window.confirm(`Remove ${fullName(p.user)} from the branch? All their roles and team memberships here are dropped.`)) return;
+  function run(fd: FormData, action: (fd: FormData) => Promise<{ ok: boolean; message?: string; error?: string } | null>) {
     start(async () => {
-      const fd = new FormData();
-      fd.set("branchId", branchId);
-      fd.set("userId", p.user.id);
-      const res = await removeFromBranch(fd);
+      const res = await action(fd);
       if (res?.ok) toast.success(res.message);
       else toast.error(res?.error ?? "Failed");
     });
+  }
+  function remove(p: PersonRow) {
+    if (!window.confirm(`Remove ${fullName(p.user)} from the branch? All their seats and team memberships here are dropped. Their account stays.`)) return;
+    const fd = new FormData();
+    fd.set("branchId", branchId);
+    fd.set("userId", p.user.id);
+    run(fd, removeFromBranch);
+  }
+  function destroy(p: PersonRow) {
+    if (!window.confirm(`Delete ${fullName(p.user)}'s account for good? They will be signed out everywhere and their seats removed. Events and tasks stay, unassigned.`)) return;
+    const fd = new FormData();
+    fd.set("userId", p.user.id);
+    run(fd, deleteUserAccount);
   }
 
   const FILTERS: { key: Filter; label: string }[] = [
     { key: "all", label: "Everyone" },
     { key: "verified", label: "Verified" },
-    { key: "officers", label: "Officers" },
+    { key: "excom", label: "ExCom" },
     { key: "unverified", label: "Not verified" },
   ];
 
   return (
     <div>
-      <div className="mb-5 flex flex-wrap items-center gap-2 animate-fade-up">
+      <div className="mb-4 flex flex-wrap items-center gap-2 animate-fade-up">
         <div className="relative min-w-60 flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-muted" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, handle, programme or member number" className="h-10 rounded-full pl-10" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-ink-muted" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, handle, programme or member number" className="h-8 pl-8" />
         </div>
-        <div className="inline-flex rounded-full border border-line bg-surface p-1 shadow-[var(--shadow-card)]">
+        <div className="inline-flex gap-0.5 rounded-[var(--radius-card)] border border-line bg-surface p-0.5">
           {FILTERS.map((f) => (
-            <button key={f.key} type="button" onClick={() => setFilter(f.key)} className={cn("h-8 rounded-full px-3 text-xs font-semibold transition-colors", filter === f.key ? "bg-ink text-white" : "text-ink-secondary hover:bg-hover")}>
+            <button key={f.key} type="button" onClick={() => setFilter(f.key)} className={cn("h-7 rounded-[var(--radius-control)] px-3 font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] transition-colors duration-200", filter === f.key ? "bg-ink text-canvas" : "text-ink-secondary hover:bg-hover hover:text-ink")}>
               {f.label}
             </button>
           ))}
@@ -104,9 +118,7 @@ export function PeopleDirectory({
         {canManage ? (
           <Button
             variant={selectMode ? "secondary" : "outline"}
-            pill
             size="sm"
-            className="h-10"
             onClick={() => {
               setSelectMode((m) => !m);
               setSelected(new Set());
@@ -118,12 +130,12 @@ export function PeopleDirectory({
       </div>
 
       {canManage && selectMode && selected.size > 0 ? (
-        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl bg-primary-bg px-4 py-2.5 text-sm text-primary-text animate-pop">
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-[var(--radius-card)] border border-primary-ring bg-primary-soft px-4 py-2.5 text-sm text-primary-text animate-pop">
           <span className="font-semibold">{selected.size} selected</span>
-          <Button size="sm" pill onClick={() => setTeamOpen(true)}>
+          <Button size="sm" onClick={() => setTeamOpen(true)}>
             <UsersRound /> Add to a team
           </Button>
-          <Button size="sm" variant="ghost" pill onClick={() => setSelected(new Set())}>
+          <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
             Clear
           </Button>
         </div>
@@ -132,21 +144,23 @@ export function PeopleDirectory({
       {filtered.length ? (
         <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((p, i) => {
-            const officerRoles = p.roles.filter((r) => (r.role === "admin" || r.role === "manager") && r.positionTitle);
+            // Committee seats first (SB, chapter, then events), then teams; the card shows the top two.
+            const seats = p.roles.filter((r) => r.role === "excom").sort((a, b) => order(a.scopeType) - order(b.scopeType));
             const teamRoles = p.roles.filter((r) => r.scopeType === "team");
             const isSelected = selected.has(p.user.id);
+            const isSb = p.headline === "owner";
             const line = p.user.headline ?? [p.user.degreeProgram, p.user.graduationYear ? `Class of ${p.user.graduationYear}` : null].filter(Boolean).join(" · ");
             return (
               <div
                 key={p.user.id}
                 className={cn(
-                  "group relative flex gap-3 rounded-[var(--radius-card)] border bg-surface p-3.5 shadow-[var(--shadow-card)] transition-all animate-fade-up",
+                  "group relative flex gap-3 rounded-[var(--radius-card)] border bg-surface p-3.5 transition-[border-color,background-color] duration-200 animate-fade-up",
                   `stagger-${Math.min(i, 8)}`,
-                  isSelected ? "border-primary bg-primary-soft" : "border-line hover:border-line-strong hover:shadow-[var(--shadow-lift)]",
+                  isSelected ? "border-primary-text bg-primary-soft" : "border-line hover:border-line-strong hover:bg-raised/60",
                 )}
               >
                 {selectMode ? (
-                  <button type="button" onClick={() => toggle(p.user.id)} className="absolute left-3 top-3 z-[1] text-primary" aria-label={isSelected ? "Deselect" : "Select"}>
+                  <button type="button" onClick={() => toggle(p.user.id)} className="absolute left-3 top-3 z-[1] text-primary-text" aria-label={isSelected ? "Deselect" : "Select"}>
                     {isSelected ? <CheckSquare className="size-5" /> : <Square className="size-5 text-line-strong" />}
                   </button>
                 ) : null}
@@ -156,10 +170,10 @@ export function PeopleDirectory({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start gap-2">
                     <div className="min-w-0 flex-1">
-                      <Link href={`/u/${p.user.handle ?? p.user.id}`} className="block truncate text-[13.5px] font-semibold hover:text-primary-text">
+                      <Link href={`/u/${p.user.handle ?? p.user.id}`} className="block truncate font-display text-[16.5px] leading-tight transition-colors hover:text-primary-text">
                         {fullName(p.user)}
                       </Link>
-                      <div className="truncate text-[11.5px] text-ink-muted">{p.user.handle ? `@${p.user.handle}` : p.user.email}</div>
+                      <div className="mt-0.5 truncate font-mono text-[10.5px] text-ink-muted">{p.user.handle ? `@${p.user.handle}` : p.user.email}</div>
                     </div>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -173,7 +187,7 @@ export function PeopleDirectory({
                             <UserCircle2 /> View profile
                           </Link>
                         </DropdownMenuItem>
-                        {canManage ? (
+                        {canManage && !isSb ? (
                           <>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
@@ -185,45 +199,54 @@ export function PeopleDirectory({
                               <UsersRound /> Add to a team
                             </DropdownMenuItem>
                             <DropdownMenuItem onSelect={() => setAppoint({ mode: "chapter", userId: p.user.id })} disabled={!chapters.length}>
-                              <ShieldPlus /> Appoint chapter officer
+                              <ShieldPlus /> Appoint to a chapter ExCom
                             </DropdownMenuItem>
                             <DropdownMenuItem onSelect={() => setAppoint({ mode: "branch", userId: p.user.id })}>
-                              <ShieldPlus /> Appoint to ExCom
+                              <ShieldPlus /> Appoint to the SB ExCom
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem danger disabled={p.user.id === meId || pending} onSelect={() => remove(p)}>
                               <UserMinus /> Remove from branch
                             </DropdownMenuItem>
+                            {isOwner ? (
+                              <DropdownMenuItem danger disabled={p.user.id === meId || pending} onSelect={() => destroy(p)}>
+                                <Trash2 /> Delete account
+                              </DropdownMenuItem>
+                            ) : null}
                           </>
                         ) : null}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
-                  {line ? <p className="mt-0.5 line-clamp-1 text-[12px] text-ink-secondary">{line}</p> : null}
+                  {line ? <p className="mt-1 line-clamp-1 text-[12px] text-ink-secondary">{line}</p> : null}
                   <div className="mt-2 flex flex-wrap gap-1">
                     {p.user.id === meId ? (
                       <Badge color="sky" size="xs">
                         You
                       </Badge>
                     ) : null}
-                    {p.topRole !== "volunteer" ? (
-                      <Badge color={ROLE_COLORS[p.topRole]} size="xs">
-                        {ROLE_LABELS[p.topRole]}
+                    {p.headline !== "volunteer" ? (
+                      <Badge color={ROLE_COLORS[p.headline]} size="xs">
+                        {ROLE_LABELS[p.headline]}
                       </Badge>
                     ) : null}
-                    {officerRoles.slice(0, 2).map((r) => (
+                    {seats.slice(0, 2).map((r) => (
                       <Badge key={r.id} size="xs" outline title={r.scopeName ?? undefined}>
-                        {r.positionTitle}
-                        {r.scopeType === "chapter" && r.scopeName ? ` · ${shortChapter(r.scopeName)}` : ""}
+                        {describeRole(r)}
                       </Badge>
                     ))}
-                    {!p.user.verifiedAt ? (
+                    {p.user.memberStatus === "active" || p.user.memberStatus === "arrears" ? (
+                      <Badge size="xs" color={MEMBERSHIP_STATUS_COLORS[p.user.memberStatus]}>
+                        {MEMBERSHIP_STATUS_LABELS[p.user.memberStatus]}
+                      </Badge>
+                    ) : null}
+                    {!p.user.verifiedAt && !isSb ? (
                       <Badge size="xs" color="zinc">
                         {p.user.ieeeMemberNumber ? "Unverified" : "Not on roster"}
                       </Badge>
                     ) : null}
                     {teamRoles.length ? (
-                      <span className="text-[11px] font-medium text-ink-muted">
+                      <span className="self-center font-mono text-[10px] uppercase tracking-[0.06em] text-ink-muted">
                         {teamRoles.length} team{teamRoles.length === 1 ? "" : "s"}
                       </span>
                     ) : null}
@@ -270,7 +293,7 @@ export function PeopleDirectory({
                       </optgroup>
                     ) : null}
                     {teams.filter((t) => t.kind === "event").length ? (
-                      <optgroup label="Organizing committees">
+                      <optgroup label="Event teams">
                         {teams
                           .filter((t) => t.kind === "event")
                           .map((t) => (
@@ -316,7 +339,6 @@ export function PeopleDirectory({
   );
 }
 
-function shortChapter(name: string) {
-  const m = name.match(/^IEEE\s+(\S+)/);
-  return m ? m[1] : name;
+function order(scope: string) {
+  return scope === "branch" ? 0 : scope === "chapter" ? 1 : scope === "event" ? 2 : 3;
 }

@@ -44,7 +44,7 @@ export default async function BacklogPage({ params, searchParams }: PageProps<"/
               options={options}
               defaults={{ eventId, teamId }}
               trigger={
-                <Button variant="gradient" pill>
+                <Button variant="gradient">
                   <Plus /> New task
                 </Button>
               }

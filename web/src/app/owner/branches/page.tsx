@@ -16,7 +16,7 @@ export default async function BranchesPage() {
       <PageHeader
         title="Branches"
         actions={
-          <ButtonLink href="/owner/branches/new" variant="outline" pill>
+          <ButtonLink href="/owner/branches/new" variant="outline">
             <Building2 /> Register a branch
           </ButtonLink>
         }

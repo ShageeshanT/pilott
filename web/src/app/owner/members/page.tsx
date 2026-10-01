@@ -44,7 +44,7 @@ export default async function RegistryPage(props: PageProps<"/owner/members">) {
       <PageHeader
         title="IEEE registry"
         actions={
-          <ButtonLink href="/owner/imports" variant="outline" size="sm" pill>
+          <ButtonLink href="/owner/imports" variant="outline" size="sm">
             Import roster
           </ButtonLink>
         }

@@ -8,6 +8,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -15,8 +16,11 @@ import {
 } from "drizzle-orm/pg-core";
 
 // ---------- Enums ----------
-export const roleEnum = pgEnum("role", ["owner", "admin", "manager", "lead", "member", "volunteer"]);
-export const scopeTypeEnum = pgEnum("scope_type", ["platform", "branch", "chapter", "team"]);
+// The hierarchy: the Student Branch account (owner) → SB ExCom → chapters, each with its own ExCom
+// → events, each with an organizing committee (Chair, Vice Chair, …) and teams with leads and members.
+// "excom" is the committee role at branch, chapter and event scope; the position is in position_title.
+export const roleEnum = pgEnum("role", ["owner", "excom", "lead", "member", "volunteer"]);
+export const scopeTypeEnum = pgEnum("scope_type", ["platform", "branch", "chapter", "event", "team"]);
 export const membershipStatusEnum = pgEnum("membership_status", ["active", "arrears", "inactive", "unknown"]);
 export const chapterKindEnum = pgEnum("chapter_kind", ["society", "affinity", "sight", "council"]);
 export const teamKindEnum = pgEnum("team_kind", ["standing", "event"]);
@@ -267,6 +271,7 @@ export const events = pgTable(
     isOnline: boolean("is_online").notNull().default(false),
     budgetEstimate: numeric("budget_estimate", { precision: 12, scale: 2 }),
     budgetActual: numeric("budget_actual", { precision: 12, scale: 2 }),
+    // The event Chair. Mirrors the "Chair" row of the event's committee in role_assignments.
     leadUserId: uuid("lead_user_id").references(() => users.id, { onDelete: "set null" }),
     createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
     attendeeCount: integer("attendee_count"),
@@ -276,6 +281,22 @@ export const events = pgTable(
     ...timestamps,
   },
   (t) => [index("events_branch_idx").on(t.branchId), index("events_status_idx").on(t.branchId, t.status)],
+);
+
+// Every chapter that organises an event. A collab has several rows, a branch-wide event has none.
+// events.chapter_id is the first of them, kept so lists and event teams have one chapter to hang off.
+export const eventChapters = pgTable(
+  "event_chapters",
+  {
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    chapterId: uuid("chapter_id")
+      .notNull()
+      .references(() => chapters.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.eventId, t.chapterId] }), index("event_chapters_chapter_idx").on(t.chapterId)],
 );
 
 // ---------- Teams ----------
@@ -299,7 +320,8 @@ export const teams = pgTable(
 
 // ---------- Roles ----------
 // One row per (user, scope). Branch-level rows carry scope_id = branch id.
-// Chapter/team rows also carry branch_id so a branch's people can be listed in one query.
+// Chapter/event/team rows also carry branch_id so a branch's people can be listed in one query.
+// Committee seats (role "excom") carry the position in position_title and an optional term.
 export const roleAssignments = pgTable(
   "role_assignments",
   {

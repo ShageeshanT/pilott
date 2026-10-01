@@ -1,6 +1,6 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { chapterCatalog, chapters, events, roleAssignments, teams, users } from "@/db/schema";
+import { chapterCatalog, chapters, eventChapters, events, roleAssignments, teams, users } from "@/db/schema";
 import { publicUserColumns } from "./people";
 
 export async function listCatalog() {
@@ -15,7 +15,8 @@ export async function listBranchChapters(branchId: string) {
       chapter: chapters,
       catalog: chapterCatalog,
       officerCount: sql<number>`(select count(*)::int from ${roleAssignments} where ${roleAssignments.scopeType} = 'chapter' and ${roleAssignments.scopeId} = ${chapters.id})`,
-      eventCount: sql<number>`(select count(*)::int from ${events} where ${events.chapterId} = ${chapters.id} and ${events.status} <> 'cancelled')`,
+      // Counts collabs too: every event the chapter organises, alone or with others.
+      eventCount: sql<number>`(select count(*)::int from ${eventChapters} ec join ${events} e on e.id = ec.event_id where ec.chapter_id = ${chapters.id} and e.status <> 'cancelled')`,
       teamCount: sql<number>`(select count(*)::int from ${teams} where ${teams.chapterId} = ${chapters.id})`,
     })
     .from(chapters)
@@ -45,7 +46,8 @@ export async function getChapter(branchId: string, slug: string) {
     db
       .select({ id: events.id, title: events.title, status: events.status, type: events.type, startsAt: events.startsAt })
       .from(events)
-      .where(eq(events.chapterId, row.chapter.id))
+      .innerJoin(eventChapters, eq(eventChapters.eventId, events.id))
+      .where(eq(eventChapters.chapterId, row.chapter.id))
       .orderBy(sql`${events.startsAt} desc nulls last`)
       .limit(10),
   ]);

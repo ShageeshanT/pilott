@@ -4,7 +4,7 @@ import { and, count, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { events } from "@/db/schema";
 import type { CurrentUser } from "@/lib/auth";
-import { branchRole, canManageBranch, ROLE_RANK } from "@/lib/permissions";
+import { branchRank, canManageBranch, RANK } from "@/lib/permissions";
 import { listBranches } from "@/data/branches";
 import { SIDEBAR_COOKIE } from "@/lib/sidebar";
 import type { NavGroup, ShellUser } from "./app-shell";
@@ -35,13 +35,12 @@ export function branchShortName(name: string) {
 
 /**
  * Sidebar for a branch, trimmed to what the person can actually use:
- * everyone gets Home / Events / Tasks / Teams / People; officers also get Manage;
- * the platform admin also gets a link to the admin console.
+ * everyone gets Home / Events / Tasks / Teams / People; SB and chapter ExCom also get Manage;
+ * the Student Branch account also gets a link to the admin console.
  */
 export async function branchNav(user: CurrentUser, branch: { id: string; slug: string }): Promise<NavGroup[]> {
   const base = `/b/${branch.slug}`;
-  const role = branchRole(user, branch.id);
-  const isManager = !!role && ROLE_RANK[role] >= ROLE_RANK.manager;
+  const isManager = branchRank(user, branch.id) >= RANK.chapterExcom;
   const isAdmin = canManageBranch(user, branch.id);
 
   let proposed = 0;
@@ -71,7 +70,7 @@ export async function branchNav(user: CurrentUser, branch: { id: string; slug: s
     groups.push(manage);
   }
   if (user.isOwner) {
-    groups.push({ label: "Admin", items: [{ href: "/owner", label: "Admin console", icon: "shield" }] });
+    groups.push({ label: "Student Branch", items: [{ href: "/owner", label: "Admin console", icon: "shield" }] });
   }
   return groups;
 }

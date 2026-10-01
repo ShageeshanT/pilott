@@ -13,14 +13,14 @@ export function LogoMark({ size = "md", className }: { size?: keyof typeof markS
 }
 
 /**
- * The brand logo, mark and wordmark, straight from the asset. `tone="light"` swaps the black
- * wordmark for a white one on dark backgrounds.
+ * The brand logo, mark and wordmark, straight from the asset. The app is dark, so the white
+ * wordmark is the default; `tone="dark"` is the black one for a light plate.
  */
 export function Logo({
   className,
   height = 28,
   href,
-  tone = "dark",
+  tone = "light",
 }: {
   className?: string;
   height?: number;

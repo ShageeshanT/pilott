@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { ieeeMembers, roleAssignments, studentBranches, users } from "@/db/schema";
+import { events, ieeeMembers, roleAssignments, studentBranches, tasks, users } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { fail, fromZod, optStr, str, succeed, type ActionState } from "@/lib/action-state";
 import { hashPassword } from "@/lib/password";
@@ -87,7 +87,7 @@ export async function createBranch(_prev: ActionState, fd: FormData): Promise<Ac
   redirect(`/owner/branches/${branch.id}`);
 }
 
-/** Creates or promotes a user to branch admin. Shared by owner and branch-admin flows. */
+/** Creates an account if needed and gives it a seat on the SB ExCom. Shared by the owner and branch flows. */
 async function ensureBranchAdmin(
   branchId: string,
   a: z.infer<typeof adminSchema>,
@@ -119,23 +119,23 @@ async function ensureBranchAdmin(
       scopeType: "branch",
       scopeId: branchId,
       branchId,
-      role: "admin",
-      positionTitle: a.positionTitle || null,
+      role: "excom",
+      positionTitle: a.positionTitle || "Executive Committee Member",
       assignedById: actorId,
     })
     .onConflictDoUpdate({
       target: [roleAssignments.userId, roleAssignments.scopeType, roleAssignments.scopeId],
-      set: { role: "admin", positionTitle: a.positionTitle || null, assignedById: actorId, updatedAt: new Date() },
+      set: { role: "excom", positionTitle: a.positionTitle || "Executive Committee Member", assignedById: actorId, updatedAt: new Date() },
     });
   await logActivity(db, {
     branchId,
     actorUserId: actorId,
-    action: "role.admin",
+    action: "role.sb_excom",
     entityType: "user",
     entityId: user.id,
-    summary: `${user.firstName} ${user.lastName} is now a branch admin${a.positionTitle ? ` (${a.positionTitle})` : ""}`,
+    summary: `${user.firstName} ${user.lastName} joined the SB ExCom${a.positionTitle ? ` as ${a.positionTitle}` : ""}`,
   });
-  return succeed(`${user.firstName} ${user.lastName || ""} is now a branch admin.`.replace(/\s+\./, "."));
+  return succeed(`${user.firstName} ${user.lastName || ""} is now on the SB ExCom.`.replace(/\s+\./, "."));
 }
 
 export async function addBranchAdmin(_prev: ActionState, fd: FormData): Promise<ActionState> {
@@ -209,7 +209,7 @@ export async function deleteBranch(fd: FormData): Promise<ActionState> {
   redirect("/owner/branches");
 }
 
-/** Owner can drop any admin; used from the owner's branch detail page. */
+/** Drops an SB ExCom seat; used from the owner's branch detail page. */
 export async function removeBranchAdmin(fd: FormData): Promise<ActionState> {
   const me = await getCurrentUser();
   if (!me) return fail("Sign in first.");
@@ -222,5 +222,31 @@ export async function removeBranchAdmin(fd: FormData): Promise<ActionState> {
     .set({ role: "volunteer", positionTitle: null, updatedAt: new Date() })
     .where(and(eq(roleAssignments.userId, userId), eq(roleAssignments.scopeType, "branch"), eq(roleAssignments.scopeId, branchId)));
   revalidatePath("/", "layout");
-  return succeed("Admin access removed. They stay in the branch as a volunteer.");
+  return succeed("ExCom seat removed. They stay in the branch as a volunteer.");
+}
+
+/**
+ * The Student Branch account can delete any other account outright (demo accounts, duplicates,
+ * people who left). Their events and tasks stay, unassigned; sessions, seats and photo go with them.
+ */
+export async function deleteUserAccount(fd: FormData): Promise<ActionState> {
+  const me = await getCurrentUser();
+  if (!me?.isOwner) return fail("Only the Student Branch account can delete accounts.");
+  const userId = str(fd, "userId");
+  if (!userId) return fail("Pick a person.");
+  if (userId === me.id) return fail("Use Delete account on your own profile page for that.");
+  const db = await getDb();
+  const [target] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  if (!target) return fail("That account no longer exists.");
+  if (target.isOwner) return fail("Another Student Branch account cannot be deleted from here.");
+  const branchIds = [...new Set((await db.select({ branchId: roleAssignments.branchId }).from(roleAssignments).where(eq(roleAssignments.userId, userId))).map((r) => r.branchId).filter((x): x is string => !!x))];
+  await db.update(events).set({ leadUserId: null }).where(eq(events.leadUserId, userId));
+  await db.update(tasks).set({ assigneeUserId: null }).where(eq(tasks.assigneeUserId, userId));
+  await db.delete(users).where(eq(users.id, userId));
+  const name = `${target.firstName} ${target.lastName}`.trim();
+  for (const branchId of branchIds) {
+    await logActivity(db, { branchId, actorUserId: me.id, action: "user.deleted", entityType: "user", entityId: userId, summary: `${name}'s account was deleted` });
+  }
+  revalidatePath("/", "layout");
+  return succeed(`${name}'s account was deleted.`);
 }

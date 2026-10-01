@@ -65,7 +65,7 @@ export function ListFilters({ q, placeholder, selects = [], className }: { q: st
           enterKeyHint="search"
           autoComplete="off"
           spellCheck={false}
-          className="h-8 rounded-full pl-8 pr-8"
+          className="h-8 pl-8 pr-8"
         />
         {text ? (
           <button
@@ -74,7 +74,7 @@ export function ListFilters({ q, placeholder, selects = [], className }: { q: st
               setText("");
               apply({ q: "" });
             }}
-            className="absolute right-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-ink-muted hover:bg-hover hover:text-ink"
+            className="absolute right-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-[var(--radius-control)] text-ink-muted hover:bg-hover hover:text-ink"
             aria-label="Clear search"
           >
             <X className="size-3.5" />
@@ -83,7 +83,7 @@ export function ListFilters({ q, placeholder, selects = [], className }: { q: st
       </div>
       {selects.map((s) => (
         <div key={s.name} className="w-auto">
-          <Select aria-label={s.label} defaultValue={s.value} onChange={(e) => apply({ [s.name]: e.target.value })} className="h-8 rounded-full pl-3 text-[12.5px]">
+          <Select aria-label={s.label} defaultValue={s.value} onChange={(e) => apply({ [s.name]: e.target.value })} className="h-8 pl-3 text-[12.5px]">
             {s.options.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}

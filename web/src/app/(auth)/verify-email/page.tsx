@@ -28,15 +28,15 @@ export default async function VerifyEmailPage(props: PageProps<"/verify-email">)
 
   return (
     <div>
-      <div className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-primary-text">One more step</div>
-      <h1 className="mt-1.5 text-[1.6rem]">Check your email</h1>
-      <p className="mt-1 text-[13px] text-ink-secondary">
+      <div className="eyebrow">One more step</div>
+      <h1 className="mt-4 text-[2.4rem]">Check your email</h1>
+      <p className="mt-2 text-[13px] text-ink-secondary">
         We sent a 6-digit code to <span className="font-semibold text-ink">{me.email}</span>. It works for 15 minutes.
       </p>
 
       {devCode ? (
-        <p className="mt-3 rounded-[var(--radius-control)] border border-dashed border-line-strong bg-canvas px-3 py-2 text-[12px] text-ink-secondary">
-          Local dev, no mail server set up. Your code is <span className="font-mono font-bold tracking-[0.2em] text-ink">{devCode}</span>
+        <p className="mt-3 rounded-[var(--radius-control)] hatch-soft border border-dashed border-line-strong px-3 py-2 text-[12px] text-ink-secondary">
+          Local dev, no mail server set up. Your code is <span className="font-mono font-medium tracking-[0.2em] text-ink">{devCode}</span>
         </p>
       ) : null}
 

@@ -17,7 +17,7 @@ export default async function OwnerHome() {
       <PageHeader
         title="Admin console"
         actions={
-          <ButtonLink href="/owner/imports" variant="gradient" pill>
+          <ButtonLink href="/owner/imports" variant="gradient">
             <Upload /> Import roster
           </ButtonLink>
         }
@@ -43,8 +43,8 @@ export default async function OwnerHome() {
           <CardContent className="space-y-2 pt-0">
             {branches.length ? (
               branches.map((b) => (
-                <Link key={b.branch.id} href={`/b/${b.branch.slug}`} className="flex items-center gap-4 rounded-xl border border-line px-4 py-3 transition-colors hover:bg-hover">
-                  <span className="brand-gradient-cool flex size-10 shrink-0 items-center justify-center rounded-xl text-white">
+                <Link key={b.branch.id} href={`/b/${b.branch.slug}`} className="flex items-center gap-4 rounded-[var(--radius-control)] border border-line bg-raised/40 px-4 py-3 transition-colors duration-200 hover:border-line-strong hover:bg-raised">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-primary-ring bg-primary-soft text-primary-text">
                     <Building2 className="size-5" />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -53,7 +53,7 @@ export default async function OwnerHome() {
                       {b.rosterCount} on roster · {b.paidCount} paid · {b.accountCount} signed up · {b.chapterCount} chapters
                     </span>
                   </span>
-                  {b.adminCount ? <Badge color="indigo">{b.adminCount} ExCom</Badge> : <Badge color="amber">No admins</Badge>}
+                  {b.adminCount ? <Badge color="indigo">{b.adminCount} ExCom</Badge> : <Badge color="amber">No ExCom</Badge>}
                   <ArrowRight className="size-4 text-ink-muted" />
                 </Link>
               ))

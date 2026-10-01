@@ -9,7 +9,7 @@ import { getBranchContext } from "@/lib/branch-context";
 export default async function NewEventPage({ params }: PageProps<"/b/[slug]/events/new">) {
   const { slug } = await params;
   const ctx = await getBranchContext(slug);
-  if (!ctx.canContribute) redirect(`${ctx.base}/events`);
+  if (!ctx.canPropose) redirect(`${ctx.base}/events`);
   const [chapters, people] = await Promise.all([listBranchChapters(ctx.branch.id), branchPeopleOptions(ctx.branch.id)]);
   return (
     <>
@@ -20,7 +20,7 @@ export default async function NewEventPage({ params }: PageProps<"/b/[slug]/even
           </Link>
         }
         title={ctx.isManager ? "New event" : "Propose an event"}
-        description={ctx.isManager ? "You can approve it straight away, or leave it as a proposal." : "Officers review proposals and approve them. You will be the event lead."}
+        description={ctx.isManager ? "You can approve it straight away, or leave it as a proposal." : "The ExCom reviews proposals and approves them. You will be the event Chair."}
       />
       <EventForm
         branchId={ctx.branch.id}

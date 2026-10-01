@@ -31,7 +31,7 @@ export async function listBranchesWithStats() {
       accountCount: sql<number>`(select count(distinct ${roleAssignments.userId})::int from ${roleAssignments} where ${roleAssignments.branchId} = ${sbId})`,
       rosterCount: sql<number>`(select count(*)::int from ${ieeeMembers} where ${ieeeMembers.branchId} = ${sbId})`,
       paidCount: sql<number>`(select count(*)::int from ${ieeeMembers} where ${ieeeMembers.branchId} = ${sbId} and ${ieeeMembers.status} = 'active')`,
-      adminCount: sql<number>`(select count(*)::int from ${roleAssignments} where ${roleAssignments.scopeType} = 'branch' and ${roleAssignments.scopeId} = ${sbId} and ${roleAssignments.role} = 'admin')`,
+      adminCount: sql<number>`(select count(*)::int from ${roleAssignments} where ${roleAssignments.scopeType} = 'branch' and ${roleAssignments.scopeId} = ${sbId} and ${roleAssignments.role} = 'excom')`,
     })
     .from(studentBranches)
     .orderBy(asc(studentBranches.name));

@@ -36,7 +36,7 @@ export default async function BoardPage({ params, searchParams }: PageProps<"/b/
               options={options}
               defaults={{ eventId, teamId }}
               trigger={
-                <Button variant="gradient" pill>
+                <Button variant="gradient">
                   <Plus /> New task
                 </Button>
               }

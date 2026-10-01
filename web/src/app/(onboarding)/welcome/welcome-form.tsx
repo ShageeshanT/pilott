@@ -25,7 +25,7 @@ type Values = {
   websiteUrl: string | null;
 };
 
-const card = "rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[var(--shadow-card)]";
+const card = "rounded-[var(--radius-card)] border border-line bg-surface p-4";
 
 /**
  * The step right after the email is confirmed: the IEEE member number first (skipped when the
@@ -49,17 +49,17 @@ export function WelcomeSteps({
   return (
     <div className="space-y-3">
       <section className={card}>
-        <h2 className="text-[14px]">IEEE membership</h2>
+        <h2 className="text-[1.25rem]">IEEE membership</h2>
         {membership ? (
           <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-bg px-2.5 py-0.5 text-[12px] font-semibold text-primary-text">
+            <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-primary-ring/70 bg-primary-soft px-2.5 py-1 font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-primary-text">
               <BadgeCheck className="size-3.5" /> Verified member
             </span>
             <span className="font-mono text-[12px] text-ink-secondary">#{membership.number}</span>
             <span className={membership.paid ? "text-[12px] font-semibold text-success-dark" : "text-[12px] font-semibold text-warning-dark"}>{membership.paid ? "Paid" : "Payment due"}</span>
           </p>
         ) : (
-          <ActionForm action={linkMemberNumber} keepValues className="mt-2 flex items-start gap-2" onSuccess={() => router.refresh()}>
+          <ActionForm action={linkMemberNumber} className="mt-2 flex items-start gap-2" onSuccess={() => router.refresh()}>
             <Field name="memberNumber" label="IEEE member number" hideLabel hint="It's on your IEEE card and in your IEEE account. We match it with the branch roster." className="flex-1">
               <Input value={memberNumber} onChange={(e) => setMemberNumber(e.target.value.replace(/[^0-9a-z]/gi, "").slice(0, 20))} inputMode="numeric" placeholder="Member number, e.g. 100804391" autoFocus />
             </Field>
@@ -74,11 +74,11 @@ export function WelcomeSteps({
         <div className="flex items-start gap-4">
           <AvatarUpload user={avatar} size="xl" />
           <div className="min-w-0 pt-2">
-            <h2 className="text-[14px]">Your profile</h2>
+            <h2 className="text-[1.25rem]">Your profile</h2>
             <p className="text-[12.5px] text-ink-secondary">A photo and your handles help people in the branch find you.</p>
           </div>
         </div>
-        <ActionForm action={completeOnboarding} className="mt-3 space-y-3" silent keepValues>
+        <ActionForm action={completeOnboarding} className="mt-3 space-y-3" silent>
           <FormError />
           {membership ? null : <input type="hidden" name="memberNumber" value={memberNumber} />}
           <Field name="headline" label="One line about you">

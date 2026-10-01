@@ -1,22 +1,24 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { chapters, events, eventStatusEnum, eventTypeEnum, roleAssignments, teams } from "@/db/schema";
+import { events, eventStatusEnum, eventTypeEnum, teams } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { fail, fromZod, str, succeed, type ActionState } from "@/lib/action-state";
-import { CHIP_COLORS, EVENT_STATUS_LABELS, type ChipColor } from "@/lib/constants";
-import { canApproveEvent, canContribute, canManageEvent } from "@/lib/permissions";
+import { EVENT_STATUS_LABELS } from "@/lib/constants";
+import { canApproveEvent, canManageEvent, canPropose } from "@/lib/permissions";
 import { logActivity } from "@/lib/activity";
-import { pickColor } from "@/lib/utils";
+import { branchChapterIds, setEventChapters, withChapters } from "@/lib/event-chapters";
+import { clearEventSeats, setEventChair } from "@/lib/event-committee";
 
 const eventSchema = z.object({
   title: z.string().min(3, "Give the event a title").max(160),
   type: z.enum(eventTypeEnum.enumValues),
-  chapterId: z.string().uuid().optional().or(z.literal("")),
+  // One chapter, several for a collab, or none for a branch-wide event.
+  chapterIds: z.array(z.string().uuid()).max(20),
   description: z.string().max(4000).optional().or(z.literal("")),
   startsAt: z.string().optional().or(z.literal("")),
   endsAt: z.string().optional().or(z.literal("")),
@@ -30,7 +32,7 @@ function readEvent(fd: FormData) {
   return eventSchema.safeParse({
     title: str(fd, "title"),
     type: str(fd, "type") || "technical_session",
-    chapterId: str(fd, "chapterId"),
+    chapterIds: fd.getAll("chapterIds").map(String).filter(Boolean),
     description: str(fd, "description"),
     startsAt: str(fd, "startsAt"),
     endsAt: str(fd, "endsAt"),
@@ -52,7 +54,7 @@ export async function createEvent(_prev: ActionState, fd: FormData): Promise<Act
   if (!me) return fail("Sign in first.");
   const branchId = str(fd, "branchId");
   const branchSlug = str(fd, "branchSlug");
-  if (!canContribute(me, branchId)) return fail("Join a team first to propose events.");
+  if (!canPropose(me, branchId)) return fail("Join the branch first to propose events.");
   const parsed = readEvent(fd);
   if (!parsed.success) return fromZod(parsed.error);
   const e = parsed.data;
@@ -61,12 +63,10 @@ export async function createEvent(_prev: ActionState, fd: FormData): Promise<Act
   if (startsAt && endsAt && endsAt < startsAt) return fail("End must be after start.", { endsAt: "Before start" });
 
   const db = await getDb();
-  const chapterId = e.chapterId || null;
-  if (chapterId) {
-    const [ch] = await db.select({ id: chapters.id }).from(chapters).where(and(eq(chapters.id, chapterId), eq(chapters.branchId, branchId))).limit(1);
-    if (!ch) return fail("Chapter not found.", { chapterId: "Pick another" });
-  }
-  const approveNow = fd.get("approveNow") === "on" && canApproveEvent(me, { branchId, chapterId });
+  const chapterIds = await branchChapterIds(db, branchId, e.chapterIds);
+  if (chapterIds.length !== new Set(e.chapterIds).size) return fail("One of those chapters was not found.", { chapterIds: "Pick again" });
+  const chapterId = chapterIds[0] ?? null;
+  const approveNow = fd.get("approveNow") === "on" && canApproveEvent(me, { branchId, chapterId, chapterIds });
 
   const [event] = await db
     .insert(events)
@@ -87,15 +87,9 @@ export async function createEvent(_prev: ActionState, fd: FormData): Promise<Act
     })
     .returning();
 
-  // Every event gets an organizing committee team.
-  const [oc] = await db
-    .insert(teams)
-    .values({ branchId, chapterId, eventId: event.id, kind: "event", name: `${event.title} OC`, color: pickColor<ChipColor>(CHIP_COLORS, event.id) })
-    .returning();
-  await db
-    .insert(roleAssignments)
-    .values({ userId: event.leadUserId!, scopeType: "team", scopeId: oc.id, branchId, role: "lead", assignedById: me.id })
-    .onConflictDoNothing();
+  await setEventChapters(db, event.id, chapterIds);
+  // The Chair is the first seat on the organizing committee; the committee adds Vice Chairs and teams later.
+  await setEventChair(db, event.id, event.leadUserId!, me.id);
 
   await logActivity(db, { branchId, actorUserId: me.id, action: "event.created", entityType: "event", entityId: event.id, summary: `Event "${event.title}" ${approveNow ? "created and approved" : "proposed"}` });
   revalidatePath("/", "layout");
@@ -109,14 +103,15 @@ export async function updateEvent(_prev: ActionState, fd: FormData): Promise<Act
   const db = await getDb();
   const [ev] = await db.select().from(events).where(eq(events.id, eventId)).limit(1);
   if (!ev) return fail("Event not found.");
-  if (!canManageEvent(me, ev)) return fail("Not allowed.");
+  if (!canManageEvent(me, await withChapters(db, ev))) return fail("Not allowed.");
   const parsed = readEvent(fd);
   if (!parsed.success) return fromZod(parsed.error);
   const e = parsed.data;
   const startsAt = toDate(e.startsAt);
   const endsAt = toDate(e.endsAt);
   if (startsAt && endsAt && endsAt < startsAt) return fail("End must be after start.", { endsAt: "Before start" });
-  const chapterId = e.chapterId || null;
+  const chapterIds = await branchChapterIds(db, ev.branchId, e.chapterIds);
+  if (chapterIds.length !== new Set(e.chapterIds).size) return fail("One of those chapters was not found.", { chapterIds: "Pick again" });
   const leadUserId = e.leadUserId || ev.leadUserId;
 
   await db
@@ -124,7 +119,6 @@ export async function updateEvent(_prev: ActionState, fd: FormData): Promise<Act
     .set({
       title: e.title,
       type: e.type,
-      chapterId,
       description: e.description || null,
       startsAt,
       endsAt,
@@ -136,19 +130,9 @@ export async function updateEvent(_prev: ActionState, fd: FormData): Promise<Act
     })
     .where(eq(events.id, eventId));
 
-  if (leadUserId && leadUserId !== ev.leadUserId) {
-    const [oc] = await db.select().from(teams).where(eq(teams.eventId, eventId)).limit(1);
-    if (oc) {
-      await db
-        .insert(roleAssignments)
-        .values({ userId: leadUserId, scopeType: "team", scopeId: oc.id, branchId: ev.branchId, role: "lead", assignedById: me.id })
-        .onConflictDoUpdate({
-          target: [roleAssignments.userId, roleAssignments.scopeType, roleAssignments.scopeId],
-          set: { role: "lead", updatedAt: new Date() },
-        });
-    }
-  }
-  await db.update(teams).set({ name: `${e.title} OC`, chapterId }).where(eq(teams.eventId, eventId));
+  // Also moves the event's teams under its first chapter, so that chapter's ExCom keeps access to them.
+  await setEventChapters(db, eventId, chapterIds);
+  if (leadUserId && leadUserId !== ev.leadUserId) await setEventChair(db, eventId, leadUserId, me.id);
   revalidatePath("/", "layout");
   return succeed("Event updated.");
 }
@@ -161,8 +145,9 @@ export async function setEventStatus(fd: FormData): Promise<ActionState> {
   if (!(eventStatusEnum.enumValues as string[]).includes(status)) return fail("Unknown status.");
   const next = status as (typeof eventStatusEnum.enumValues)[number];
   const db = await getDb();
-  const [ev] = await db.select().from(events).where(eq(events.id, eventId)).limit(1);
-  if (!ev) return fail("Event not found.");
+  const [row] = await db.select().from(events).where(eq(events.id, eventId)).limit(1);
+  if (!row) return fail("Event not found.");
+  const ev = await withChapters(db, row);
 
   const needsApprover = next === "approved" || next === "cancelled" || (ev.status === "proposed" && next !== "proposed");
   if (needsApprover ? !canApproveEvent(me, ev) : !canManageEvent(me, ev)) return fail("Not allowed.");
@@ -188,7 +173,10 @@ export async function submitReport(_prev: ActionState, fd: FormData): Promise<Ac
   const db = await getDb();
   const [ev] = await db.select().from(events).where(eq(events.id, eventId)).limit(1);
   if (!ev) return fail("Event not found.");
-  if (!canManageEvent(me, ev)) return fail("Not allowed.");
+  if (!canManageEvent(me, await withChapters(db, ev))) return fail("Not allowed.");
+  if (ev.status !== "scheduled" && ev.status !== "completed" && ev.status !== "reported") {
+    return fail("Schedule the event before filing the report.");
+  }
   const parsed = reportSchema.safeParse({
     attendeeCount: str(fd, "attendeeCount"),
     guestCount: str(fd, "guestCount") || undefined,
@@ -221,9 +209,9 @@ export async function deleteEvent(fd: FormData): Promise<ActionState> {
   const db = await getDb();
   const [ev] = await db.select().from(events).where(eq(events.id, eventId)).limit(1);
   if (!ev) return fail("Event not found.");
-  if (!canApproveEvent(me, ev)) return fail("Only branch admins or chapter managers can delete events.");
-  const [oc] = await db.select({ id: teams.id }).from(teams).where(eq(teams.eventId, eventId)).limit(1);
-  if (oc) await db.delete(roleAssignments).where(and(eq(roleAssignments.scopeType, "team"), eq(roleAssignments.scopeId, oc.id)));
+  if (!canApproveEvent(me, await withChapters(db, ev))) return fail("Only the SB ExCom or the chapter's ExCom can delete events.");
+  const eventTeams = await db.select({ id: teams.id }).from(teams).where(eq(teams.eventId, eventId));
+  await clearEventSeats(db, eventId, eventTeams.map((t) => t.id));
   await db.delete(events).where(eq(events.id, eventId));
   await logActivity(db, { branchId: ev.branchId, actorUserId: me.id, action: "event.deleted", entityType: "event", entityId: eventId, summary: `Event "${ev.title}" deleted` });
   revalidatePath("/", "layout");

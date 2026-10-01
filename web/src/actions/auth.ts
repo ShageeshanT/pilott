@@ -13,7 +13,8 @@ import { cleanMemberNumber } from "@/lib/csv";
 import { handleAvailable, handleProblem, releaseStaleHandle } from "@/lib/handle";
 import { logActivity } from "@/lib/activity";
 import { applyRosterToUser, linkByConfirmedEmail, linkByMemberNumber } from "@/lib/roster";
-import { checkEmailCode, issueEmailCode } from "@/lib/email-code";
+import { checkEmailCode, emailCodesEnabled, issueEmailCode } from "@/lib/email-code";
+import type { Db } from "@/db/client";
 
 const signUpSchema = z.object({
   firstName: z.string().min(1, "First name is required").max(60),
@@ -30,8 +31,34 @@ function isUniqueViolation(err: unknown) {
 }
 
 /**
- * Joining, step 1: name, IEEE email, username and a password. The account starts unconfirmed.
- * We email a 6-digit code, and nothing else opens up until it is typed in on /verify-email.
+ * Marks the address as confirmed, links the roster by it and announces the join in each branch
+ * the person signed up to.
+ */
+async function confirmEmail(db: Db, user: { id: string; email: string; firstName: string; lastName: string }) {
+  const now = new Date();
+  await db.update(users).set({ emailVerifiedAt: now, updatedAt: now }).where(eq(users.id, user.id));
+  const member = await linkByConfirmedEmail(db, user);
+  const seats = await db
+    .select({ branchId: roleAssignments.branchId })
+    .from(roleAssignments)
+    .where(and(eq(roleAssignments.userId, user.id), eq(roleAssignments.scopeType, "branch")));
+  for (const { branchId } of seats) {
+    if (!branchId) continue;
+    await logActivity(db, {
+      branchId,
+      actorUserId: user.id,
+      action: "user.joined",
+      entityType: "user",
+      entityId: user.id,
+      summary: `${user.firstName} ${user.lastName} joined the branch${member ? " (verified IEEE member)" : ""}`,
+    });
+  }
+}
+
+/**
+ * Joining, step 1: name, IEEE email, username and a password. With EMAIL_CODES=on the account
+ * starts unconfirmed: we email a 6-digit code, and nothing else opens up until it is typed in on
+ * /verify-email. Otherwise the account is confirmed straight away.
  */
 export async function signUp(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const parsed = signUpSchema.safeParse({
@@ -88,6 +115,10 @@ export async function signUp(_prev: ActionState, fd: FormData): Promise<ActionSt
   await db.insert(roleAssignments).values({ userId, scopeType: "branch", scopeId: branch.id, branchId: branch.id, role: "volunteer" });
 
   await createSession(userId);
+  if (!emailCodesEnabled()) {
+    await confirmEmail(db, { id: userId, email: input.email, firstName: input.firstName, lastName: input.lastName });
+    redirect("/welcome");
+  }
   const sent = await issueEmailCode(db, { id: userId, email: input.email, firstName: input.firstName });
   redirect(sent.ok ? "/verify-email" : "/verify-email?unsent=1");
 }
@@ -113,21 +144,8 @@ export async function verifyEmail(_prev: ActionState, fd: FormData): Promise<Act
     return fail(message, { code: message });
   }
 
-  const now = new Date();
-  await db.update(users).set({ emailVerifiedAt: now, updatedAt: now }).where(eq(users.id, me.id));
   // Only now is the address known to be theirs, so only now can it vouch for IEEE membership.
-  const member = await linkByConfirmedEmail(db, me);
-  for (const role of me.roles) {
-    if (role.scopeType !== "branch" || !role.branchId) continue;
-    await logActivity(db, {
-      branchId: role.branchId,
-      actorUserId: me.id,
-      action: "user.joined",
-      entityType: "user",
-      entityId: me.id,
-      summary: `${me.firstName} ${me.lastName} joined the branch${member ? " (verified IEEE member)" : ""}`,
-    });
-  }
+  await confirmEmail(db, me);
   redirect("/welcome");
 }
 
@@ -168,6 +186,11 @@ export async function signIn(_prev: ActionState, fd: FormData): Promise<ActionSt
     return fail("Email or password is incorrect.");
   }
   await createSession(user.id);
+  if (!user.emailVerifiedAt && !emailCodesEnabled()) {
+    // Signed up while codes were switched on and never confirmed; codes are off now.
+    await confirmEmail(db, user);
+    redirect("/welcome");
+  }
   if (!user.emailVerifiedAt) {
     // Came back before confirming: make sure a live code is waiting in their inbox.
     await issueEmailCode(db, user, { onlyIfNone: true });

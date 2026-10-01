@@ -42,7 +42,7 @@ const dot: Record<ChipColor, string> = {
   rose: "bg-rose-500",
   lime: "bg-lime-500",
   amber: "bg-amber-400",
-  zinc: "bg-zinc-400",
+  zinc: "bg-slate-400",
 };
 
 export const chipClass = (color: ChipColor) => chip[color] ?? chip.zinc;
@@ -59,9 +59,9 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-full font-semibold [&_svg]:size-3 [&_svg]:shrink-0",
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-[var(--radius-control)] font-medium [&_svg]:size-3 [&_svg]:shrink-0",
         size === "xs" ? "h-[18px] px-1.5 text-[10.5px]" : size === "sm" ? "h-[22px] px-2 text-[11.5px]" : "h-7 px-3 text-[12.5px]",
-        outline ? "border border-line bg-surface text-ink-secondary" : chipClass(color),
+        outline ? "border border-line-strong bg-transparent text-ink-secondary" : chipClass(color),
         className,
       )}
       {...props}

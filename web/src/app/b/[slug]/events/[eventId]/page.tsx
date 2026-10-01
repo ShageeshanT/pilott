@@ -1,31 +1,30 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Banknote, CalendarDays, ClipboardCheck, MapPin, Pencil, Plus, Trash2, Users, Video } from "lucide-react";
-import { deleteEvent, submitReport } from "@/actions/events";
+import { Award, Banknote, CalendarDays, ClipboardCheck, MapPin, Pencil, Plus, Trash2, UserPlus, Users, UsersRound, Video } from "lucide-react";
+import { deleteEvent } from "@/actions/events";
 import { listBranchChapters } from "@/data/chapters";
 import { getEvent } from "@/data/events";
 import { branchOptions } from "@/data/options";
 import { listTasks } from "@/data/tasks";
-import { ActionForm, FormError } from "@/components/ui/action-form";
-import { Avatar } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarStack } from "@/components/ui/avatar";
+import { Badge, chipClass } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
-import { Field } from "@/components/ui/field";
-import { Input, Textarea } from "@/components/ui/input";
 import { PageHeader, Section } from "@/components/ui/page-header";
-import { SubmitButton } from "@/components/ui/submit-button";
+import { AppointDialog } from "@/components/features/appoint-dialog";
 import { Board } from "@/components/features/board";
 import { EventForm } from "@/components/features/event-form";
 import { EventStatusBar } from "@/components/features/event-status-bar";
-import { RemoveRoleButton, ToggleLeadButton } from "@/components/features/role-buttons";
+import { ReportEventDialog } from "@/components/features/report-event-dialog";
+import { RemoveRoleButton } from "@/components/features/role-buttons";
 import { TaskDialog } from "@/components/features/task-dialog";
-import { AddMembersDialog } from "@/components/features/team-dialogs";
+import { TeamDialog } from "@/components/features/team-dialogs";
 import { getBranchContext } from "@/lib/branch-context";
-import { EVENT_STATUS_COLORS, EVENT_STATUS_LABELS, EVENT_TYPE_COLORS, EVENT_TYPE_LABELS } from "@/lib/constants";
-import { canApproveEvent, canEditTask, canManageEvent, isTeamMember } from "@/lib/permissions";
-import { formatDateTime, fullName } from "@/lib/utils";
+import { EVENT_STATUS_COLORS, EVENT_STATUS_LABELS, EVENT_TYPE_COLORS, EVENT_TYPE_LABELS, type ChipColor } from "@/lib/constants";
+import { canApproveEvent, canEditTask, canManageEvent, isEventExcom, isTeamMember } from "@/lib/permissions";
+import { chapterShort, cn, formatDateTime, fullName, pluralize } from "@/lib/utils";
 
 function money(v: string | null) {
   if (!v) return "—";
@@ -39,9 +38,10 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
   const { branch, base, user } = ctx;
   const data = await getEvent(branch.id, eventId);
   if (!data) notFound();
-  const { event, lead, chapterName, chapterSlug, oc, ocMembers } = data;
-  const canManage = canManageEvent(user, event);
-  const canApprove = canApproveEvent(user, event);
+  const { event, lead, chapters: organisers, committee, teams } = data;
+  const scope = { ...event, chapterIds: organisers.map((c) => c.id) };
+  const canManage = canManageEvent(user, scope);
+  const canApprove = canApproveEvent(user, scope);
   const editing = sp.edit === "1" && canManage;
 
   if (editing) {
@@ -62,6 +62,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
           chapters={chapters.map((c) => ({ id: c.chapter.id, name: c.chapter.name }))}
           people={options.people}
           event={event}
+          chapterIds={scope.chapterIds}
           canApprove={canApprove}
           cancelHref={`${base}/events/${event.id}`}
         />
@@ -70,10 +71,12 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
   }
 
   const [tasks, options] = await Promise.all([listTasks(branch.id, { eventId: event.id, status: "all" }), branchOptions(branch.id)]);
-  const inOc = oc ? isTeamMember(user, oc.id) : false;
-  const canAddTasks = canManage || inOc || ctx.canContribute;
+  const onCommittee = isEventExcom(user, event.id);
+  const onATeam = teams.some((t) => isTeamMember(user, t.team.id));
+  const canAddTasks = canManage || onCommittee || onATeam || ctx.canContribute;
   const showReport = event.status === "completed" || event.status === "reported";
   const boardRows = tasks.map((r) => ({ ...r, editable: canEditTask(user, r.task, event.leadUserId) }));
+  const hasChair = committee.some((s) => s.positionTitle === "Chair");
 
   return (
     <>
@@ -90,22 +93,31 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
               {EVENT_STATUS_LABELS[event.status]}
             </Badge>
             <Badge color={EVENT_TYPE_COLORS[event.type]}>{EVENT_TYPE_LABELS[event.type]}</Badge>
-            {chapterName && chapterSlug ? (
-              <Link href={`${base}/chapters/${chapterSlug}`} className="text-sm hover:underline">
-                {chapterName}
-              </Link>
-            ) : null}
+            {organisers.length ? (
+              <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                {organisers.map((c, i) => (
+                  <Fragment key={c.id}>
+                    {i > 0 ? <span className="text-ink-muted">×</span> : null}
+                    <Link href={`${base}/chapters/${c.slug}`} title={c.name} className="underline-offset-4 hover:underline">
+                      {organisers.length > 1 ? chapterShort(c.name) : c.name}
+                    </Link>
+                  </Fragment>
+                ))}
+              </span>
+            ) : (
+              <span className="text-sm text-ink-muted">Student Branch event</span>
+            )}
           </span>
         }
         actions={
           <>
             {canManage ? (
-              <ButtonLink href={`${base}/events/${event.id}?edit=1`} variant="outline" pill>
+              <ButtonLink href={`${base}/events/${event.id}?edit=1`} variant="outline">
                 <Pencil /> Edit
               </ButtonLink>
             ) : null}
             {canApprove ? (
-              <ConfirmButton action={deleteEvent} payload={{ eventId: event.id, branchSlug: branch.slug }} confirm={`Delete "${event.title}" with its OC and tasks?`} variant="ghost" size="icon" aria-label="Delete event" className="text-danger-dark hover:bg-danger-soft">
+              <ConfirmButton action={deleteEvent} payload={{ eventId: event.id, branchSlug: branch.slug }} confirm={`Delete "${event.title}" with its committee, teams and tasks?`} variant="ghost" size="icon" aria-label="Delete event" className="text-danger-dark hover:bg-danger-soft">
                 <Trash2 />
               </ConfirmButton>
             ) : null}
@@ -132,13 +144,13 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
                 {money(event.budgetEstimate)} <span className="text-xs font-normal text-ink-muted">estimated</span>
                 {event.budgetActual ? <span className="block text-xs font-normal text-ink-muted">{money(event.budgetActual)} actual</span> : null}
               </Detail>
-              <Detail icon={<Users />} label="Lead">
+              <Detail icon={<Award />} label="Chair">
                 {lead ? (
                   <Link href={`/u/${lead.handle ?? lead.id}`} className="inline-flex items-center gap-2 hover:text-primary-text">
                     <Avatar user={lead} size="xs" /> {fullName(lead)}
                   </Link>
                 ) : (
-                  "Unassigned"
+                  "Not appointed yet"
                 )}
               </Detail>
             </dl>
@@ -149,30 +161,43 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
         <Card className="animate-fade-up stagger-2">
           <CardHeader
             title="Organizing committee"
-            description={oc ? <Link href={`${base}/teams/${oc.id}`} className="hover:underline">{oc.name}</Link> : undefined}
-            actions={oc && canManage ? <AddMembersDialog teamId={oc.id} people={options.people} existingIds={ocMembers.map((m) => m.user.id)} /> : null}
+            description={committee.length ? pluralize(committee.length, "seat") : "Chair, Vice Chair and the seats that run the event."}
+            actions={
+              canManage ? (
+                <AppointDialog
+                  mode="event"
+                  branchId={branch.id}
+                  eventId={event.id}
+                  people={options.people}
+                  defaultPosition={hasChair ? "Vice Chair" : "Chair"}
+                  trigger={
+                    <Button variant="secondary" size="sm">
+                      <UserPlus /> Appoint
+                    </Button>
+                  }
+                />
+              ) : null
+            }
           />
           <CardContent className="space-y-1 pt-0">
-            {ocMembers.length ? (
-              ocMembers.map((m) => (
-                <div key={m.assignmentId} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-hover">
-                  <Avatar user={m.user} size="sm" />
+            {committee.length ? (
+              committee.map((s) => (
+                <div key={s.assignmentId} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-hover">
+                  <Avatar user={s.user} size="sm" />
                   <div className="min-w-0 flex-1">
-                    <Link href={`/u/${m.user.handle ?? m.user.id}`} className="block truncate text-sm font-semibold hover:text-primary-text">
-                      {fullName(m.user)}
+                    <Link href={`/u/${s.user.handle ?? s.user.id}`} className="block truncate text-sm font-semibold hover:text-primary-text">
+                      {fullName(s.user)}
                     </Link>
-                    <div className="truncate text-xs text-ink-muted">{m.role === "lead" ? "Lead" : "Member"}</div>
+                    <div className="truncate text-xs text-ink-muted">{s.user.headline ?? s.user.email}</div>
                   </div>
-                  {canManage ? (
-                    <div className="flex">
-                      <ToggleLeadButton assignmentId={m.assignmentId} isLead={m.role === "lead"} />
-                      <RemoveRoleButton assignmentId={m.assignmentId} label="Remove from OC" confirm={`Remove ${fullName(m.user)} from the OC?`} />
-                    </div>
-                  ) : null}
+                  <Badge color={s.positionTitle === "Chair" ? "orange" : s.positionTitle === "Vice Chair" ? "peach" : "zinc"} size="xs">
+                    {s.positionTitle ?? "Committee"}
+                  </Badge>
+                  {canManage ? <RemoveRoleButton assignmentId={s.assignmentId} label="Remove from committee" confirm={`Remove ${fullName(s.user)} as ${s.positionTitle ?? "committee member"}?`} /> : null}
                 </div>
               ))
             ) : (
-              <p className="px-2 py-4 text-sm text-ink-secondary">No one on the OC yet.</p>
+              <p className="px-2 py-4 text-sm text-ink-secondary">No committee yet.{canManage ? " Appoint a Chair to start." : ""}</p>
             )}
           </CardContent>
         </Card>
@@ -180,16 +205,76 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
 
       <div className="mt-6">
         <Section
+          title="Teams"
+          description="Each team has a lead and members. Publicity, logistics, program: whatever this event needs."
+          actions={
+            canManage ? (
+              <TeamDialog
+                branchId={branch.id}
+                branchSlug={branch.slug}
+                eventId={event.id}
+                chapters={[]}
+                people={options.people}
+                trigger={
+                  <Button size="sm" variant="secondary">
+                    <Plus /> New team
+                  </Button>
+                }
+              />
+            ) : null
+          }
+        >
+          {teams.length ? (
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {teams.map(({ team, members }, i) => {
+                const leads = members.filter((m) => m.role === "lead");
+                const rest = members.filter((m) => m.role !== "lead");
+                return (
+                  <Link key={team.id} href={`${base}/teams/${team.id}`} className={cn("card-hover flex flex-col rounded-[var(--radius-card)] border border-line bg-surface p-4 animate-fade-up", `stagger-${Math.min(i, 8)}`)}>
+                    <div className="flex items-start gap-3">
+                      <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", chipClass(team.color as ChipColor))}>
+                        <UsersRound className="size-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="truncate text-[17px] leading-snug">{team.name}</h3>
+                        <div className="mt-0.5 truncate text-xs text-ink-muted">
+                          {leads.length ? `Led by ${leads.map((l) => l.user.firstName).join(" & ")}` : "No lead yet"}
+                          {rest.length ? ` · ${pluralize(rest.length, "member")}` : ""}
+                        </div>
+                      </div>
+                    </div>
+                    {team.description ? <p className="mt-3 line-clamp-2 text-sm text-ink-secondary">{team.description}</p> : null}
+                    <div className="mt-3 flex items-center justify-between border-t border-line pt-3">
+                      {members.length ? <AvatarStack users={members.map((m) => m.user)} /> : <span className="text-xs text-ink-muted">Nobody yet</span>}
+                      <span className="text-xs font-medium text-ink-muted">{pluralize(members.length, "person", "people")}</span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : (
+            <Card>
+              <CardContent className="flex items-center gap-3 py-5 text-sm text-ink-secondary">
+                <Users className="size-4 shrink-0 text-ink-muted" />
+                {canManage ? "No teams yet. Small events run fine on the committee alone; add teams when there is real work to split." : "No teams yet."}
+              </CardContent>
+            </Card>
+          )}
+        </Section>
+      </div>
+
+      <div className="mt-6">
+        <Section
           title="Tasks"
-          description="Everything the OC needs to do for this event."
+          description="Everything the committee and its teams need to do for this event."
           actions={
             canAddTasks ? (
               <TaskDialog
                 branchId={branch.id}
                 options={options}
-                defaults={{ eventId: event.id, teamId: oc?.id ?? null }}
+                defaults={{ eventId: event.id, teamId: null }}
                 trigger={
-                  <Button size="sm" pill>
+                  <Button size="sm">
                     <Plus /> Add task
                   </Button>
                 }
@@ -197,7 +282,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
             ) : null
           }
         >
-          <Board rows={boardRows} branchId={branch.id} options={options} canCreate={canAddTasks} defaults={{ eventId: event.id, teamId: oc?.id ?? null }} />
+          <Board rows={boardRows} branchId={branch.id} options={options} canCreate={canAddTasks} defaults={{ eventId: event.id, teamId: null }} />
         </Section>
       </div>
 
@@ -206,55 +291,30 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
           <CardHeader
             title="Post-event report"
             icon={<ClipboardCheck />}
-            description={event.reportSubmittedAt ? `Submitted ${formatDateTime(event.reportSubmittedAt)}` : "Fill this in once the event is over, then mark it reported."}
+            description={event.reportSubmittedAt ? `Submitted ${formatDateTime(event.reportSubmittedAt)}` : "Not filed yet."}
+            actions={canManage ? <ReportEventDialog event={event} /> : null}
           />
-          {canManage ? (
-            <ActionForm action={submitReport}>
-              <input type="hidden" name="eventId" value={event.id} />
-              <CardContent className="grid gap-4 pt-0 sm:grid-cols-3">
-                <FormError className="sm:col-span-3" />
-                <Field name="attendeeCount" label="Attendees (IEEE members)">
-                  <Input type="number" min={0} defaultValue={event.attendeeCount ?? ""} required />
-                </Field>
-                <Field name="guestCount" label="Guests (non-members)" optional>
-                  <Input type="number" min={0} defaultValue={event.guestCount ?? ""} />
-                </Field>
-                <Field name="budgetActual" label="Actual spend (LKR)" optional>
-                  <Input inputMode="decimal" defaultValue={event.budgetActual ?? ""} />
-                </Field>
-                <Field name="reportNotes" label="Summary" optional className="sm:col-span-3" hint="Outcomes, learnings, sponsors, anything the Section report needs.">
-                  <Textarea rows={5} defaultValue={event.reportNotes ?? ""} />
-                </Field>
-              </CardContent>
-              <CardFooter>
-                <SubmitButton pendingText="Submitting…">
-                  <ClipboardCheck /> {event.reportSubmittedAt ? "Update report" : "Submit report"}
-                </SubmitButton>
-              </CardFooter>
-            </ActionForm>
-          ) : (
-            <CardContent className="pt-0 text-sm">
-              {event.reportSubmittedAt ? (
-                <dl className="grid gap-4 sm:grid-cols-3">
-                  <div>
-                    <dt className="text-xs text-ink-muted">Attendees</dt>
-                    <dd className="font-semibold">{event.attendeeCount ?? "—"}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-ink-muted">Guests</dt>
-                    <dd className="font-semibold">{event.guestCount ?? "—"}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-ink-muted">Actual spend</dt>
-                    <dd className="font-semibold">{money(event.budgetActual)}</dd>
-                  </div>
-                  {event.reportNotes ? <p className="whitespace-pre-line sm:col-span-3">{event.reportNotes}</p> : null}
-                </dl>
-              ) : (
-                <p className="text-ink-secondary">Report not submitted yet.</p>
-              )}
-            </CardContent>
-          )}
+          <CardContent className="pt-0 text-sm">
+            {event.reportSubmittedAt ? (
+              <dl className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <dt className="text-xs text-ink-muted">Attendees</dt>
+                  <dd className="font-semibold">{event.attendeeCount ?? "—"}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-ink-muted">Guests</dt>
+                  <dd className="font-semibold">{event.guestCount ?? "—"}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-ink-muted">Actual spend</dt>
+                  <dd className="font-semibold">{money(event.budgetActual)}</dd>
+                </div>
+                {event.reportNotes ? <p className="whitespace-pre-line sm:col-span-3">{event.reportNotes}</p> : null}
+              </dl>
+            ) : (
+              <p className="text-ink-secondary">File it from the button above. Attendees are the only required field.</p>
+            )}
+          </CardContent>
         </Card>
       ) : null}
     </>

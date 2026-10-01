@@ -3,6 +3,7 @@ import { AppShell, type NavGroup } from "@/components/layout/app-shell";
 import { branchNav, branchShortName, ownerNav, sidebarCollapsed, toShellUser } from "@/components/layout/shell-data";
 import { getBranchBySlug } from "@/data/branches";
 import { requireUser } from "@/lib/auth";
+import { isInBranch } from "@/lib/permissions";
 import { homeFor } from "@/lib/routing";
 
 /** Profile and join pages keep the same sidebar as the person's branch, so nothing jumps around. */
@@ -25,7 +26,14 @@ export default async function MeLayout({ children }: LayoutProps<"/">) {
     title = "Pilott";
   }
   return (
-    <AppShell user={toShellUser(user)} nav={nav} title={title} defaultCollapsed={collapsed} signOutAction={signOut}>
+    <AppShell
+      user={toShellUser(user)}
+      nav={nav}
+      title={title}
+      defaultCollapsed={collapsed}
+      signOutAction={signOut}
+      propose={branch && isInBranch(user, branch.id) ? { branchId: branch.id, branchSlug: branch.slug } : undefined}
+    >
       {children}
     </AppShell>
   );

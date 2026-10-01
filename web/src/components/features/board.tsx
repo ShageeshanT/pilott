@@ -3,18 +3,21 @@
 import * as React from "react";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
-import { moveTask } from "@/actions/tasks";
+import { createTask, moveTask } from "@/actions/tasks";
 import type { TaskRow } from "@/data/tasks";
 import type { TaskStatus } from "@/db/schema";
+import { ActionForm } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
+import { Input, Select } from "@/components/ui/input";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { TASK_STATUS_LABELS, TASK_STATUS_ORDER } from "@/lib/constants";
-import { cn } from "@/lib/utils";
+import { cn, fullName } from "@/lib/utils";
 import { TaskCard } from "./task-card";
 import { TaskDialog, type TaskOptions } from "./task-dialog";
 
 export type BoardRow = TaskRow & { editable: boolean };
 
-const DOT: Record<TaskStatus, string> = { todo: "bg-zinc-400", in_progress: "bg-brand-blue", done: "bg-emerald-500" };
+const DOT: Record<TaskStatus, string> = { todo: "bg-ink-muted", in_progress: "bg-primary-text", done: "bg-success" };
 const HINT: Record<TaskStatus, string> = { todo: "Drop here to reset", in_progress: "Drop here to start", done: "Drop here to finish" };
 
 /**
@@ -80,8 +83,8 @@ export function Board({
           <section
             key={status}
             className={cn(
-              "flex min-h-56 flex-col rounded-[var(--radius-card)] border bg-canvas/70 transition-colors duration-150",
-              active ? "border-primary bg-primary-soft" : "border-line",
+              "flex min-h-56 flex-col rounded-[var(--radius-card)] border transition-colors duration-200",
+              active ? "border-primary-text bg-primary-soft" : "border-line bg-canvas",
             )}
             onDragOver={(e) => {
               e.preventDefault();
@@ -95,10 +98,10 @@ export function Board({
               void drop(status);
             }}
           >
-            <header className="flex items-center gap-2 px-3 py-2.5">
-              <span className={cn("size-2 rounded-full", DOT[status])} />
-              <h3 className="text-[13px] font-semibold">{TASK_STATUS_LABELS[status]}</h3>
-              <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] font-semibold text-ink-muted ring-1 ring-line">{cards.length}</span>
+            <header className="flex items-center gap-2 border-b border-line px-3 py-2">
+              <span className={cn("size-1.5", DOT[status])} />
+              <h3 className="label-mono text-ink-secondary">{TASK_STATUS_LABELS[status]}</h3>
+              <span className="font-mono text-[10.5px] tabular-nums text-ink-muted">{String(cards.length).padStart(2, "0")}</span>
               {canCreate ? (
                 <TaskDialog
                   branchId={branchId}
@@ -112,7 +115,7 @@ export function Board({
                 />
               ) : null}
             </header>
-            <div className="scrollbar-thin flex-1 space-y-2 overflow-y-auto px-2 pb-2.5">
+            <div className="scrollbar-thin flex-1 space-y-2 overflow-y-auto p-2">
               {cards.map((r) => (
                 <div
                   key={r.task.id}
@@ -131,16 +134,64 @@ export function Board({
                 </div>
               ))}
               {cards.length === 0 ? (
-                <div className={cn("flex h-24 items-center justify-center rounded-2xl border border-dashed text-xs font-medium", active ? "border-primary text-primary-text" : "border-line-strong text-ink-muted")}>
+                <div className={cn("hatch-soft flex h-24 items-center justify-center rounded-[var(--radius-card)] border border-dashed text-xs font-medium", active ? "border-primary-text text-primary-text" : "border-line-strong text-ink-muted")}>
                   {dragging ? HINT[status] : "Nothing here"}
                 </div>
               ) : active ? (
-                <div className="flex h-12 items-center justify-center rounded-2xl border border-dashed border-primary text-xs font-medium text-primary-text">{HINT[status]}</div>
+                <div className="hatch flex h-12 items-center justify-center rounded-[var(--radius-card)] border border-dashed border-primary-text text-xs font-medium text-primary-text">{HINT[status]}</div>
               ) : null}
             </div>
+            {canCreate ? <ColumnComposer branchId={branchId} status={status} defaults={defaults} people={options.people} /> : null}
           </section>
         );
       })}
+    </div>
+  );
+}
+
+/** Title, Enter, done. The column's + button still opens the full dialog for due dates and notes. */
+function ColumnComposer({
+  branchId,
+  status,
+  defaults,
+  people,
+}: {
+  branchId: string;
+  status: TaskStatus;
+  defaults?: { eventId?: string | null; teamId?: string | null };
+  people: TaskOptions["people"];
+}) {
+  const box = React.useRef<HTMLDivElement>(null);
+  return (
+    <div ref={box} className="border-t border-line p-2">
+      <ActionForm
+        action={createTask}
+        resetOnSuccess
+        className="flex items-center gap-1.5"
+        onSuccess={() => box.current?.querySelector<HTMLInputElement>("input[name=title]")?.focus()}
+      >
+        <input type="hidden" name="branchId" value={branchId} />
+        <input type="hidden" name="status" value={status} />
+        <input type="hidden" name="priority" value="medium" />
+        {defaults?.eventId ? <input type="hidden" name="eventId" value={defaults.eventId} /> : null}
+        {defaults?.teamId ? <input type="hidden" name="teamId" value={defaults.teamId} /> : null}
+        <Input name="title" required minLength={2} maxLength={200} placeholder="Add a task" aria-label={`Add a task to ${TASK_STATUS_LABELS[status]}`} className="h-8" />
+        {people.length ? (
+          <div className="w-28 shrink-0">
+            <Select name="assigneeUserId" defaultValue="" aria-label="Assign to" className="h-8 text-[12px]">
+              <option value="">Anyone</option>
+              {people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {fullName(p)}
+                </option>
+              ))}
+            </Select>
+          </div>
+        ) : null}
+        <SubmitButton size="icon-sm" aria-label="Add task" pendingText="">
+          <Plus />
+        </SubmitButton>
+      </ActionForm>
     </div>
   );
 }

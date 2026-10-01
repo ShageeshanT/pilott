@@ -1,16 +1,20 @@
 import Link from "next/link";
-import { CalendarDays, MapPin, Plus, Users, Video } from "lucide-react";
+import { CalendarDays, MapPin, Users, Video } from "lucide-react";
 import { listEvents } from "@/data/events";
 import type { EventStatus } from "@/db/schema";
+import { ApproveEventButton } from "@/components/features/approve-event-button";
+import { QuickEventDialog } from "@/components/features/quick-event-dialog";
+import { ReportEventDialog } from "@/components/features/report-event-dialog";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DateTile } from "@/components/ui/date-tile";
 import { EmptyState, PageHeader } from "@/components/ui/page-header";
 import { LinkTabs } from "@/components/ui/tabs";
 import { getBranchContext } from "@/lib/branch-context";
 import { EVENT_STATUS_COLORS, EVENT_STATUS_LABELS, EVENT_TYPE_COLORS, EVENT_TYPE_LABELS } from "@/lib/constants";
-import { chapterShort, cn, formatDate, fullName } from "@/lib/utils";
+import { canApproveEvent, canManageEvent } from "@/lib/permissions";
+import { chapterShort, cn, fullName } from "@/lib/utils";
 
 const FILTERS = ["open", "proposed", "completed", "reported", "cancelled", "all"] as const;
 
@@ -18,7 +22,7 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/b
   const { slug } = await params;
   const sp = await searchParams;
   const ctx = await getBranchContext(slug);
-  const { branch, base } = ctx;
+  const { branch, base, user } = ctx;
   const status = (FILTERS as readonly string[]).includes(String(sp.status)) ? (sp.status as (typeof FILTERS)[number]) : "open";
   const rows = await listEvents(branch.id, { status: status as EventStatus | "open" | "all" });
 
@@ -26,13 +30,7 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/b
     <>
       <PageHeader
         title="Events"
-        actions={
-          ctx.canContribute ? (
-            <ButtonLink href={`${base}/events/new`} variant="gradient" pill>
-              <Plus /> {ctx.isManager ? "New event" : "Propose an event"}
-            </ButtonLink>
-          ) : null
-        }
+        actions={ctx.canPropose ? <QuickEventDialog branchId={branch.id} branchSlug={branch.slug} label={ctx.isManager ? "New event" : "Propose an event"} /> : null}
       />
       <LinkTabs
         items={[
@@ -47,16 +45,16 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/b
 
       {rows.length ? (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {rows.map(({ event, lead, chapterName, taskTotal, taskDone, ocSize }, i) => {
+          {rows.map(({ event, lead, chapterNames, chapterIds, taskTotal, taskDone, ocSize }, i) => {
             const pct = taskTotal ? Math.round((taskDone / taskTotal) * 100) : 0;
             const hot = event.status === "scheduled" || event.status === "planning";
+            const scope = { ...event, chapterIds };
+            const approvable = event.status === "proposed" && canApproveEvent(user, scope);
+            const reportable = event.status === "completed" && canManageEvent(user, scope);
             return (
-              <Link key={event.id} href={`${base}/events/${event.id}`} className={cn("card-hover flex flex-col rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[var(--shadow-card)] animate-fade-up", `stagger-${Math.min(i, 8)}`)}>
-                <div className="flex items-start gap-4">
-                  <div className={cn("flex w-12 shrink-0 flex-col items-center rounded-xl py-1.5", hot ? "brand-gradient-cool text-white shadow-[var(--shadow-glow)]" : event.status === "proposed" ? "brand-gradient-warm text-ink" : "bg-hover text-ink-secondary")}>
-                    <span className="text-[10px] font-bold uppercase leading-none">{event.startsAt ? formatDate(event.startsAt, "MMM") : "TBD"}</span>
-                    <span className="font-display text-xl font-bold leading-tight">{event.startsAt ? formatDate(event.startsAt, "d") : "–"}</span>
-                  </div>
+              <article key={event.id} className={cn("flex flex-col rounded-[var(--radius-card)] border border-line bg-surface p-4 animate-fade-up", `stagger-${Math.min(i, 8)}`)}>
+                <Link href={`${base}/events/${event.id}`} className="card-hover flex items-start gap-3.5 rounded-[var(--radius-control)]">
+                  <DateTile date={event.startsAt} tone={hot ? "hot" : event.status === "proposed" ? "warm" : "idle"} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge color={EVENT_STATUS_COLORS[event.status]} size="xs" dot>
@@ -66,9 +64,9 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/b
                         {EVENT_TYPE_LABELS[event.type]}
                       </Badge>
                     </div>
-                    <h3 className="mt-1.5 line-clamp-2 text-[14px] font-semibold leading-snug">{event.title}</h3>
+                    <h3 className="mt-2 line-clamp-2 text-[17px] leading-snug">{event.title}</h3>
                     <div className="mt-1.5 space-y-0.5 text-xs text-ink-muted">
-                      {chapterName ? <div className="truncate">{chapterShort(chapterName)} chapter</div> : null}
+                      {chapterNames.length ? <div className="truncate">{chapterNames.map(chapterShort).join(" × ")}</div> : null}
                       {event.venue || event.isOnline ? (
                         <div className="flex items-center gap-1 truncate">
                           {event.isOnline ? <Video className="size-3.5 shrink-0" /> : <MapPin className="size-3.5 shrink-0" />}
@@ -77,28 +75,32 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/b
                       ) : null}
                     </div>
                   </div>
-                </div>
+                </Link>
                 <div className="mt-3 flex items-center gap-3 border-t border-line pt-3">
                   {taskTotal ? (
-                    <span className="inline-flex items-center gap-2 text-xs font-medium text-ink-muted">
-                      <span className="h-1.5 w-16 overflow-hidden rounded-full bg-hover">
-                        <span className={cn("block h-full rounded-full", pct === 100 ? "bg-success" : "brand-gradient-cool")} style={{ width: `${pct}%` }} />
+                    <span className="inline-flex items-center gap-2 font-mono text-[10.5px] font-medium tabular-nums text-ink-muted">
+                      <span className="h-[3px] w-16 overflow-hidden bg-line-strong/60">
+                        <span className={cn("block h-full", pct === 100 ? "bg-success" : "brand-gradient-cool")} style={{ width: `${pct}%` }} />
                       </span>
                       {taskDone}/{taskTotal}
                     </span>
                   ) : (
                     <span className="text-xs text-ink-muted">No tasks yet</span>
                   )}
-                  <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
+                  <span className="inline-flex items-center gap-1 font-mono text-[10.5px] tabular-nums text-ink-muted">
                     <Users className="size-3.5" /> {ocSize}
                   </span>
-                  {lead ? (
-                    <span className="ml-auto inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary" title={`Lead: ${fullName(lead)}`}>
-                      <Avatar user={lead} size="xs" /> {lead.firstName}
-                    </span>
-                  ) : null}
+                  <span className="ml-auto inline-flex items-center gap-2">
+                    {lead ? (
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary" title={`Lead: ${fullName(lead)}`}>
+                        <Avatar user={lead} size="xs" /> {lead.firstName}
+                      </span>
+                    ) : null}
+                    {approvable ? <ApproveEventButton eventId={event.id} /> : null}
+                    {reportable ? <ReportEventDialog event={event} size="xs" /> : null}
+                  </span>
                 </div>
-              </Link>
+              </article>
             );
           })}
         </div>
@@ -107,8 +109,8 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/b
           <EmptyState
             icon={<CalendarDays />}
             title={status === "open" ? "No open events" : `No ${status === "all" ? "" : status + " "}events`}
-            description={ctx.canContribute ? "Propose the next one. It starts as a proposal for the officers to approve." : "Events appear here once someone proposes one."}
-            action={ctx.canContribute ? <ButtonLink href={`${base}/events/new`}>Propose an event</ButtonLink> : undefined}
+            description={ctx.canPropose ? "Propose the next one. It starts as a proposal for the ExCom to approve." : "Events appear here once someone proposes one."}
+            action={ctx.canPropose ? <QuickEventDialog branchId={branch.id} branchSlug={branch.slug} appearance="empty" /> : undefined}
           />
         </Card>
       )}

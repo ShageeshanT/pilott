@@ -5,11 +5,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { chapters, roleAssignments, teams } from "@/db/schema";
+import { chapters, events, roleAssignments, teams } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { fail, fromZod, optStr, str, succeed, type ActionState } from "@/lib/action-state";
 import { CHIP_COLORS, type ChipColor } from "@/lib/constants";
-import { branchRole, canManageBranch, canManageTeam, isChapterManager, ROLE_RANK } from "@/lib/permissions";
+import { withChapters, withTeamChapters } from "@/lib/event-chapters";
+import { branchRank, canManageBranch, canManageEvent, canManageTeam, isChapterExcom, RANK } from "@/lib/permissions";
 import { logActivity } from "@/lib/activity";
 import { pickColor } from "@/lib/utils";
 
@@ -23,23 +24,33 @@ export async function createTeam(_prev: ActionState, fd: FormData): Promise<Acti
   const me = await getCurrentUser();
   if (!me) return fail("Sign in first.");
   const branchId = str(fd, "branchId");
-  const chapterId = optStr(fd, "chapterId");
-  const role = branchRole(me, branchId);
-  if (!role || ROLE_RANK[role] < ROLE_RANK.manager) return fail("Only branch admins and chapter managers can create teams.");
-  if (chapterId && !canManageBranch(me, branchId) && !isChapterManager(me, chapterId)) return fail("You can only create teams under your own chapter.");
+  const eventId = optStr(fd, "eventId");
+  let chapterId = optStr(fd, "chapterId");
   const parsed = teamSchema.safeParse({ name: str(fd, "name"), description: str(fd, "description"), color: optStr(fd, "color") ?? undefined });
   if (!parsed.success) return fromZod(parsed.error);
 
   const db = await getDb();
-  if (chapterId) {
-    const [ch] = await db.select({ id: chapters.id }).from(chapters).where(and(eq(chapters.id, chapterId), eq(chapters.branchId, branchId))).limit(1);
-    if (!ch) return fail("Chapter not found.");
+  if (eventId) {
+    // A team under an event (Publicity, Logistics, …): the event committee sets these up.
+    const [ev] = await db.select().from(events).where(and(eq(events.id, eventId), eq(events.branchId, branchId))).limit(1);
+    if (!ev) return fail("Event not found.");
+    if (!canManageEvent(me, await withChapters(db, ev))) return fail("Only the event committee or the ExCom above it can add teams to this event.");
+    chapterId = ev.chapterId;
+  } else {
+    if (branchRank(me, branchId) < RANK.chapterExcom) return fail("Only the SB ExCom and chapter ExCom can create standing teams.");
+    if (chapterId && !canManageBranch(me, branchId) && !isChapterExcom(me, chapterId)) return fail("You can only create teams under your own chapter.");
+    if (chapterId) {
+      const [ch] = await db.select({ id: chapters.id }).from(chapters).where(and(eq(chapters.id, chapterId), eq(chapters.branchId, branchId))).limit(1);
+      if (!ch) return fail("Chapter not found.");
+    }
   }
   const [team] = await db
     .insert(teams)
     .values({
       branchId,
       chapterId,
+      eventId,
+      kind: eventId ? "event" : "standing",
       name: parsed.data.name,
       description: parsed.data.description || null,
       color: parsed.data.color ?? pickColor<ChipColor>(CHIP_COLORS, parsed.data.name),
@@ -55,8 +66,8 @@ export async function createTeam(_prev: ActionState, fd: FormData): Promise<Acti
   await logActivity(db, { branchId, actorUserId: me.id, action: "team.created", entityType: "team", entityId: team.id, summary: `Team "${team.name}" created` });
   revalidatePath("/", "layout");
   const slug = str(fd, "branchSlug");
-  if (slug) redirect(`/b/${slug}/teams/${team.id}`);
-  return succeed("Team created.", { teamId: team.id });
+  if (slug && !eventId) redirect(`/b/${slug}/teams/${team.id}`);
+  return succeed(`Team "${team.name}" created.`, { teamId: team.id });
 }
 
 export async function updateTeam(_prev: ActionState, fd: FormData): Promise<ActionState> {
@@ -66,7 +77,7 @@ export async function updateTeam(_prev: ActionState, fd: FormData): Promise<Acti
   const db = await getDb();
   const [team] = await db.select().from(teams).where(eq(teams.id, teamId)).limit(1);
   if (!team) return fail("Team not found.");
-  if (!canManageTeam(me, team)) return fail("Not allowed.");
+  if (!canManageTeam(me, await withTeamChapters(db, team))) return fail("Not allowed.");
   const parsed = teamSchema.safeParse({ name: str(fd, "name"), description: str(fd, "description"), color: optStr(fd, "color") ?? undefined });
   if (!parsed.success) return fromZod(parsed.error);
   await db
@@ -84,13 +95,17 @@ export async function deleteTeam(fd: FormData): Promise<ActionState> {
   const db = await getDb();
   const [team] = await db.select().from(teams).where(eq(teams.id, teamId)).limit(1);
   if (!team) return fail("Team not found.");
-  if (!canManageBranch(me, team.branchId) && !(team.chapterId && isChapterManager(me, team.chapterId))) return fail("Not allowed.");
-  if (team.kind === "event") return fail("Organizing committees are removed with their event.");
+  if (team.eventId) {
+    const [ev] = await db.select().from(events).where(eq(events.id, team.eventId)).limit(1);
+    if (!ev || !canManageEvent(me, await withChapters(db, ev))) return fail("Not allowed.");
+  } else if (!canManageBranch(me, team.branchId) && !(team.chapterId && isChapterExcom(me, team.chapterId))) {
+    return fail("Not allowed.");
+  }
   await db.delete(roleAssignments).where(and(eq(roleAssignments.scopeType, "team"), eq(roleAssignments.scopeId, teamId)));
   await db.delete(teams).where(eq(teams.id, teamId));
   await logActivity(db, { branchId: team.branchId, actorUserId: me.id, action: "team.deleted", entityType: "team", entityId: teamId, summary: `Team "${team.name}" deleted` });
   revalidatePath("/", "layout");
   const slug = str(fd, "branchSlug");
-  if (slug) redirect(`/b/${slug}/teams`);
+  if (slug) redirect(team.eventId ? `/b/${slug}/events/${team.eventId}` : `/b/${slug}/teams`);
   return succeed("Team deleted.");
 }

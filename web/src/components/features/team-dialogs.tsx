@@ -12,12 +12,16 @@ import { Dialog, DialogContent, DialogFooter, DialogTrigger } from "@/components
 import { Field } from "@/components/ui/field";
 import { Checkbox, Input, Select, Textarea } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { CHIP_COLORS } from "@/lib/constants";
+import { CHIP_COLORS, EVENT_TEAM_SUGGESTIONS } from "@/lib/constants";
 import { chipClass } from "@/components/ui/badge";
 import { cn, fullName } from "@/lib/utils";
 
 type Person = { id: string; firstName: string; lastName: string; email: string; avatarUrl?: string | null };
 
+/**
+ * Create or edit a team. Standing teams (Finance, Program, …) belong to the branch or a chapter;
+ * pass `eventId` for a team under an event (Publicity, Logistics, …), which offers quick-pick names.
+ */
 export function TeamDialog({
   branchId,
   branchSlug,
@@ -25,6 +29,7 @@ export function TeamDialog({
   people,
   team,
   lockedChapterId,
+  eventId,
   trigger,
 }: {
   branchId: string;
@@ -33,34 +38,70 @@ export function TeamDialog({
   people: Person[];
   team?: Team;
   lockedChapterId?: string;
+  eventId?: string;
   trigger?: React.ReactNode;
 }) {
   const [open, setOpen] = React.useState(false);
   const [color, setColor] = React.useState(team?.color ?? "sky");
+  const [name, setName] = React.useState(team?.name ?? "");
+  const forEvent = !!eventId || team?.kind === "event";
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        setOpen(o);
+        if (!o) setName(team?.name ?? "");
+      }}
+    >
       <DialogTrigger asChild>
         {trigger ?? (
-          <Button variant="gradient" pill>
+          <Button variant="gradient">
             <Plus /> New team
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent title={team ? "Edit team" : "Create a team"} description={team ? undefined : "Standing teams like Finance, Program or Publicity. Event OCs are created with their event."}>
-        <ActionForm key={String(open)} action={team ? updateTeam : createTeam} className="space-y-4" onSuccess={() => setOpen(false)} silent={!team}>
+      <DialogContent
+        title={team ? "Edit team" : forEvent ? "Add a team to the event" : "Create a team"}
+        description={team ? undefined : forEvent ? "A lead and a few members who own one part of the event." : "Standing teams like Finance, Program or Publicity that run all year."}
+      >
+        <ActionForm key={String(open)} action={team ? updateTeam : createTeam} className="space-y-4" onSuccess={() => setOpen(false)} silent={!team && !forEvent}>
           <input type="hidden" name="branchId" value={branchId} />
           <input type="hidden" name="branchSlug" value={branchSlug} />
           {team ? <input type="hidden" name="teamId" value={team.id} /> : null}
+          {eventId ? <input type="hidden" name="eventId" value={eventId} /> : null}
           {lockedChapterId ? <input type="hidden" name="chapterId" value={lockedChapterId} /> : null}
           <FormError />
           <Field name="name" label="Team name">
-            <Input defaultValue={team?.name ?? ""} required placeholder="Finance Team" autoFocus />
+            <Input value={name} onChange={(e) => setName(e.target.value)} required placeholder={forEvent ? "Publicity" : "Finance Team"} autoFocus />
           </Field>
-          <Field name="description" label="What this team does" optional>
-            <Textarea defaultValue={team?.description ?? ""} rows={2} />
-          </Field>
-          {!team && !lockedChapterId && chapters.length ? (
-            <Field name="chapterId" label="Chapter" optional hint="Chapter officers can manage teams under their chapter.">
+          {!team && forEvent ? (
+            <div className="-mt-2 flex flex-wrap gap-1.5">
+              {EVENT_TEAM_SUGGESTIONS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setName(s)}
+                  className={cn("h-7 rounded-[var(--radius-control)] border px-2.5 text-[12px] font-medium transition-colors duration-200", name === s ? "border-primary-text bg-primary-soft text-primary-text" : "border-line-strong text-ink-secondary hover:bg-hover hover:text-ink")}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {team ? (
+            <Field name="description" label="What this team does" optional>
+              <Textarea defaultValue={team.description ?? ""} rows={2} />
+            </Field>
+          ) : (
+            <details>
+              <summary className="cursor-pointer select-none font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-ink-muted">Description</summary>
+              <Field name="description" label="What this team does" optional className="mt-3">
+                <Textarea rows={2} />
+              </Field>
+            </details>
+          )}
+          {!team && !lockedChapterId && !forEvent && chapters.length ? (
+            <Field name="chapterId" label="Chapter" optional hint="The chapter's ExCom can manage teams under their chapter.">
               <Select defaultValue="">
                 <option value="">Branch-level team</option>
                 {chapters.map((c) => (
@@ -83,27 +124,29 @@ export function TeamDialog({
               </Select>
             </Field>
           ) : null}
-          <div>
-            <span className="mb-1.5 block text-[13px] font-semibold">Colour</span>
-            <input type="hidden" name="color" value={color} />
-            <div className="flex flex-wrap gap-1.5">
-              {CHIP_COLORS.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setColor(c)}
-                  aria-label={c}
-                  aria-pressed={color === c}
-                  className={cn("size-7 rounded-full transition-transform", chipClass(c), color === c ? "scale-110 ring-2 ring-ink ring-offset-2" : "hover:scale-105")}
-                />
-              ))}
+          {team ? (
+            <div>
+              <span className="mb-1.5 block font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-ink-secondary">Colour</span>
+              <input type="hidden" name="color" value={color} />
+              <div className="flex flex-wrap gap-1.5">
+                {CHIP_COLORS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setColor(c)}
+                    aria-label={c}
+                    aria-pressed={color === c}
+                    className={cn("size-7 rounded-[var(--radius-control)] transition-transform duration-200", chipClass(c), color === c ? "scale-110 ring-2 ring-ink ring-offset-2 ring-offset-surface" : "hover:scale-105")}
+                  />
+                ))}
+              </div>
             </div>
-          </div>
+          ) : null}
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <SubmitButton pendingText="Saving…">{team ? "Save" : "Create team"}</SubmitButton>
+            <SubmitButton pendingText="Saving…">{team ? "Save" : forEvent ? "Add team" : "Create team"}</SubmitButton>
           </DialogFooter>
         </ActionForm>
       </DialogContent>
@@ -120,7 +163,7 @@ export function AddMembersDialog({ teamId, people, existingIds, trigger }: { tea
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         {trigger ?? (
-          <Button variant="secondary" size="sm" pill>
+          <Button variant="secondary" size="sm">
             <UserPlus /> Add people
           </Button>
         )}
@@ -130,10 +173,10 @@ export function AddMembersDialog({ teamId, people, existingIds, trigger }: { tea
           <input type="hidden" name="teamId" value={teamId} />
           <FormError />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people" />
-          <div className="scrollbar-thin max-h-72 space-y-1 overflow-y-auto rounded-xl border border-line p-1.5">
+          <div className="scrollbar-thin max-h-72 space-y-1 overflow-y-auto rounded-[var(--radius-control)] border border-line-strong bg-canvas/60 p-1.5">
             {candidates.length ? (
               candidates.map((p) => (
-                <label key={p.id} className="flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 hover:bg-hover has-[:checked]:bg-primary-soft">
+                <label key={p.id} className="flex cursor-pointer items-center gap-3 rounded-[var(--radius-control)] px-2.5 py-2 transition-colors hover:bg-hover has-[:checked]:bg-primary-bg">
                   <Checkbox name="userId" value={p.id} />
                   <Avatar user={p} size="xs" />
                   <span className="min-w-0 flex-1">

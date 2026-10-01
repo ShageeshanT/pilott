@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { chapters, events, roleAssignments, tasks, teams, users, type Role, type Team } from "@/db/schema";
+import { eventChapterIds } from "@/lib/event-chapters";
 import { publicUserColumns, type PublicUser } from "./people";
 
 export type TeamMember = { user: PublicUser; role: Role; assignmentId: string };
@@ -68,8 +69,11 @@ export async function getTeam(branchId: string, teamId: string) {
     .innerJoin(users, eq(users.id, roleAssignments.userId))
     .where(and(eq(roleAssignments.scopeType, "team"), eq(roleAssignments.scopeId, teamId)))
     .orderBy(asc(users.firstName));
+  // A team under an event answers to every chapter organising that event (a collab has several).
+  const chapterIds = row.team.eventId ? await eventChapterIds(db, row.team.eventId) : row.team.chapterId ? [row.team.chapterId] : [];
   return {
     ...row,
+    chapterIds,
     members: members.sort((a, b) => (a.role === "lead" ? -1 : b.role === "lead" ? 1 : 0)),
   };
 }

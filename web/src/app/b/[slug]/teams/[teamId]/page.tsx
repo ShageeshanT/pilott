@@ -17,7 +17,7 @@ import { TaskDialog } from "@/components/features/task-dialog";
 import { AddMembersDialog, TeamDialog } from "@/components/features/team-dialogs";
 import { getBranchContext } from "@/lib/branch-context";
 import type { ChipColor } from "@/lib/constants";
-import { canEditTask, canManageBranch, canManageTeam, isChapterManager, isTeamMember } from "@/lib/permissions";
+import { canEditTask, canManageBranch, canManageTeam, isChapterExcom, isEventExcom, isTeamMember } from "@/lib/permissions";
 import { cn, fullName } from "@/lib/utils";
 
 export default async function TeamPage({ params }: PageProps<"/b/[slug]/teams/[teamId]">) {
@@ -26,9 +26,10 @@ export default async function TeamPage({ params }: PageProps<"/b/[slug]/teams/[t
   const { branch, base, user } = ctx;
   const data = await getTeam(branch.id, teamId);
   if (!data) notFound();
-  const { team, members, eventTitle, eventId, chapterName, chapterSlug } = data;
-  const canManage = canManageTeam(user, team);
-  const canDelete = team.kind === "standing" && (canManageBranch(user, branch.id) || (team.chapterId ? isChapterManager(user, team.chapterId) : false));
+  const { team, members, eventTitle, eventId, chapterName, chapterSlug, chapterIds } = data;
+  const canManage = canManageTeam(user, { ...team, chapterIds });
+  // Leads run the team but do not dissolve it; that is for the ExCom above it (or the event committee for event teams).
+  const canDelete = canManageBranch(user, branch.id) || chapterIds.some((id) => isChapterExcom(user, id)) || (team.eventId ? isEventExcom(user, team.eventId) : false);
   const [tasks, options] = await Promise.all([listTasks(branch.id, { teamId: team.id, status: "all" }), branchOptions(branch.id)]);
   const canAddTasks = canManage || isTeamMember(user, team.id) || ctx.canContribute;
   const boardRows = tasks.map((r) => ({ ...r, editable: canEditTask(user, r.task, r.eventLeadId) }));
@@ -49,11 +50,11 @@ export default async function TeamPage({ params }: PageProps<"/b/[slug]/teams/[t
             {team.name}
           </span>
         }
-        description={team.description ?? (eventTitle ? `Organizing committee for ${eventTitle}` : undefined)}
+        description={team.description ?? (eventTitle ? `Team for ${eventTitle}` : undefined)}
         actions={
           <>
             {eventId ? (
-              <ButtonLink href={`${base}/events/${eventId}`} variant="outline" pill>
+              <ButtonLink href={`${base}/events/${eventId}`} variant="outline">
                 <CalendarDays /> Open event
               </ButtonLink>
             ) : null}
@@ -65,7 +66,7 @@ export default async function TeamPage({ params }: PageProps<"/b/[slug]/teams/[t
                 people={options.people}
                 team={team}
                 trigger={
-                  <Button variant="outline" pill>
+                  <Button variant="outline">
                     <Pencil /> Edit
                   </Button>
                 }
@@ -125,7 +126,7 @@ export default async function TeamPage({ params }: PageProps<"/b/[slug]/teams/[t
                   options={options}
                   defaults={{ teamId: team.id, eventId }}
                   trigger={
-                    <Button size="sm" pill>
+                    <Button size="sm">
                       <Plus /> Add task
                     </Button>
                   }

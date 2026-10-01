@@ -1,14 +1,17 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, UserPlus, UsersRound } from "lucide-react";
+import { UserPlus, UsersRound } from "lucide-react";
 import { updateChapter } from "@/actions/chapters";
 import { getChapter } from "@/data/chapters";
 import { branchPeopleOptions } from "@/data/people";
 import { ActionForm, FormError } from "@/components/ui/action-form";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, chipClass } from "@/components/ui/badge";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { ApproveEventButton } from "@/components/features/approve-event-button";
+import { QuickEventDialog } from "@/components/features/quick-event-dialog";
+import { ReportEventDialog } from "@/components/features/report-event-dialog";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
@@ -45,7 +48,9 @@ export default async function ChapterPage({ params }: PageProps<"/b/[slug]/chapt
         title={
           logo ? (
             <>
-              <img src={logo.src} alt="" aria-hidden className="h-14 w-auto max-w-[320px] object-contain" />
+              <span className="inline-flex rounded-[var(--radius-control)] bg-plate px-3.5 py-2.5 align-top">
+                <img src={logo.src} alt="" aria-hidden className="h-12 w-auto max-w-[300px] object-contain" />
+              </span>
               <span className="sr-only">{catalog.name}</span>
             </>
           ) : (
@@ -61,8 +66,8 @@ export default async function ChapterPage({ params }: PageProps<"/b/[slug]/chapt
               chapterId={chapter.id}
               people={people}
               trigger={
-                <Button variant="gradient" pill>
-                  <UserPlus /> Appoint officer
+                <Button variant="gradient">
+                  <UserPlus /> Appoint to ExCom
                 </Button>
               }
             />
@@ -72,7 +77,7 @@ export default async function ChapterPage({ params }: PageProps<"/b/[slug]/chapt
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2 animate-fade-up">
-          <CardHeader title="Officers" />
+          <CardHeader title="Chapter ExCom" description="The committee that runs this chapter." />
           <CardContent className="space-y-1 pt-0">
             {officers.length ? (
               officers.map(({ role, user: u }) => (
@@ -84,12 +89,12 @@ export default async function ChapterPage({ params }: PageProps<"/b/[slug]/chapt
                     </Link>
                     <div className="truncate text-xs text-ink-muted">{u.headline ?? u.email}</div>
                   </div>
-                  <Badge color="purple">{role.positionTitle ?? "Officer"}</Badge>
-                  {canManage ? <RemoveRoleButton assignmentId={role.id} label="Remove officer" confirm={`Remove ${fullName(u)} as ${role.positionTitle ?? "officer"}?`} /> : null}
+                  <Badge color="purple">{role.positionTitle ?? "ExCom"}</Badge>
+                  {canManage ? <RemoveRoleButton assignmentId={role.id} label="Remove from ExCom" confirm={`Remove ${fullName(u)} as ${role.positionTitle ?? "ExCom member"}?`} /> : null}
                 </div>
               ))
             ) : (
-              <p className="px-2 py-4 text-sm text-ink-secondary">No officers appointed yet.</p>
+              <p className="px-2 py-4 text-sm text-ink-secondary">No ExCom seats yet.{canManage ? " Appoint the Chair first." : ""}</p>
             )}
           </CardContent>
         </Card>
@@ -107,7 +112,7 @@ export default async function ChapterPage({ params }: PageProps<"/b/[slug]/chapt
                     people={people}
                     lockedChapterId={chapter.id}
                     trigger={
-                      <Button variant="secondary" size="sm" pill>
+                      <Button variant="secondary" size="sm">
                         <UsersRound /> New
                       </Button>
                     }
@@ -119,7 +124,7 @@ export default async function ChapterPage({ params }: PageProps<"/b/[slug]/chapt
               {teams.length ? (
                 teams.map((t) => (
                   <Link key={t.id} href={`${base}/teams/${t.id}`} className="flex items-center gap-2.5 rounded-xl border border-line px-3 py-2.5 text-sm transition-colors hover:bg-hover">
-                    <span className={cn("size-2.5 rounded-full ring-2 ring-surface", chipClass(t.color as ChipColor))} />
+                    <span className={cn("size-2 shrink-0", chipClass(t.color as ChipColor), "bg-current")} />
                     <span className="truncate font-semibold">{t.name}</span>
                     {t.kind === "event" ? (
                       <Badge size="xs" className="ml-auto">
@@ -138,27 +143,28 @@ export default async function ChapterPage({ params }: PageProps<"/b/[slug]/chapt
             <CardHeader
               title="Events"
               actions={
-                ctx.canContribute ? (
-                  <ButtonLink href={`${base}/events/new`} variant="secondary" size="sm" pill>
-                    <CalendarDays /> New
-                  </ButtonLink>
-                ) : null
+                ctx.canPropose ? <QuickEventDialog branchId={branch.id} branchSlug={branch.slug} chapterId={chapter.id} appearance="chapter" label="New" /> : null
               }
             />
             <CardContent className="space-y-2 pt-0">
               {events.length ? (
                 events.map((e) => (
-                  <Link key={e.id} href={`${base}/events/${e.id}`} className="flex items-center gap-2 rounded-xl border border-line px-3 py-2.5 text-sm transition-colors hover:bg-hover">
-                    <span className="min-w-0 flex-1">
+                  <div key={e.id} className="flex items-center gap-2 rounded-xl border border-line px-3 py-2.5 text-sm">
+                    <Link href={`${base}/events/${e.id}`} className="min-w-0 flex-1 hover:text-primary-text">
                       <span className="block truncate font-semibold">{e.title}</span>
                       <span className="block text-xs text-ink-muted">
                         {EVENT_TYPE_LABELS[e.type]} · {formatDate(e.startsAt)}
                       </span>
-                    </span>
-                    <Badge color={EVENT_STATUS_COLORS[e.status]} size="xs">
-                      {EVENT_STATUS_LABELS[e.status]}
-                    </Badge>
-                  </Link>
+                    </Link>
+                    {canManage && e.status === "proposed" ? <ApproveEventButton eventId={e.id} /> : null}
+                    {canManage && e.status === "completed" ? (
+                      <ReportEventDialog event={{ id: e.id, title: e.title, attendeeCount: null, guestCount: null, budgetActual: null, reportNotes: null, reportSubmittedAt: null }} />
+                    ) : (
+                      <Badge color={EVENT_STATUS_COLORS[e.status]} size="xs">
+                        {EVENT_STATUS_LABELS[e.status]}
+                      </Badge>
+                    )}
+                  </div>
                 ))
               ) : (
                 <p className="text-sm text-ink-secondary">No events yet.</p>

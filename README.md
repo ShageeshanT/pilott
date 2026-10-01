@@ -35,8 +35,8 @@ Built for the **IEEE Student Branch of SLIIT**, Malabe.
 | | |
 |---|---|
 | **Verified membership** | The branch uploads the weekly SAMIEEE export (Excel or CSV). New members sign up with their IEEE email and a username, confirm the address with a 6-digit code, and are matched to the roster by that email, so the branch always knows who is a member and who has paid. |
-| **Chapters and teams** | Society chapters and affinity groups, standing teams for the year, and an organizing committee created automatically with every event. |
-| **Events and tasks** | Anyone can propose an event. Officers approve it, the OC plans it on a three-column board, and the post-event report goes to the Section from inside the app. |
+| **Chapters and teams** | Society chapters and affinity groups, each with its own ExCom, standing teams for the year, and an organizing committee plus teams for every event. |
+| **Events and tasks** | Anyone can propose an event. The ExCom approves it, the committee (Chair, Vice Chair, team leads) plans it on a three-column board, and the post-event report goes to the Section from inside the app. |
 
 ---
 
@@ -70,7 +70,7 @@ embedded Postgres (PGlite) stored in `web/.data/`.
 On the first boot Pilott creates the database, runs the migrations and seeds:
 
 - the IEEE society / affinity-group catalog,
-- the admin account from `.env`, who also becomes **Chair** of the branch,
+- the **Student Branch account** from `.env` (the branch's own account, at the top of the hierarchy),
 - the **IEEE Student Branch of SLIIT** workspace at `/b/sliit`,
 - with `SEED_DEMO=true`, a few sample volunteers, teams, events and tasks so the
   workspace is not empty. They are labelled as samples and can be deleted from inside
@@ -83,15 +83,80 @@ Delete `web/.data/` to start again from scratch.
 | Variable | What it does |
 |---|---|
 | `DATABASE_URL` | Leave empty for the embedded Postgres. Set it to a Postgres or Supabase URL to use a real database — the same migrations run automatically. |
-| `OWNER_EMAIL` / `OWNER_PASSWORD` | The platform admin created on first boot. The password is never reset afterwards. |
-| `OWNER_FIRST_NAME` / `OWNER_LAST_NAME` | Name on that account. |
+| `OWNER_EMAIL` / `OWNER_PASSWORD` | The Student Branch account created on first boot (for SLIIT: `sliit.ieee@gmail.com`). The password is never reset afterwards; any other account flagged as owner is demoted on boot. |
+| `OWNER_FIRST_NAME` / `OWNER_LAST_NAME` / `OWNER_HANDLE` | Name and @handle on that account. |
 | `SEED_DEMO` | `true` adds sample teams, events and tasks. |
+| `EMAIL_CODES` | `on` asks new members for a 6-digit code sent to their email before anything opens. Off by default: accounts are confirmed at sign-up. |
 | `SMTP_URL` | Mail server for sign-up codes, e.g. `smtps://branch%40gmail.com:app-password@smtp.gmail.com:465` (Gmail needs an [app password](https://myaccount.google.com/apppasswords)). |
 | `RESEND_API_KEY` | Alternative to SMTP: send through [Resend](https://resend.com). |
 | `MAIL_FROM` | Sender shown on the emails, e.g. `Pilott <no-reply@yourdomain>`. |
 
-Without `SMTP_URL` or `RESEND_API_KEY` nothing is emailed: the code is printed in the server
+With `EMAIL_CODES=on` but without `SMTP_URL` or `RESEND_API_KEY` nothing is emailed: the code is printed in the server
 log, and in local development it is also shown on the confirmation page.
+
+### Deploy on Railway
+
+The app deploys from this repository as one service plus a Railway Postgres database.
+`web/railway.json` sets the start command, a health check at `/api/health` (the first call
+runs the migrations and the first-boot setup) and restart-on-failure.
+
+1. **New project → Deploy from GitHub repo** → pick this repository.
+2. In the service's **Settings**: *Root Directory* `/web`, *Railway Config File* `/web/railway.json`
+   (the config file path does not follow the root directory).
+3. **+ New → Database → PostgreSQL** in the same project.
+4. In the service's **Variables**:
+
+   | Variable | Value |
+   |---|---|
+   | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
+   | `OWNER_EMAIL` | `sliit.ieee@gmail.com` |
+   | `OWNER_PASSWORD` | a strong password, 8+ characters (the first boot refuses the placeholder) |
+   | `OWNER_FIRST_NAME` / `OWNER_LAST_NAME` / `OWNER_HANDLE` | `IEEE SB` / `SLIIT` / `sliit-ieee` |
+   | `SEED_DEMO` | `false` (the sample accounts share a published password) |
+   To turn on sign-up codes later, add `EMAIL_CODES=on`, `RESEND_API_KEY` (from
+   [resend.com](https://resend.com), with a verified sending domain) and `MAIL_FROM`. Railway
+   blocks outbound SMTP on the Free, Trial and Hobby plans, so `SMTP_URL` only works on Pro.
+5. **Settings → Networking → Generate Domain** (or add a custom domain), then deploy.
+6. Sign in with `OWNER_EMAIL` and import the roster at **Admin console → Imports**
+   (the roster file is not in the repository, so it is not seeded on Railway).
+
+Without GitHub, deploy straight from your machine: `cd web && railway up`. That upload skips
+`.env` and `.data/` (see `web/.railwayignore`) but does include `web/data/sliit-roster.csv`
+when it exists, so the roster seeds on the first boot.
+
+On Railway the app refuses to start without `DATABASE_URL`, because the container's disk is
+wiped on every deploy and the embedded database would lose everything.
+
+### Deploy on Vercel (free Hobby plan)
+
+Vercel runs the app as serverless functions, which have no disk, so the embedded database
+cannot be used there: it needs a hosted Postgres. Neon's free plan from Vercel's **Storage**
+tab is the simplest, because it adds `DATABASE_URL` to the project by itself.
+
+`web/vercel.json` sets the build command to `npm run build:vercel`. That runs
+`scripts/setup-db.ts` first (migrations, the Student Branch account, the SLIIT branch, the
+roster) and then `next build`, so the functions never repeat that work when they start.
+Functions run in Singapore (`sin1`); create the database in the same region.
+
+```bash
+cd web
+vercel login
+vercel link                      # creates the project; the root directory is this folder
+vercel integration add neon      # or Storage → Create Database → Neon in the dashboard
+vercel env add OWNER_EMAIL production
+vercel env add OWNER_PASSWORD production   # 8+ characters; the first build refuses the placeholder
+vercel env add SEED_DEMO production        # false
+vercel deploy --prod
+```
+
+`OWNER_FIRST_NAME`, `OWNER_LAST_NAME`, `OWNER_HANDLE`, `EMAIL_CODES`, `RESEND_API_KEY` and
+`MAIL_FROM` work as above. A deploy from your machine skips `.env` and `.data/`
+(see `web/.vercelignore`) but includes `web/data/sliit-roster.csv` when it exists, so the first
+build seeds the roster. A deploy from GitHub (import the repository, *Root Directory* `web`)
+does not have that file; import the roster at **Admin console → Imports** instead.
+
+Two limits to know about: Vercel caps a request body at 4.5 MB, so a roster file larger than
+that has to be split, and the Hobby plan is for personal, non-commercial use.
 
 ---
 
@@ -101,8 +166,9 @@ log, and in local development it is also shown on the confirmation page.
 
 1. **Sign up** with first name, last name, the email on your IEEE account, a username (checked
    live, with a green tick when it is free) and a password.
-2. **Confirm the email** with the 6-digit code we send. Until then the account can't open
-   anything else. Codes last 15 minutes, allow 5 tries, and can be resent every 45 seconds.
+2. **Confirm the email** (only with `EMAIL_CODES=on`) with the 6-digit code we send. Until then
+   the account can't open anything else. Codes last 15 minutes, allow 5 tries, and can be resent
+   every 45 seconds.
 3. **Welcome step**: if the email is on the roster you are verified straight away; otherwise add
    your IEEE member number. A number only links when the roster has it under the same email,
    so nobody can claim someone else's membership. Then a photo and your handles, all optional.
@@ -130,17 +196,27 @@ profile photo.
 
 ---
 
-## Roles
+## Hierarchy and roles
 
-Everyone sees only what their role needs. A volunteer never has to look at an admin screen.
+```
+Student Branch account (sliit.ieee@gmail.com)
+└─ SB ExCom · Chair, Vice Chair, Secretary, Treasurer, …
+   ├─ Standing teams · lead + members
+   └─ Chapters (CS, RAS, WIE, …) · each with its own ExCom
+      └─ Events · organizing committee (Chair, Vice Chair, …) + teams (lead + members)
+         └─ Tasks
+```
+
+Everyone sees only what their level needs. A volunteer never has to look at an admin screen.
 
 | Role | Sees |
 |---|---|
-| **Volunteer** | Home, Events, Tasks, Teams, People |
-| **Team lead** | …plus the team board and team membership |
-| **Chapter officer** | …plus chapter approvals, teams and officers |
-| **ExCom** (branch admin) | …plus the roster, chapter selection and branch settings |
-| **Platform admin** | The admin console: roster imports, IEEE registry, branch registration |
+| **Volunteer** | Home, Events (and proposing one), Tasks, Teams, People |
+| **Team member / lead** | …plus the team board; leads also add and remove members |
+| **Event committee** (Chair, Vice Chair, …) | …plus running the event: its committee, teams, board and report |
+| **Chapter ExCom** | …plus chapter approvals, the chapter committee and its teams |
+| **SB ExCom** | …plus the roster, chapter selection, appointments and branch settings |
+| **Student Branch account** | Everything, plus the admin console: roster imports, IEEE registry, branch registration, deleting accounts |
 
 Permission logic lives in [`web/src/lib/permissions.ts`](web/src/lib/permissions.ts).
 

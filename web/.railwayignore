@@ -1,0 +1,8 @@
+# Never upload local secrets, the local database or build output with `railway up`.
+.env
+.env.local
+.env.*.local
+.data/
+.next/
+node_modules/
+*.tsbuildinfo

@@ -1,4 +1,5 @@
-import type { EventStatus, EventType, MembershipStatus, Role, TaskPriority, TaskStatus } from "@/db/schema";
+import type { EventStatus, EventType, MembershipStatus, Role, ScopeType, TaskPriority, TaskStatus } from "@/db/schema";
+import { chapterShort } from "./utils";
 
 export const CHIP_COLORS = [
   "sky",
@@ -22,24 +23,60 @@ export const CHIP_COLORS = [
 ] as const;
 export type ChipColor = (typeof CHIP_COLORS)[number];
 
-export const ROLE_LABELS: Record<Role, string> = {
-  owner: "Owner",
-  admin: "ExCom",
-  manager: "Chapter officer",
+/**
+ * A role row means different things at different levels, so labels key on (scope, role):
+ * the Student Branch account (owner) → SB ExCom → chapter ExCom → event committee → team lead / member → volunteer.
+ */
+export type RoleKey = "owner" | "sb_excom" | "chapter_excom" | "event_excom" | "lead" | "member" | "volunteer";
+
+export function roleKey(r: { scopeType: ScopeType; role: Role }): RoleKey {
+  if (r.role === "owner") return "owner";
+  if (r.role === "excom") return r.scopeType === "branch" ? "sb_excom" : r.scopeType === "chapter" ? "chapter_excom" : "event_excom";
+  return r.role;
+}
+
+export const ROLE_LABELS: Record<RoleKey, string> = {
+  owner: "Student Branch",
+  sb_excom: "SB ExCom",
+  chapter_excom: "Chapter ExCom",
+  event_excom: "Event committee",
   lead: "Team lead",
   member: "Team member",
   volunteer: "Volunteer",
 };
 
-export const ROLE_COLORS: Record<Role, ChipColor> = {
+export const ROLE_COLORS: Record<RoleKey, ChipColor> = {
   owner: "magenta",
-  admin: "indigo",
-  manager: "purple",
+  sb_excom: "indigo",
+  chapter_excom: "purple",
+  event_excom: "orange",
   lead: "cyan",
   member: "mint",
   volunteer: "zinc",
 };
 
+/** One short line for a role row, e.g. "Chair · SB", "Secretary · IEEE CS", "Vice Chair · Intro to ROS 2", "Publicity lead". */
+export function describeRole(r: { scopeType: ScopeType; role: Role; positionTitle: string | null; scopeName: string | null }) {
+  const key = roleKey(r);
+  switch (key) {
+    case "owner":
+      return "Student Branch account";
+    case "sb_excom":
+      return `${r.positionTitle ?? "ExCom"} · SB`;
+    case "chapter_excom":
+      return `${r.positionTitle ?? "ExCom"}${r.scopeName ? ` · ${chapterShort(r.scopeName)}` : ""}`;
+    case "event_excom":
+      return `${r.positionTitle ?? "Committee"}${r.scopeName ? ` · ${r.scopeName}` : ""}`;
+    case "lead":
+      return r.scopeName ? `${r.scopeName} lead` : "Team lead";
+    case "member":
+      return r.scopeName ?? "Team member";
+    default:
+      return "Volunteer";
+  }
+}
+
+/** Seats on the Student Branch executive committee. */
 export const BRANCH_POSITIONS = [
   "Chair",
   "Vice Chair",
@@ -56,6 +93,7 @@ export const BRANCH_POSITIONS = [
   "Executive Committee Member",
 ] as const;
 
+/** Seats on a chapter or affinity group executive committee. */
 export const CHAPTER_POSITIONS = [
   "Chair",
   "Vice Chair",
@@ -67,6 +105,12 @@ export const CHAPTER_POSITIONS = [
   "Chapter Advisor",
   "Committee Member",
 ] as const;
+
+/** Seats on an event's organizing committee. Team leads and members live on the event's teams instead. */
+export const EVENT_POSITIONS = ["Chair", "Vice Chair", "Secretary", "Treasurer", "Committee Member"] as const;
+
+/** Typical teams under an event, offered as quick picks when the committee sets up its teams. */
+export const EVENT_TEAM_SUGGESTIONS = ["Program", "Publicity", "Logistics", "Finance", "Design", "Content", "Registration", "Industry Relations", "Hospitality"] as const;
 
 export const EVENT_TYPE_LABELS: Record<EventType, string> = {
   technical_session: "Technical session",

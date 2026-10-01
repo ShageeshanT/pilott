@@ -31,7 +31,7 @@ export default async function OwnerBranchPage(props: PageProps<"/owner/branches/
       .select({ role: roleAssignments, user: publicUserColumns })
       .from(roleAssignments)
       .innerJoin(users, eq(users.id, roleAssignments.userId))
-      .where(and(eq(roleAssignments.scopeType, "branch"), eq(roleAssignments.scopeId, branch.id), eq(roleAssignments.role, "admin"))),
+      .where(and(eq(roleAssignments.scopeType, "branch"), eq(roleAssignments.scopeId, branch.id), eq(roleAssignments.role, "excom"))),
   ]);
 
   return (
@@ -42,10 +42,10 @@ export default async function OwnerBranchPage(props: PageProps<"/owner/branches/
         description={[branch.university, branch.ieeeCode].filter(Boolean).join(" · ") || "No university or IEEE code set yet."}
         actions={
           <>
-            <ButtonLink href={`/b/${branch.slug}/settings`} variant="outline" pill>
+            <ButtonLink href={`/b/${branch.slug}/settings`} variant="outline">
               Settings
             </ButtonLink>
-            <ButtonLink href={`/b/${branch.slug}`} variant="gradient" pill>
+            <ButtonLink href={`/b/${branch.slug}`} variant="gradient">
               Open workspace <ExternalLink />
             </ButtonLink>
           </>
@@ -61,7 +61,7 @@ export default async function OwnerBranchPage(props: PageProps<"/owner/branches/
 
       <div className="mt-6 grid gap-4 lg:grid-cols-5">
         <Card className="lg:col-span-3 animate-fade-up">
-          <CardHeader title="ExCom / admins" description="Admins manage chapters, officers, teams and events for this branch." />
+          <CardHeader title="SB ExCom" description="The Student Branch executive committee manages chapters, teams, events and people." />
           <CardContent className="space-y-1 pt-0">
             {admins.length ? (
               admins.map(({ role, user }) => (
@@ -74,19 +74,19 @@ export default async function OwnerBranchPage(props: PageProps<"/owner/branches/
                     <div className="truncate text-xs text-ink-muted">{user.email}</div>
                   </div>
                   {role.positionTitle ? <Badge color="indigo">{role.positionTitle}</Badge> : null}
-                  <ConfirmButton action={removeBranchAdmin} payload={{ branchId: branch.id, userId: user.id }} confirm={`Remove admin access from ${fullName(user)}? They stay in the branch as a volunteer.`} variant="ghost" size="icon-sm" aria-label="Remove admin">
+                  <ConfirmButton action={removeBranchAdmin} payload={{ branchId: branch.id, userId: user.id }} confirm={`Remove ${fullName(user)} from the ExCom? They stay in the branch as a volunteer.`} variant="ghost" size="icon-sm" aria-label="Remove seat">
                     <Trash2 />
                   </ConfirmButton>
                 </div>
               ))
             ) : (
-              <p className="px-2 py-4 text-sm text-ink-secondary">No admins yet. Add one on the right.</p>
+              <p className="px-2 py-4 text-sm text-ink-secondary">No ExCom yet. Add the Chair on the right.</p>
             )}
           </CardContent>
         </Card>
 
         <Card className="lg:col-span-2 animate-fade-up stagger-1">
-          <CardHeader title="Add an admin" />
+          <CardHeader title="Add to the SB ExCom" description="An existing account by email, or a new one with a temporary password." />
           <ActionForm action={addBranchAdmin} resetOnSuccess>
             <input type="hidden" name="branchId" value={branch.id} />
             <CardContent className="space-y-4 pt-0">
@@ -117,7 +117,7 @@ export default async function OwnerBranchPage(props: PageProps<"/owner/branches/
               </Field>
             </CardContent>
             <CardFooter>
-              <SubmitButton pendingText="Adding…">Add admin</SubmitButton>
+              <SubmitButton pendingText="Adding…">Add to ExCom</SubmitButton>
             </CardFooter>
           </ActionForm>
         </Card>
@@ -126,7 +126,7 @@ export default async function OwnerBranchPage(props: PageProps<"/owner/branches/
       <Card className="mt-6 border-danger-bg animate-fade-up stagger-2">
         <CardHeader title="Danger zone" description="Deleting a branch removes its chapters, teams, events and tasks. Accounts and roster rows are kept." />
         <CardContent className="pt-0">
-          <ConfirmButton action={deleteBranch} payload={{ branchId: branch.id }} confirm={`Delete "${branch.name}" and all of its data? This cannot be undone.`} variant="danger" pill>
+          <ConfirmButton action={deleteBranch} payload={{ branchId: branch.id }} confirm={`Delete "${branch.name}" and all of its data? This cannot be undone.`} variant="danger">
             <Trash2 /> Delete branch
           </ConfirmButton>
         </CardContent>

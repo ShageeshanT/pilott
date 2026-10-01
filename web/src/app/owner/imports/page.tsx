@@ -47,7 +47,7 @@ export default async function ImportsPage() {
               </Field>
             </CardContent>
             <CardFooter>
-              <SubmitButton pendingText="Uploading…" variant="gradient" pill>
+              <SubmitButton pendingText="Uploading…" variant="gradient">
                 <Upload /> Upload and review
               </SubmitButton>
             </CardFooter>

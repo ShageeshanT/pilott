@@ -97,25 +97,25 @@ export function AvatarUpload({ user, size = "2xl", className }: { user: AvatarUs
         aria-label={shown.avatarUrl ? "Change photo" : "Add a photo"}
       >
         <Avatar user={shown} size={size} />
-        <span className="absolute inset-0 flex items-center justify-center rounded-full bg-ink/45 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+        <span className="absolute inset-0 flex items-center justify-center rounded-full bg-scrim/60 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
           {pending ? <Loader2 className="size-6 animate-spin" /> : <Camera className="size-6" />}
         </span>
         {pending ? (
-          <span className="absolute inset-0 flex items-center justify-center rounded-full bg-ink/35 text-white">
+          <span className="absolute inset-0 flex items-center justify-center rounded-full bg-scrim/55 text-white">
             <Loader2 className="size-6 animate-spin" />
           </span>
         ) : null}
-        <span className="absolute bottom-0.5 right-0.5 flex size-7 items-center justify-center rounded-full border-2 border-surface bg-primary text-white shadow-sm">
+        <span className="absolute bottom-0.5 right-0.5 flex size-7 items-center justify-center rounded-full border-2 border-surface bg-primary text-white">
           <Camera className="size-3.5" />
         </span>
       </button>
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/*" className="sr-only" onChange={onPick} tabIndex={-1} />
-      <div className="flex items-center gap-3 text-[12px] font-semibold">
-        <button type="button" onClick={() => input.current?.click()} disabled={pending} className="text-primary-text hover:underline">
+      <div className="flex items-center gap-3 font-mono text-[10.5px] font-medium uppercase tracking-[0.08em]">
+        <button type="button" onClick={() => input.current?.click()} disabled={pending} className="uppercase tracking-[0.08em] text-primary-text underline-offset-4 hover:underline">
           {shown.avatarUrl ? "Change photo" : "Add a photo"}
         </button>
         {shown.avatarUrl && !pending ? (
-          <button type="button" onClick={onRemove} className="text-ink-muted hover:text-danger-dark">
+          <button type="button" onClick={onRemove} className="uppercase tracking-[0.08em] text-ink-muted transition-colors hover:text-danger-dark">
             Remove
           </button>
         ) : null}

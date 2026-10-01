@@ -10,11 +10,15 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge, chipClass } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { StatCard } from "@/components/ui/page-header";
+import { DateTile } from "@/components/ui/date-tile";
+import { PageHeader, StatCard } from "@/components/ui/page-header";
+import { ApproveEventButton } from "@/components/features/approve-event-button";
+import { QuickEventDialog } from "@/components/features/quick-event-dialog";
+import { ReportEventDialog } from "@/components/features/report-event-dialog";
 import { TaskCard } from "@/components/features/task-card";
 import { getBranchContext } from "@/lib/branch-context";
 import { EVENT_STATUS_COLORS, EVENT_STATUS_LABELS, EVENT_TYPE_LABELS, type ChipColor } from "@/lib/constants";
-import { canEditTask, isTeamMember } from "@/lib/permissions";
+import { canApproveEvent, canEditTask, canManageEvent, isTeamMember } from "@/lib/permissions";
 import { chapterShort, cn, formatDate, formatRelative, fullName, pluralize } from "@/lib/utils";
 
 function greeting() {
@@ -29,37 +33,34 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
   const ctx = await getBranchContext(slug);
   const { branch, user, base } = ctx;
 
-  const [stats, upcoming, proposed, myTasks, activity, options, teams] = await Promise.all([
+  const [stats, upcoming, proposed, completed, myTasks, activity, options, teams] = await Promise.all([
     ctx.isManager ? branchStats(branch.id) : null,
     upcomingEvents(branch.id, 4),
     ctx.isManager ? listEvents(branch.id, { status: "proposed" }) : Promise.resolve([]),
+    listEvents(branch.id, { status: "completed" }),
     listTasks(branch.id, { status: "open", assigneeId: user.id }),
     recentActivity(branch.id, 7),
     branchOptions(branch.id),
     listTeams(branch.id),
   ]);
+  const toReport = completed.filter((row) => canManageEvent(user, { ...row.event, chapterIds: row.chapterIds }));
   const myTeams = teams.filter((t) => isTeamMember(user, t.team.id));
   const paidPct = stats && stats.roster.total ? Math.round((stats.roster.paid / stats.roster.total) * 100) : 0;
 
   return (
     <>
-
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3 animate-fade-up">
-        <div>
-          <div className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-primary-text">{formatDate(new Date(), "EEEE, d MMMM")}</div>
-          <h1 className="mt-0.5">
-            {greeting()}, {user.firstName}
-          </h1>
-        </div>
-        {ctx.canContribute ? (
-          <ButtonLink href={`${base}/events/new`} variant="gradient" pill>
-            <CalendarDays /> Propose an event
-          </ButtonLink>
-        ) : null}
-      </div>
+      <PageHeader
+        eyebrow={formatDate(new Date(), "EEEE, d MMMM")}
+        title={
+          <>
+            {greeting()}, <em className="brand-text pr-1 font-normal italic">{user.firstName}</em>
+          </>
+        }
+        actions={ctx.canPropose ? <QuickEventDialog branchId={branch.id} branchSlug={branch.slug} appearance="header" /> : null}
+      />
 
       {stats ? (
-        <div className="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
           <StatCard label="IEEE members" value={stats.roster.total} hint={`${paidPct}% paid · ${stats.roster.unpaid} unpaid`} icon={<ShieldCheck />} tone="primary" href={`${base}/members?tab=registry`} className="stagger-0" />
           <StatCard label="People signed up" value={stats.accounts.total} hint={`${stats.accounts.verified} verified`} icon={<Users />} tone="cyan" href={`${base}/members`} className="stagger-1" />
           <StatCard label="Upcoming events" value={stats.upcomingEvents} hint={stats.proposedEvents ? `${stats.proposedEvents} to approve` : undefined} icon={<CalendarDays />} tone="accent" href={`${base}/events`} className="stagger-2" />
@@ -70,23 +71,39 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           {proposed.length ? (
-            <Card className="border-accent-bg animate-fade-up">
+            <Card className="border-accent/35 animate-fade-up">
               <CardHeader title="To approve" icon={<Sparkles />} />
               <CardContent className="space-y-2 pt-0">
-                {proposed.map(({ event, lead }) => (
-                  <Link key={event.id} href={`${base}/events/${event.id}`} className="flex items-center gap-3 rounded-xl border border-line px-4 py-3 transition-colors hover:bg-hover">
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-semibold">{event.title}</div>
-                      <div className="text-xs text-ink-muted">
-                        {EVENT_TYPE_LABELS[event.type]}
-                        {lead ? ` · proposed by ${fullName(lead)}` : ""}
-                      </div>
+                {proposed.map(({ event, lead, chapterIds }) => {
+                  const approvable = canApproveEvent(user, { branchId: event.branchId, chapterId: event.chapterId, chapterIds });
+                  return (
+                    <div key={event.id} className="flex items-center gap-3 rounded-[var(--radius-control)] border border-line bg-raised/40 px-4 py-3">
+                      <Link href={`${base}/events/${event.id}`} className="min-w-0 flex-1 hover:text-primary-text">
+                        <div className="truncate text-sm font-semibold">{event.title}</div>
+                        <div className="text-xs text-ink-muted">
+                          {EVENT_TYPE_LABELS[event.type]}
+                          {lead ? ` · proposed by ${fullName(lead)}` : ""}
+                        </div>
+                      </Link>
+                      {approvable ? <ApproveEventButton eventId={event.id} size="sm" /> : <ArrowRight className="size-4 text-ink-muted" />}
                     </div>
-                    <Badge color="amber" dot>
-                      Proposed
-                    </Badge>
-                    <ArrowRight className="size-4 text-ink-muted" />
-                  </Link>
+                  );
+                })}
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {toReport.length ? (
+            <Card className="animate-fade-up">
+              <CardHeader title="Needs a report" icon={<ClipboardList />} />
+              <CardContent className="space-y-2 pt-0">
+                {toReport.slice(0, 4).map(({ event }) => (
+                  <div key={event.id} className="flex items-center gap-3 rounded-[var(--radius-control)] border border-line bg-raised/40 px-4 py-3">
+                    <Link href={`${base}/events/${event.id}`} className="min-w-0 flex-1 truncate text-sm font-semibold hover:text-primary-text">
+                      {event.title}
+                    </Link>
+                    <ReportEventDialog event={event} size="sm" />
+                  </div>
                 ))}
               </CardContent>
             </Card>
@@ -104,17 +121,14 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
             <CardContent className="pt-0">
               {upcoming.length ? (
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {upcoming.map(({ event, lead, chapterName }) => (
-                    <Link key={event.id} href={`${base}/events/${event.id}`} className="card-hover flex gap-3 rounded-xl border border-line bg-surface p-3.5">
-                      <div className={cn("flex w-12 shrink-0 flex-col items-center rounded-xl py-1.5", event.status === "scheduled" ? "brand-gradient-cool text-white" : "bg-primary-bg text-primary-text")}>
-                        <span className="text-[10px] font-bold uppercase leading-none">{event.startsAt ? formatDate(event.startsAt, "MMM") : "TBD"}</span>
-                        <span className="font-display text-lg font-bold leading-tight">{event.startsAt ? formatDate(event.startsAt, "d") : "–"}</span>
-                      </div>
+                  {upcoming.map(({ event, lead, chapterNames }) => (
+                    <Link key={event.id} href={`${base}/events/${event.id}`} className="card-hover flex gap-3 rounded-[var(--radius-control)] border border-line bg-raised/40 p-3.5">
+                      <DateTile date={event.startsAt} tone={event.status === "proposed" ? "warm" : "hot"} />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-semibold">{event.title}</div>
                         <div className="mt-0.5 truncate text-xs text-ink-muted">
                           {EVENT_TYPE_LABELS[event.type]}
-                          {chapterName ? ` · ${chapterShort(chapterName)}` : ""}
+                          {chapterNames.length ? ` · ${chapterNames.map(chapterShort).join(" × ")}` : ""}
                         </div>
                         <div className="mt-2 flex items-center gap-2">
                           <Badge color={EVENT_STATUS_COLORS[event.status]} size="xs">
@@ -141,14 +155,14 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
           {activity.length ? (
           <Card className="animate-fade-up stagger-2">
             <CardHeader title="Recent activity" />
-            <CardContent className="space-y-3 pt-0">
+            <CardContent className="space-y-2.5 pt-0">
               {activity.length ? (
                 activity.map(({ activity: a, actor }) => (
-                  <div key={a.id} className="flex items-start gap-3 text-sm">
+                  <div key={a.id} className="flex items-start gap-3 text-[13px]">
                     {actor ? <Avatar user={actor} size="xs" className="mt-0.5" /> : <span className="mt-0.5 size-6 rounded-full bg-hover" />}
                     <div className="min-w-0 flex-1">
-                      <span className="text-ink">{a.summary}</span>
-                      <span className="ml-2 text-xs text-ink-muted">{formatRelative(a.createdAt)}</span>
+                      <span className="text-ink-secondary">{a.summary}</span>
+                      <span className="ml-2 whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.06em] text-ink-muted">{formatRelative(a.createdAt)}</span>
                     </div>
                   </div>
                 ))
@@ -193,8 +207,8 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
             <CardContent className="space-y-2 pt-0">
               {myTeams.length ? (
                 myTeams.map((t) => (
-                  <Link key={t.team.id} href={`${base}/teams/${t.team.id}`} className="flex items-center gap-3 rounded-xl border border-line px-3.5 py-2.5 transition-colors hover:bg-hover">
-                    <span className={cn("flex size-8 items-center justify-center rounded-lg", chipClass(t.team.color as ChipColor))}>
+                  <Link key={t.team.id} href={`${base}/teams/${t.team.id}`} className="flex items-center gap-3 rounded-[var(--radius-control)] border border-line bg-raised/40 px-3.5 py-2.5 transition-colors duration-200 hover:border-line-strong hover:bg-raised">
+                    <span className={cn("flex size-8 items-center justify-center rounded-[var(--radius-control)]", chipClass(t.team.color as ChipColor))}>
                       <Layers className="size-4" />
                     </span>
                     <span className="min-w-0 flex-1">

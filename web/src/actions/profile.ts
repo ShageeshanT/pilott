@@ -5,8 +5,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { userAvatars, users } from "@/db/schema";
-import { getCurrentUser } from "@/lib/auth";
+import { events, tasks, userAvatars, users } from "@/db/schema";
+import { destroySession, getCurrentUser } from "@/lib/auth";
 import { fail, fromZod, str, succeed, type ActionState } from "@/lib/action-state";
 import { cleanMemberNumber } from "@/lib/csv";
 import { HANDLE_RE, handleProblem, handleTaken, normalizeHandle } from "@/lib/handle";
@@ -204,4 +204,25 @@ export async function changePassword(_prev: ActionState, fd: FormData): Promise<
   const db = await getDb();
   await db.update(users).set({ passwordHash: await hashPassword(parsed.data.newPassword), updatedAt: new Date() }).where(eq(users.id, me.id));
   return succeed("Password changed.");
+}
+
+// ---------- Delete account ----------
+
+/**
+ * Self-service account deletion, confirmed with the current password. Roles, sessions, photo
+ * and email codes go with the row (cascade); events and tasks stay but lose the person.
+ */
+export async function deleteAccount(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const me = await getCurrentUser();
+  if (!me) return fail("Sign in first.");
+  if (me.isOwner) return fail("The Student Branch account cannot delete itself. It is the account the branch runs on.");
+  const password = str(fd, "password");
+  if (!password) return fail("Enter your password to confirm.", { password: "Required" });
+  if (!(await verifyPassword(password, me.passwordHash))) return fail("That password is not right.", { password: "Incorrect" });
+  const db = await getDb();
+  await db.update(events).set({ leadUserId: null }).where(eq(events.leadUserId, me.id));
+  await db.update(tasks).set({ assigneeUserId: null }).where(eq(tasks.assigneeUserId, me.id));
+  await db.delete(users).where(eq(users.id, me.id));
+  await destroySession();
+  redirect("/?deleted=1");
 }

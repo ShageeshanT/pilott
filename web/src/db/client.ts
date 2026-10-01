@@ -7,20 +7,43 @@ export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
 const MIGRATIONS = path.join(process.cwd(), "drizzle");
 
+/**
+ * Vercel runs the app as many short-lived function instances. There the migrations and the
+ * first-boot setup run once in the build (scripts/setup-db.ts) instead of in every instance.
+ */
+const SETUP_IN_BUILD = !!process.env.VERCEL;
+
 declare global {
   var __pilottDb: Promise<Db> | undefined;
 }
 
-async function connect(): Promise<Db> {
+async function connect(setup: boolean): Promise<Db> {
   const url = process.env.DATABASE_URL?.trim();
   if (url && /^postgres(ql)?:\/\//i.test(url)) {
     const { drizzle } = await import("drizzle-orm/postgres-js");
     const { migrate } = await import("drizzle-orm/postgres-js/migrator");
     const postgres = (await import("postgres")).default;
-    const client = postgres(url, { max: 10, prepare: false });
+    const client = postgres(url, {
+      // Every function instance holds its own pool, so keep it small there and drop idle connections.
+      ...(SETUP_IN_BUILD ? { max: 3, idle_timeout: 20 } : { max: 10 }),
+      // Works through a transaction pooler (Neon, Supabase) as well as a direct connection.
+      prepare: false,
+      // onnotice: skip the "already exists, skipping" notices the migrator raises on every boot.
+      onnotice: () => {},
+    });
     const db = drizzle(client, { schema });
-    await migrate(db, { migrationsFolder: MIGRATIONS });
+    if (setup) await migrate(db, { migrationsFolder: MIGRATIONS });
     return db as unknown as Db;
+  }
+
+  // A Railway container's disk is wiped on every deploy, so an embedded database there would
+  // silently lose everything. Only allow it when it points at a mounted volume.
+  if (process.env.RAILWAY_PROJECT_ID && !process.env.PGLITE_DATA_DIR) {
+    throw new Error("[pilott] DATABASE_URL is not set. On Railway, add a Postgres service and set DATABASE_URL=${{Postgres.DATABASE_URL}}.");
+  }
+  // A Vercel function has no disk of its own at all.
+  if (process.env.VERCEL) {
+    throw new Error("[pilott] DATABASE_URL is not set. On Vercel, add a Postgres database (Neon from the Storage tab, or Supabase) and set DATABASE_URL.");
   }
 
   const { PGlite } = await import("@electric-sql/pglite");
@@ -31,24 +54,33 @@ async function connect(): Promise<Db> {
   fs.mkdirSync(dataDir, { recursive: true });
   const client = new PGlite(dataDir);
   const db = drizzle(client, { schema });
-  await migrate(db, { migrationsFolder: MIGRATIONS });
+  if (setup) await migrate(db, { migrationsFolder: MIGRATIONS });
   return db as unknown as Db;
 }
 
-/** Lazily connects, migrates and bootstraps once per process. */
+async function open(setup: boolean): Promise<Db> {
+  const db = await connect(setup);
+  if (setup) {
+    const { bootstrap } = await import("./bootstrap");
+    await bootstrap(db);
+  }
+  return db;
+}
+
+/** Lazily connects once per process; also migrates and bootstraps, unless the build already did. */
 export function getDb(): Promise<Db> {
   if (!globalThis.__pilottDb) {
-    globalThis.__pilottDb = (async () => {
-      const db = await connect();
-      const { bootstrap } = await import("./bootstrap");
-      await bootstrap(db);
-      return db;
-    })().catch((err) => {
+    globalThis.__pilottDb = open(!SETUP_IN_BUILD).catch((err) => {
       globalThis.__pilottDb = undefined;
       throw err;
     });
   }
   return globalThis.__pilottDb;
+}
+
+/** Connects, migrates and bootstraps right now. For scripts/setup-db.ts (the Vercel build step). */
+export function setupDb(): Promise<Db> {
+  return open(true);
 }
 
 export { schema };

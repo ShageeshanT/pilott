@@ -11,7 +11,15 @@ export default async function BranchLayout({ children, params }: LayoutProps<"/b
   if (!ctx.user.onboardedAt) redirect("/welcome");
   const [nav, collapsed] = await Promise.all([branchNav(ctx.user, ctx.branch), sidebarCollapsed()]);
   return (
-    <AppShell user={toShellUser(ctx.user)} nav={nav} title={branchShortName(ctx.branch.name)} defaultCollapsed={collapsed} signOutAction={signOut} wide>
+    <AppShell
+      user={toShellUser(ctx.user)}
+      nav={nav}
+      title={branchShortName(ctx.branch.name)}
+      defaultCollapsed={collapsed}
+      signOutAction={signOut}
+      wide
+      propose={ctx.canPropose ? { branchId: ctx.branch.id, branchSlug: ctx.branch.slug } : undefined}
+    >
       {children}
     </AppShell>
   );

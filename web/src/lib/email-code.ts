@@ -10,6 +10,11 @@ export const RESEND_COOLDOWN_SECONDS = 45;
 const MAX_ATTEMPTS = 5;
 const MAX_SENDS_PER_HOUR = 6;
 
+/** EMAIL_CODES=on asks new members for a 6-digit code before anything opens; off (the default) confirms at sign-up. */
+export function emailCodesEnabled() {
+  return process.env.EMAIL_CODES === "on";
+}
+
 function hashCode(userId: string, code: string) {
   return createHash("sha256").update(`${userId}:${code}`).digest("hex");
 }

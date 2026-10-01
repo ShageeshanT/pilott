@@ -20,7 +20,7 @@ export function useFieldError(name: string) {
   return React.useContext(FormStateContext)?.fieldErrors?.[name];
 }
 
-/** True while the surrounding ActionForm's action runs (also in keepValues mode, where useFormStatus can't see it). */
+/** True while the surrounding ActionForm's action runs (useFormStatus can't see it, see ActionForm). */
 export function useActionPending() {
   return React.useContext(PendingContext);
 }
@@ -29,9 +29,9 @@ export function useActionPending() {
  * <form> bound to a server action with useActionState. Shows toasts on success/failure,
  * exposes field errors to <Field>, optionally resets on success.
  *
- * `keepValues` submits through onSubmit instead of the form's action prop. React resets a form
- * after its action finishes, even when the action returned an error; this keeps what the person
- * typed so they only fix the one field that was wrong.
+ * It submits through onSubmit rather than the form's action prop. React resets a form after its
+ * action finishes, even when the action returned an error; this way everything the person typed
+ * stays put and they only fix the one field that was wrong.
  */
 export function ActionForm({
   action,
@@ -40,7 +40,6 @@ export function ActionForm({
   resetOnSuccess,
   onSuccess,
   silent,
-  keepValues,
   ...rest
 }: Omit<React.FormHTMLAttributes<HTMLFormElement>, "action" | "onSubmit"> & {
   action: Action;
@@ -48,7 +47,6 @@ export function ActionForm({
   onSuccess?: (state: NonNullable<ActionState>) => void;
   /** Skip toasts (e.g. inline forms that show their own feedback). */
   silent?: boolean;
-  keepValues?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, null);
   const ref = useRef<HTMLFormElement>(null);
@@ -66,19 +64,18 @@ export function ActionForm({
     }
   }, [state, resetOnSuccess, onSuccess, silent]);
 
-  const onSubmit = keepValues
-    ? (e: React.FormEvent<HTMLFormElement>) => {
-        e.preventDefault();
-        const submitter = (e.nativeEvent as SubmitEvent).submitter;
-        const data = new FormData(e.currentTarget, submitter);
-        React.startTransition(() => formAction(data));
-      }
-    : undefined;
+  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (pending) return;
+    const submitter = (e.nativeEvent as SubmitEvent).submitter;
+    const data = new FormData(e.currentTarget, submitter);
+    React.startTransition(() => formAction(data));
+  };
 
   return (
     <FormStateContext.Provider value={state}>
       <PendingContext.Provider value={pending}>
-        <form ref={ref} action={keepValues ? undefined : formAction} onSubmit={onSubmit} className={cn(className)} {...rest}>
+        <form ref={ref} onSubmit={onSubmit} className={cn(className)} {...rest}>
           {children}
         </form>
       </PendingContext.Provider>

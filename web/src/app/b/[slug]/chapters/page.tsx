@@ -31,7 +31,7 @@ export default async function ChaptersPage({ params }: PageProps<"/b/[slug]/chap
           {chapters.map((c, i) => {
             const logo = chapterLogo(c.catalog.code);
             const counts = [
-              c.officerCount ? pluralize(c.officerCount, "officer") : null,
+              c.officerCount ? pluralize(c.officerCount, "ExCom seat") : null,
               c.teamCount ? pluralize(c.teamCount, "team") : null,
               c.eventCount ? pluralize(c.eventCount, "event") : null,
             ].filter(Boolean);
@@ -40,19 +40,19 @@ export default async function ChaptersPage({ params }: PageProps<"/b/[slug]/chap
                 key={c.chapter.id}
                 href={`${base}/chapters/${c.chapter.slug}`}
                 title={c.catalog.name}
-                className={cn("card-hover flex flex-col justify-between gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[var(--shadow-card)] animate-fade-up", `stagger-${Math.min(i, 8)}`)}
+                className={cn("card-hover flex flex-col justify-between gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-3 animate-fade-up", `stagger-${Math.min(i, 8)}`)}
               >
-                <div className="flex h-14 items-center">
+                <div className={cn("flex h-[4.5rem] items-center rounded-[var(--radius-control)] px-3.5", logo ? "bg-plate" : "hatch-soft border border-line")}>
                   {logo ? (
-                    <img src={logo.src} alt={logo.alt} className="max-h-14 max-w-full object-contain object-left" loading="lazy" />
+                    <img src={logo.src} alt={logo.alt} className="max-h-12 max-w-full object-contain object-left" loading="lazy" />
                   ) : (
                     <span className="flex items-center gap-2.5">
-                      <span className="brand-gradient-cool flex h-10 min-w-10 items-center justify-center rounded-lg px-2 font-display text-xs font-bold text-white">{c.catalog.code}</span>
-                      <span className="text-[14px] font-semibold leading-snug">{c.catalog.name}</span>
+                      <span className="flex h-9 min-w-9 items-center justify-center rounded-[var(--radius-control)] border border-primary-ring bg-primary-soft px-2 font-mono text-[10.5px] font-medium tracking-[0.04em] text-primary-text">{c.catalog.code}</span>
+                      <span className="font-display text-[16px] leading-snug">{c.catalog.name}</span>
                     </span>
                   )}
                 </div>
-                <p className="text-[12px] text-ink-muted">{counts.length ? counts.join(" · ") : "Nothing yet"}</p>
+                <p className="px-1 font-mono text-[10.5px] uppercase tracking-[0.06em] text-ink-muted">{counts.length ? counts.join(" · ") : "Nothing yet"}</p>
               </Link>
             );
           })}
@@ -71,7 +71,7 @@ export default async function ChaptersPage({ params }: PageProps<"/b/[slug]/chap
             <CardContent className="space-y-5 pt-0">
               <FormError />
               <fieldset>
-                <legend className="mb-2 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">Common in Sri Lanka</legend>
+                <legend className="eyebrow mb-2.5">Common in Sri Lanka</legend>
                 <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                   {common.map((c) => (
                     <CatalogRow key={c.id} entry={c} checked={active.has(c.id)} university={branch.university} />
@@ -107,7 +107,7 @@ function CatalogRow({
   university: string | null;
 }) {
   return (
-    <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-line p-2.5 transition-colors hover:bg-hover has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
+    <label className="flex cursor-pointer items-start gap-2.5 rounded-[var(--radius-control)] border border-line p-2.5 transition-colors duration-200 hover:bg-hover has-[:checked]:border-primary-ring has-[:checked]:bg-primary-soft">
       <Checkbox name="catalogId" value={entry.id} defaultChecked={checked} className="mt-0.5" />
       <span className="min-w-0">
         <span className="block text-[13px] font-semibold">

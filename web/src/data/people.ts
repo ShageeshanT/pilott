@@ -10,11 +10,11 @@ import {
   teams,
   users,
   type IeeeMember,
-  type Role,
   type RoleAssignment,
   type User,
 } from "@/db/schema";
-import { ROLE_RANK } from "@/lib/permissions";
+import { roleKey, type RoleKey } from "@/lib/constants";
+import { rankOf } from "@/lib/permissions";
 
 export type PublicUser = Pick<User, "id" | "firstName" | "lastName" | "handle" | "avatarUrl" | "email" | "headline" | "verifiedAt" | "memberStatus">;
 
@@ -36,7 +36,8 @@ export type PersonRow = {
   user: PublicUser & Pick<User, "university" | "degreeProgram" | "graduationYear" | "ieeeMemberNumber" | "createdAt">;
   member: IeeeMember | null;
   roles: NamedRole[];
-  topRole: Role;
+  /** The most senior thing this person is in the branch, for the badge on their card. */
+  headline: RoleKey;
 };
 
 /** Everyone holding any role inside a branch, with roster status and named role scopes. */
@@ -61,18 +62,20 @@ export async function listBranchPeople(branchId: string): Promise<PersonRow[]> {
     .where(eq(roleAssignments.branchId, branchId))
     .orderBy(asc(users.firstName), asc(users.lastName));
 
-  const [chapterRows, teamRows] = await Promise.all([
+  const [chapterRows, teamRows, eventRows] = await Promise.all([
     db.select({ id: chapters.id, name: chapters.name, slug: chapters.slug }).from(chapters).where(eq(chapters.branchId, branchId)),
     db.select({ id: teams.id, name: teams.name }).from(teams).where(eq(teams.branchId, branchId)),
+    db.select({ id: events.id, title: events.title }).from(events).where(eq(events.branchId, branchId)),
   ]);
   const chapterMap = new Map(chapterRows.map((c) => [c.id, c]));
   const teamMap = new Map(teamRows.map((t) => [t.id, t]));
+  const eventMap = new Map(eventRows.map((e) => [e.id, e]));
 
   const byUser = new Map<string, PersonRow>();
   for (const r of rows) {
     let entry = byUser.get(r.user.id);
     if (!entry) {
-      entry = { user: r.user, member: r.member, roles: [], topRole: r.role.role };
+      entry = { user: r.user, member: r.member, roles: [], headline: roleKey(r.role) };
       byUser.set(r.user.id, entry);
     }
     const named: NamedRole = { ...r.role, scopeName: null, scopeSlug: null };
@@ -82,9 +85,14 @@ export async function listBranchPeople(branchId: string): Promise<PersonRow[]> {
       named.scopeSlug = c?.slug ?? null;
     } else if (r.role.scopeType === "team" && r.role.scopeId) {
       named.scopeName = teamMap.get(r.role.scopeId)?.name ?? null;
+    } else if (r.role.scopeType === "event" && r.role.scopeId) {
+      named.scopeName = eventMap.get(r.role.scopeId)?.title ?? null;
     }
     entry.roles.push(named);
-    if (ROLE_RANK[r.role.role] > ROLE_RANK[entry.topRole]) entry.topRole = r.role.role;
+  }
+  for (const entry of byUser.values()) {
+    const top = entry.roles.reduce((best, r) => (rankOf(r) > rankOf(best) ? r : best), entry.roles[0]);
+    entry.headline = roleKey(top);
   }
   return [...byUser.values()];
 }
@@ -165,11 +173,13 @@ export async function getUserProfile(idOrHandle: string) {
   const branchIds = [...new Set(roles.map((r) => r.branchId).filter((x): x is string => !!x))];
   const chapterIds = roles.filter((r) => r.scopeType === "chapter" && r.scopeId).map((r) => r.scopeId!);
   const teamIds = roles.filter((r) => r.scopeType === "team" && r.scopeId).map((r) => r.scopeId!);
+  const eventIds = roles.filter((r) => r.scopeType === "event" && r.scopeId).map((r) => r.scopeId!);
 
-  const [branchRows, chapterRows, teamRows, led, taskStats] = await Promise.all([
+  const [branchRows, chapterRows, teamRows, eventRows, led, taskStats] = await Promise.all([
     branchIds.length ? db.select().from(studentBranches).where(inArray(studentBranches.id, branchIds)) : [],
     chapterIds.length ? db.select().from(chapters).where(inArray(chapters.id, chapterIds)) : [],
     teamIds.length ? db.select().from(teams).where(inArray(teams.id, teamIds)) : [],
+    eventIds.length ? db.select({ id: events.id, title: events.title }).from(events).where(inArray(events.id, eventIds)) : [],
     db
       .select({ id: events.id, title: events.title, status: events.status, type: events.type, startsAt: events.startsAt, branchId: events.branchId })
       .from(events)
@@ -185,6 +195,7 @@ export async function getUserProfile(idOrHandle: string) {
   const branchMap = new Map(branchRows.map((b) => [b.id, b]));
   const chapterMap = new Map(chapterRows.map((c) => [c.id, c]));
   const teamMap = new Map(teamRows.map((t) => [t.id, t]));
+  const eventMap = new Map(eventRows.map((e) => [e.id, e]));
 
   const named: ProfileRole[] = roles.map((r) => {
     const branch = r.branchId ? branchMap.get(r.branchId) : undefined;
@@ -197,6 +208,10 @@ export async function getUserProfile(idOrHandle: string) {
     if (r.scopeType === "team") {
       const t = r.scopeId ? teamMap.get(r.scopeId) : undefined;
       return { ...r, scopeName: t?.name ?? null, branchSlug: slug, href: slug && t ? `/b/${slug}/teams/${t.id}` : null };
+    }
+    if (r.scopeType === "event") {
+      const e = r.scopeId ? eventMap.get(r.scopeId) : undefined;
+      return { ...r, scopeName: e?.title ?? null, branchSlug: slug, href: slug && e ? `/b/${slug}/events/${e.id}` : null };
     }
     return { ...r, scopeName: "Platform", branchSlug: null, href: null };
   });

@@ -42,7 +42,7 @@ export default async function NoBranchPage() {
             )}
           </CardContent>
           <CardFooter>
-            <SubmitButton disabled={!branches.length} variant="gradient" pill>
+            <SubmitButton disabled={!branches.length} variant="gradient">
               <Building2 /> Join
             </SubmitButton>
           </CardFooter>

@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
-import { BadgeCheck, ShieldAlert } from "lucide-react";
+import { BadgeCheck, ShieldAlert, Trash2 } from "lucide-react";
 import { reverifyMembership } from "@/actions/auth";
-import { changePassword, updateProfile } from "@/actions/profile";
+import { changePassword, deleteAccount, updateProfile } from "@/actions/profile";
 import { getDb } from "@/db/client";
 import { ieeeMembers } from "@/db/schema";
 import { AvatarUpload } from "@/components/features/avatar-upload";
@@ -31,7 +31,7 @@ export default async function ProfilePage(props: PageProps<"/profile">) {
       <PageHeader
         title="Edit profile"
         actions={
-          <ButtonLink href={`/u/${user.handle ?? user.id}`} variant="outline" size="sm" pill>
+          <ButtonLink href={`/u/${user.handle ?? user.id}`} variant="outline" size="sm">
             View profile
           </ButtonLink>
         }
@@ -49,11 +49,11 @@ export default async function ProfilePage(props: PageProps<"/profile">) {
             <CardContent className="flex flex-col items-center gap-3 py-6 text-center">
               <AvatarUpload user={avatarFields(user)} size="xl" />
               {user.verifiedAt ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-bg px-2.5 py-1 text-[11.5px] font-semibold text-primary-text">
+                <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-primary-ring/70 bg-primary-soft px-2.5 py-1 font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-primary-text">
                   <BadgeCheck className="size-3.5" /> Verified{paid && member?.paidThrough ? ` · paid ${member.paidThrough}` : paid ? " · paid" : " · unpaid"}
                 </span>
               ) : (
-                <span className="rounded-full bg-hover px-2.5 py-1 text-[11.5px] font-semibold text-ink-secondary">Not verified yet</span>
+                <span className="rounded-[var(--radius-control)] border border-dashed border-line-strong px-2.5 py-1 font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-ink-muted">Not verified yet</span>
               )}
             </CardContent>
           </Card>
@@ -148,6 +148,33 @@ export default async function ProfilePage(props: PageProps<"/profile">) {
                   </SubmitButton>
                 </CardFooter>
               </ActionForm>
+            </details>
+          </Card>
+
+          <Card className="border-danger-bg animate-fade-up stagger-3">
+            <details className="group">
+              <summary className="flex cursor-pointer select-none items-center justify-between px-4 py-3 text-[14px] font-semibold text-danger-dark marker:content-none [&::-webkit-details-marker]:hidden">
+                Delete account
+                <span className="text-[12px] font-medium text-ink-muted group-open:hidden">Show</span>
+              </summary>
+              {user.isOwner ? (
+                <CardContent className="pt-0 text-[13px] text-ink-secondary">This is the Student Branch account the branch runs on, so it cannot delete itself. Other accounts can be deleted from People.</CardContent>
+              ) : (
+                <ActionForm action={deleteAccount}>
+                  <CardContent className="space-y-3 pt-0">
+                    <FormError />
+                    <p className="text-[13px] text-ink-secondary">This signs you out everywhere and removes your profile, seats and team memberships. Events and tasks you touched stay, without your name. It cannot be undone.</p>
+                    <Field name="password" label="Your password, to confirm">
+                      <PasswordInput autoComplete="current-password" required className="sm:max-w-xs" />
+                    </Field>
+                  </CardContent>
+                  <CardFooter>
+                    <SubmitButton variant="danger" pendingText="Deleting…">
+                      <Trash2 /> Delete my account
+                    </SubmitButton>
+                  </CardFooter>
+                </ActionForm>
+              )}
             </details>
           </Card>
         </div>

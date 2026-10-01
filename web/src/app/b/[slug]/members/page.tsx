@@ -53,7 +53,7 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
       ) : null}
 
       {tab === "people" ? (
-        <PeopleDirectory branchId={branch.id} people={people} teams={teams} chapters={chapters.map((c) => ({ id: c.chapter.id, name: c.chapter.name }))} canManage={ctx.isAdmin} meId={ctx.user.id} />
+        <PeopleDirectory branchId={branch.id} people={people} teams={teams} chapters={chapters.map((c) => ({ id: c.chapter.id, name: c.chapter.name }))} canManage={ctx.isAdmin} isOwner={ctx.user.isOwner} meId={ctx.user.id} />
       ) : roster ? (
         <>
           <ListFilters

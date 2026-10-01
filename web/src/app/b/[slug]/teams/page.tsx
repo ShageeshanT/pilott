@@ -27,15 +27,15 @@ export default async function TeamsPage({ params }: PageProps<"/b/[slug]/teams">
   const grid = (rows: typeof teams) => (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {rows.map((t, i) => (
-        <Link key={t.team.id} href={`${base}/teams/${t.team.id}`} className={cn("card-hover flex flex-col rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[var(--shadow-card)] animate-fade-up", `stagger-${Math.min(i, 8)}`)}>
+        <Link key={t.team.id} href={`${base}/teams/${t.team.id}`} className={cn("card-hover flex flex-col rounded-[var(--radius-card)] border border-line bg-surface p-4 animate-fade-up", `stagger-${Math.min(i, 8)}`)}>
           <div className="flex items-start gap-3">
             <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", chipClass(t.team.color as ChipColor))}>
               {t.team.kind === "event" ? <CalendarDays className="size-4" /> : <UsersRound className="size-4" />}
             </span>
             <div className="min-w-0 flex-1">
-              <h3 className="truncate text-[14px] font-semibold leading-snug">{t.team.name}</h3>
+              <h3 className="truncate text-[17px] leading-snug">{t.team.name}</h3>
               <div className="mt-0.5 text-xs text-ink-muted">
-                {t.team.kind === "event" ? "Organizing committee" : "Standing team"}
+                {t.team.kind === "event" ? "Event team" : "Standing team"}
                 {t.chapterName ? ` · ${chapterShort(t.chapterName)}` : ""}
               </div>
             </div>
@@ -46,7 +46,7 @@ export default async function TeamsPage({ params }: PageProps<"/b/[slug]/teams">
             ) : null}
           </div>
           {t.team.description ? <p className="mt-3 line-clamp-2 text-sm text-ink-secondary">{t.team.description}</p> : null}
-          {t.eventTitle ? <p className="mt-3 truncate text-xs text-ink-muted">Organizing: {t.eventTitle}</p> : null}
+          {t.eventTitle ? <p className="mt-3 truncate text-xs text-ink-muted">For: {t.eventTitle}</p> : null}
           <div className="mt-3 flex items-center justify-between border-t border-line pt-3">
             {t.members.length ? <AvatarStack users={t.members.map((m) => m.user)} /> : <span className="text-xs text-ink-muted">No members yet</span>}
             <span className="text-xs font-medium text-ink-muted">{pluralize(t.members.length, "member")}</span>
@@ -73,16 +73,16 @@ export default async function TeamsPage({ params }: PageProps<"/b/[slug]/teams">
             grid(standing)
           ) : (
             <Card>
-              <EmptyState icon={<UsersRound />} title="No standing teams yet" description={ctx.isManager ? "Create the first team above." : "Officers will set up the teams."} />
+              <EmptyState icon={<UsersRound />} title="No standing teams yet" description={ctx.isManager ? "Create the first team above." : "The ExCom will set up the teams."} />
             </Card>
           )}
         </Section>
-        <Section title="Event committees">
+        <Section title="Event teams">
           {ocs.length ? (
             grid(ocs)
           ) : (
             <Card>
-              <EmptyState icon={<CalendarDays />} title="No organizing committees yet" description="Propose an event and its OC appears here." />
+              <EmptyState icon={<CalendarDays />} title="No event teams yet" description="Event committees set up their teams on the event page; they show up here too." />
             </Card>
           )}
         </Section>
