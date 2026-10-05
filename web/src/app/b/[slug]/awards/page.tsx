@@ -33,7 +33,7 @@ export default async function AwardsPage({ params }: PageProps<"/b/[slug]/awards
       {rows.length ? (
         <div className="space-y-7">
           {years.map((year, yi) => (
-            <section key={year} className="animate-fade-up">
+            <section key={year}>
               <h2 className="kicker mb-3">{year}</h2>
               <div className="space-y-2.5">
                 {rows
@@ -75,7 +75,7 @@ export default async function AwardsPage({ params }: PageProps<"/b/[slug]/awards
           ))}
         </div>
       ) : (
-        <Card className="animate-fade-up">
+        <Card>
           <EmptyState icon={<Trophy />} title="No awards yet" description={ctx.isAdmin ? "Name the first Volunteer of the Month. It shows here and on their record." : "Volunteer of the Month recipients appear here once the ExCom names them."} />
         </Card>
       )}

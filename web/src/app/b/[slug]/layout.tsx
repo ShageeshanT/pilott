@@ -18,7 +18,7 @@ export default async function BranchLayout({ children, params }: LayoutProps<"/b
       defaultCollapsed={collapsed}
       signOutAction={signOut}
       wide
-      propose={ctx.canPropose ? { branchId: ctx.branch.id, branchSlug: ctx.branch.slug } : undefined}
+      propose={ctx.canCreateEvent ? { branchId: ctx.branch.id, branchSlug: ctx.branch.slug } : undefined}
     >
       {children}
     </AppShell>

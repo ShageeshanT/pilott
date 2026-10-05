@@ -13,7 +13,7 @@ export function DropdownMenuContent({ className, align = "end", ...props }: Reac
       <Menu.Content
         align={align}
         sideOffset={6}
-        className={cn("z-50 min-w-48 overflow-hidden rounded-2xl bg-raised p-1.5 shadow-[var(--shadow-pop)] light:bg-surface data-[state=open]:animate-pop", className)}
+        className={cn("z-50 min-w-48 overflow-hidden rounded-2xl bg-raised p-1.5 shadow-[var(--shadow-pop)] light:bg-surface data-[state=open]:animate-pop data-[state=closed]:animate-pop-out", className)}
         {...props}
       />
     </Menu.Portal>

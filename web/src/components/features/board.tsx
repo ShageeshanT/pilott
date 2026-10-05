@@ -175,7 +175,7 @@ function ColumnComposer({
         <input type="hidden" name="priority" value="medium" />
         {defaults?.eventId ? <input type="hidden" name="eventId" value={defaults.eventId} /> : null}
         {defaults?.teamId ? <input type="hidden" name="teamId" value={defaults.teamId} /> : null}
-        <Input name="title" required minLength={2} maxLength={200} placeholder="Add a task" aria-label={`Add a task to ${TASK_STATUS_LABELS[status]}`} className="h-8" />
+        <Input name="title" required minLength={2} maxLength={200} placeholder="Add a task" aria-label={`Add a task to ${TASK_STATUS_LABELS[status]}`} className="h-8 min-w-0 flex-1" />
         {people.length ? (
           <div className="w-28 shrink-0">
             <Select name="assigneeUserId" defaultValue="" aria-label="Assign to" className="h-8 text-[12px]">
@@ -188,7 +188,7 @@ function ColumnComposer({
             </Select>
           </div>
         ) : null}
-        <SubmitButton size="icon-sm" aria-label="Add task" pendingText="">
+        <SubmitButton size="icon-sm" className="shrink-0" aria-label="Add task" pendingText="">
           <Plus />
         </SubmitButton>
       </ActionForm>

@@ -37,7 +37,7 @@ export function EventForm({
       <input type="hidden" name="branchSlug" value={branchSlug} />
       {e ? <input type="hidden" name="eventId" value={e.id} /> : null}
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2 animate-fade-up">
+        <Card className="lg:col-span-2">
           <CardHeader title="The event" description="What, when and where. You can change all of this later." />
           <CardContent className="space-y-4 pt-0">
             <FormError />
@@ -97,7 +97,7 @@ export function EventForm({
           </CardContent>
         </Card>
 
-        <Card className="animate-fade-up stagger-1">
+        <Card>
           <CardHeader title="Committee" />
           <CardContent className="space-y-4 pt-0">
             <Field name="leadUserId" label="Event chair" hint="Chairs the organizing committee. Defaults to you.">

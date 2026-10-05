@@ -68,7 +68,7 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
               },
             ]}
           />
-          <Card className="animate-fade-up">
+          <Card>
             {roster.rows.length ? (
               <>
                 <Table>

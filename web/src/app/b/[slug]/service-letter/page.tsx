@@ -38,7 +38,7 @@ export default async function ServiceLetterPage({ params }: PageProps<"/b/[slug]
   const experiences = record.past.map((e) => ({
     eventId: e.event.id,
     title: e.event.title,
-    where: e.chapterNames.length ? e.chapterNames.map(chapterShort).join(" × ") : "Student Branch",
+    where: e.chapterNames.length ? e.chapterNames.map(chapterShort).join("×") : "Student Branch",
     role: e.role,
     verified: e.feedback?.status === "verified",
   }));
@@ -48,7 +48,7 @@ export default async function ServiceLetterPage({ params }: PageProps<"/b/[slug]
     <div className="mx-auto max-w-2xl">
       <PageHeader title="Service letter" description={`An official letter from the ${branch.name} covering the events you worked on.`} />
 
-      <Card className="animate-fade-up">
+      <Card>
         <CardContent className="grid gap-3 py-4 sm:grid-cols-3">
           <Rule icon={<CalendarClock />}>One request per calendar year</Rule>
           <Rule icon={<Clock />}>Ask at least a month ahead</Rule>
@@ -57,7 +57,7 @@ export default async function ServiceLetterPage({ params }: PageProps<"/b/[slug]
       </Card>
 
       {existing ? (
-        <Card className="mt-4 animate-fade-up stagger-1">
+        <Card className="mt-4">
           <CardHeader
             title={`Your ${year} request`}
             actions={
@@ -88,13 +88,13 @@ export default async function ServiceLetterPage({ params }: PageProps<"/b/[slug]
           </CardContent>
         </Card>
       ) : experiences.length ? (
-        <Card className="mt-4 animate-fade-up stagger-1">
+        <Card className="mt-4">
           <CardContent className="py-5">
             <ServiceLetterForm branchId={branch.id} minDate={minNeededBy()} experiences={experiences} />
           </CardContent>
         </Card>
       ) : (
-        <Card className="mt-4 animate-fade-up stagger-1">
+        <Card className="mt-4">
           <EmptyState
             icon={<FileText />}
             title="Nothing to put in a letter yet"

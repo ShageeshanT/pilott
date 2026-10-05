@@ -3,6 +3,7 @@ import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
 import { getBranchBySlug } from "@/data/branches";
 import { requireUser } from "./auth";
+import { branchMayCreateEvents } from "./billing";
 import { branchRank, canManageBranch, isInBranch, RANK } from "./permissions";
 
 /**
@@ -10,8 +11,8 @@ import { branchRank, canManageBranch, isInBranch, RANK } from "./permissions";
  * The Student Branch account can open any branch. Others are sent to the join page.
  */
 export const getBranchContext = cache(async (slug: string) => {
-  const user = await requireUser();
-  const branch = await getBranchBySlug(slug);
+  // Both reads start together: one round trip to the database instead of two in a row.
+  const [user, branch] = await Promise.all([requireUser(), getBranchBySlug(slug)]);
   if (!branch) notFound();
   if (!isInBranch(user, branch.id)) redirect(`/no-branch?branch=${branch.slug}`);
   const rank = branchRank(user, branch.id);
@@ -27,6 +28,8 @@ export const getBranchContext = cache(async (slug: string) => {
     canContribute: rank >= RANK.member,
     /** everyone in the branch may propose an event */
     canPropose: rank >= RANK.volunteer,
+    /** Same as canPropose, and the branch subscription allows a new event when Polar is on. */
+    canCreateEvent: rank >= RANK.volunteer && (await branchMayCreateEvents(branch.id, user.isOwner)),
     base: `/b/${branch.slug}`,
   };
 });

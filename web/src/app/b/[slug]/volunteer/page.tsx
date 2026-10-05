@@ -28,7 +28,7 @@ export default async function VolunteerPage({ params }: PageProps<"/b/[slug]/vol
             </ButtonLink>
           }
         >
-          {registry.invites.map((i) => i.event.title).join(" · ")}
+          {registry.invites.map((i) => i.event.title).join("·")}
         </Notice>
       ) : null}
 

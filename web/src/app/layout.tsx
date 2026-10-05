@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Figtree } from "next/font/google";
+import { ClerkRoot } from "@/components/auth/clerk-root";
 import { ThemedToaster, ThemeScript } from "@/components/ui/theme";
+import { clerkEnabled } from "@/lib/auth-mode";
 import { THEME_COLOR } from "@/lib/theme";
 import "./globals.css";
 
@@ -38,8 +40,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ThemeScript />
       </head>
       <body className="min-h-full flex flex-col">
-        {children}
-        <ThemedToaster />
+        <ClerkRoot enabled={clerkEnabled()}>
+          {children}
+          <ThemedToaster />
+        </ClerkRoot>
       </body>
     </html>
   );

@@ -43,9 +43,15 @@ export function useTheme(): Theme {
 }
 
 export function setTheme(theme: Theme) {
-  apply(theme);
   document.cookie = `${THEME_COOKIE}=${theme}; path=/; max-age=31536000; samesite=lax`;
-  window.dispatchEvent(new Event(CHANGED));
+  const swap = () => {
+    apply(theme);
+    window.dispatchEvent(new Event(CHANGED));
+  };
+  // Cross-fade the whole page where the browser can; otherwise switch at once.
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!still && typeof document.startViewTransition === "function") document.startViewTransition(swap);
+  else swap();
 }
 
 /** Sun / moon button that flips between the dark and the light look. */

@@ -38,7 +38,7 @@ export function EventStatusBar({ event, canApprove, canManage }: { event: Event;
   const current = STEPS.indexOf(event.status);
   const actions = nextStatuses(event, canApprove, canManage);
   return (
-    <div className="card bg-surface p-5 animate-fade-up">
+    <div className="card bg-surface p-5">
       {event.status === "cancelled" ? (
         <div className="text-sm font-semibold text-danger-dark">This event was cancelled.</div>
       ) : (

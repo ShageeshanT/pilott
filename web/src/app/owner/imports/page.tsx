@@ -13,16 +13,18 @@ import { EmptyState, PageHeader } from "@/components/ui/page-header";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatDateTime, fullName } from "@/lib/utils";
+import { requireOwner } from "@/lib/auth";
 
 export const metadata = { title: "Roster imports" };
 
 export default async function ImportsPage() {
+  await requireOwner();
   const [imports, branches] = await Promise.all([listImports(50), listBranches()]);
   return (
     <>
       <PageHeader title="Roster imports" />
       <div className="grid gap-4 lg:grid-cols-5">
-        <Card className="lg:col-span-2 animate-fade-up">
+        <Card className="lg:col-span-2">
           <CardHeader title="Upload the SAMIEEE export" description="Excel or CSV. You confirm the columns next." icon={<FileSpreadsheet />} />
           <ActionForm action={uploadRoster} silent>
             <CardContent className="space-y-4 pt-0">
@@ -54,7 +56,7 @@ export default async function ImportsPage() {
           </ActionForm>
         </Card>
 
-        <Card className="lg:col-span-3 animate-fade-up stagger-1">
+        <Card className="lg:col-span-3">
           <CardHeader title="History" />
           {imports.length ? (
             <Table>

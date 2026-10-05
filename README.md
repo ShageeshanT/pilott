@@ -95,7 +95,50 @@ Delete `web/.data/` to start again from scratch.
 | `MAIL_FROM` | Sender shown on the emails, e.g. `Pilott <no-reply@yourdomain>`. |
 
 With `EMAIL_CODES=on` but without `SMTP_URL` or `RESEND_API_KEY` nothing is emailed: the code is printed in the server
-log, and in local development it is also shown on the confirmation page.
+log during local development, and shown on the confirmation page there.
+
+### Sign-in with Google (through Clerk)
+
+Leave the Clerk keys empty and Pilott keeps email-and-password sign-in on its own database, exactly
+as before. Set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` (see `web/.env.example`)
+and `/login` and `/signup` show a **Continue with Google** button above the email form. Email and
+password keep working next to it.
+
+In the Clerk dashboard:
+
+1. **User & authentication → Social connections → Google**: turn it on. A production instance
+   needs your own Google OAuth client; paste the redirect URI Clerk shows into the Google Cloud
+   console.
+2. **User & authentication → Email, phone, username**: keep the email address as the only required
+   field (no username, no phone), so a Google sign-up finishes in one step. If Clerk ever needs an
+   extra step (a second factor, a missing field), its own screens open at `/login/…` and `/signup/…`
+   in Pilott's colours.
+3. **Webhooks**: point one at `https://<your-domain>/api/webhooks/clerk` for `user.created`,
+   `user.updated` and `user.deleted`, and set `CLERK_WEBHOOK_SIGNING_SECRET`.
+
+Google returns to `/sso-callback`, which finishes the sign-in. Postgres still stores the branch role,
+the IEEE roster link, the profile and the Student Branch flag. The first Google sign-in attaches the
+Clerk id to the account with that verified email, or creates one in the branch. Attaching turns off
+the account's old Pilott password and signs out its old sessions, because Google has now proven who
+owns the inbox (with sign-up codes off, anyone could have registered that address). The Student
+Branch account keeps its shared password. Accounts that use Google have no password to change, and
+they delete themselves by typing their email; deleting also removes the person from Clerk.
+
+Hosted Postgres is the `DATABASE_URL` already used by Railway and Vercel. An empty value keeps
+the local PGlite database.
+
+### Branch billing with Polar
+
+Leave `POLAR_ACCESS_TOKEN`, `POLAR_WEBHOOK_SECRET` and `POLAR_PRODUCT_ID` empty and every branch
+can propose events. Set all three and each student branch needs one Pilott subscription. The
+Student Branch account is not blocked. IEEE paid/unpaid dues stay a membership fact and are not
+the subscription.
+
+Create a product in Polar (sandbox while `POLAR_SERVER=sandbox`). On the branch **Settings** page
+the ExCom can subscribe or open the billing portal. Point Polar's webhook at
+`https://<your-domain>/api/polar/webhook`. Set `APP_URL` to the public origin so checkout can
+return to settings. A canceled subscription keeps access until the period ends. A revoked one
+closes new events immediately.
 
 ### Deploy on Railway
 

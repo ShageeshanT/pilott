@@ -8,7 +8,7 @@
  */
 
 import * as React from "react";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Building2,
@@ -49,6 +49,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ThemeToggle } from "@/components/ui/theme";
 import { QuickEventDialog } from "@/components/features/quick-event-dialog";
+import { useClerkSignOut } from "@/components/auth/sign-out-context";
 import { SIDEBAR_COOKIE } from "@/lib/sidebar";
 import { cn, fullName } from "@/lib/utils";
 
@@ -143,7 +144,7 @@ export function AppShell({
 
   const isActive = (item: NavItem) => (item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`));
   const closeMobile = () => setMobileOpen(false);
-
+  const clerkSignOut = useClerkSignOut();
   return (
     <div className="relative flex h-dvh overflow-hidden bg-canvas">
       {mobileOpen ? <div className="fixed inset-0 z-30 bg-scrim/60 backdrop-blur-[2px] animate-fade-in md:hidden" onClick={closeMobile} /> : null}
@@ -257,6 +258,9 @@ export function AppShell({
                 onSelect={(e) => {
                   e.preventDefault();
                   startSignOut(async () => {
+                    // Clerk's cookies live in the browser, so it signs out here before the server
+                    // clears the Pilott session and sends the page home.
+                    await clerkSignOut?.();
                     await signOutAction();
                   });
                 }}
@@ -305,7 +309,10 @@ export function AppShell({
           </div>
         </header>
         <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
-          <main className={cn("mx-auto w-full px-3.5 py-4 sm:px-6 lg:px-8 lg:py-7", wide ? "max-w-[1360px]" : "max-w-6xl")}>{children}</main>
+          <main className={cn("mx-auto w-full px-3.5 py-4 sm:px-6 lg:px-8 lg:py-7", wide ? "max-w-[1360px]" : "max-w-6xl")}>
+            {/* Each top-level block of the page (or its loading skeleton) settles in as it arrives. */}
+            <div className="page-in">{children}</div>
+          </main>
         </div>
       </div>
     </div>
@@ -319,9 +326,17 @@ function Divider({ collapsed, label }: { collapsed: boolean; label?: string }) {
 
 function SideLink({ item, active, collapsed, onClick }: { item: NavItem; active: boolean; collapsed: boolean; onClick: () => void }) {
   const Icon = ICONS[item.icon] ?? Home;
+  // Pointing at a link (or focusing it) fetches the whole page, data included, so the click that
+  // follows usually lands on a finished page instead of a skeleton.
+  const [intent, setIntent] = React.useState(false);
+  const warm = active ? undefined : () => setIntent(true);
   return (
     <Link
       href={item.href}
+      prefetch={intent ? true : null}
+      onPointerEnter={warm}
+      onFocus={warm}
+      onTouchStart={warm}
       onClick={onClick}
       title={item.label}
       aria-current={active ? "page" : undefined}
@@ -340,6 +355,21 @@ function SideLink({ item, active, collapsed, onClick }: { item: NavItem; active:
           <span className="rounded-full bg-accent-bg px-2 text-[12px] font-semibold leading-5 text-accent-text">{item.badge}</span>
         )
       ) : null}
+      <NavPending />
     </Link>
+  );
+}
+
+/** A soft glow on the pressed link until the next page takes over. Always rendered, so nothing shifts. */
+function NavPending() {
+  const { pending } = useLinkStatus();
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "pointer-events-none absolute inset-0 rounded-[inherit] bg-primary/10 ring-1 ring-inset ring-primary/40 transition-opacity duration-150",
+        pending ? "opacity-100 animate-pulse" : "opacity-0",
+      )}
+    />
   );
 }

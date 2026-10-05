@@ -3,6 +3,7 @@ import type { Db } from "./client";
 import { chapterCatalog, roleAssignments, users } from "./schema";
 import { CHAPTER_CATALOG } from "./seed/catalog";
 import { ensureSliitBranch, linkByEmail, seedSliitRoster, seedSliitSamples, SLIIT } from "./seed/sliit";
+import { clerkEnabled } from "@/lib/auth-mode";
 import { nextFreeHandle } from "@/lib/handle";
 import { hashPassword } from "@/lib/password";
 import { syncMemberStatus } from "@/lib/roster";
@@ -34,8 +35,11 @@ export async function bootstrap(db: Db) {
   let [sb] = await db.select().from(users).where(eq(users.email, email)).limit(1);
   if (!sb) {
     const password = process.env.OWNER_PASSWORD;
+    const production = process.env.NODE_ENV === "production" || !!process.env.VERCEL;
+    const clerk = clerkEnabled();
+    const usablePassword = password && password !== "change-me-please" && password.length >= 8 ? password : null;
     // The Vercel build runs this from a script, where NODE_ENV is not set yet.
-    if ((process.env.NODE_ENV === "production" || process.env.VERCEL) && (!password || password === "change-me-please" || password.length < 8)) {
+    if (production && !clerk && !usablePassword) {
       throw new Error("[pilott] Set OWNER_PASSWORD (8+ characters) before the first production boot; it becomes the Student Branch account's password.");
     }
     const firstName = process.env.OWNER_FIRST_NAME ?? "IEEE SB";
@@ -44,7 +48,7 @@ export async function bootstrap(db: Db) {
       .insert(users)
       .values({
         email,
-        passwordHash: await hashPassword(password ?? "Pilott@2026"),
+        passwordHash: usablePassword ? await hashPassword(usablePassword) : clerk ? null : await hashPassword(password ?? "Pilott@2026"),
         firstName,
         lastName,
         handle: await nextFreeHandle(db, process.env.OWNER_HANDLE ?? "sliit-ieee"),
@@ -76,7 +80,11 @@ export async function bootstrap(db: Db) {
   await syncMemberStatus(db);
 
   if (process.env.SEED_DEMO === "true") {
-    await seedSliitSamples(db, branch, sb);
+    if (process.env.NODE_ENV === "production" || process.env.VERCEL) {
+      console.warn("[pilott] SEED_DEMO is ignored in production.");
+    } else {
+      await seedSliitSamples(db, branch, sb);
+    }
   }
 }
 

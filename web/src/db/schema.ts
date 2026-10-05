@@ -152,7 +152,9 @@ export const users = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     email: text("email").notNull(),
-    passwordHash: text("password_hash").notNull(),
+    // Null once Clerk owns this person's password. Local password login stays for rows that still have a hash.
+    clerkUserId: text("clerk_user_id"),
+    passwordHash: text("password_hash"),
     firstName: text("first_name").notNull(),
     lastName: text("last_name").notNull(),
     // Public @handle shown on the profile.
@@ -185,6 +187,7 @@ export const users = pgTable(
   (t) => [
     uniqueIndex("users_email_idx").on(t.email),
     uniqueIndex("users_handle_idx").on(t.handle),
+    uniqueIndex("users_clerk_user_idx").on(t.clerkUserId),
     index("users_member_number_idx").on(t.ieeeMemberNumber),
   ],
 );
@@ -511,6 +514,48 @@ export const activityLog = pgTable(
   (t) => [index("activity_branch_idx").on(t.branchId, t.createdAt)],
 );
 
+// One annual Pilott subscription per student branch. IEEE dues (member_status) are a different thing.
+export const branchSubscriptions = pgTable(
+  "branch_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    branchId: uuid("branch_id")
+      .notNull()
+      .unique()
+      .references(() => studentBranches.id, { onDelete: "restrict" }),
+    polarCustomerId: text("polar_customer_id"),
+    polarSubscriptionId: text("polar_subscription_id"),
+    polarProductId: text("polar_product_id"),
+    // Polar's status, plus "none" before the first checkout and "revoked" when access ends immediately.
+    status: text("status").notNull().default("none"),
+    currentPeriodStart: timestamp("current_period_start", { withTimezone: true }),
+    currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
+    cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+    canceledAt: timestamp("canceled_at", { withTimezone: true }),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    billingEmail: text("billing_email"),
+    billedByUserId: uuid("billed_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    polarModifiedAt: timestamp("polar_modified_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("branch_subscriptions_customer_idx").on(t.polarCustomerId),
+    uniqueIndex("branch_subscriptions_subscription_idx").on(t.polarSubscriptionId),
+  ],
+);
+
+// Webhook deliveries. The unique event id makes a Polar retry a no-op.
+export const billingEvents = pgTable(
+  "billing_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: text("event_id").notNull(),
+    type: text("type").notNull(),
+    processedAt: timestamp("processed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("billing_events_event_idx").on(t.eventId)],
+);
+
 // ---------- Row types ----------
 export type StudentBranch = typeof studentBranches.$inferSelect;
 export type MemberImport = typeof memberImports.$inferSelect;
@@ -528,3 +573,5 @@ export type EventVolunteer = typeof eventVolunteers.$inferSelect;
 export type VolunteerFeedback = typeof volunteerFeedback.$inferSelect;
 export type ServiceLetterRequest = typeof serviceLetterRequests.$inferSelect;
 export type Award = typeof awards.$inferSelect;
+export type BranchSubscription = typeof branchSubscriptions.$inferSelect;
+export type BillingEvent = typeof billingEvents.$inferSelect;

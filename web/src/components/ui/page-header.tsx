@@ -16,7 +16,7 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("mb-5 flex flex-wrap items-end justify-between gap-x-2.5 gap-y-3 animate-fade-up", className)}>
+    <div className={cn("mb-5 flex flex-wrap items-end justify-between gap-x-2.5 gap-y-3", className)}>
       <div className="min-w-0">
         {eyebrow ? <div className="eyebrow mb-1">{eyebrow}</div> : null}
         <h1 className="line-clamp-2 break-words text-[1.6rem] sm:text-[1.8rem]">{title}</h1>
@@ -87,7 +87,7 @@ export function StatCard({
       {hint ? <div className="mt-2 text-[12.5px] text-ink-muted">{hint}</div> : null}
     </>
   );
-  const cls = cn("block card bg-surface px-5 py-4 animate-fade-up", href && "card-hover", className);
+  const cls = cn("block card bg-surface px-5 py-4", href && "card-hover", className);
   if (href) {
     return (
       <Link href={href} className={cls}>
@@ -112,7 +112,7 @@ export function Section({
   className?: string;
 }) {
   return (
-    <section className={cn("animate-fade-up", className)}>
+    <section className={className}>
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 className="text-[1.2rem]">{title}</h2>

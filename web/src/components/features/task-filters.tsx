@@ -33,7 +33,7 @@ export function TaskFilters({
   const mine = params.get("mine") === "1";
 
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-2 animate-fade-up">
+    <div className="mb-4 flex flex-wrap items-center gap-2">
       <div className="inline-flex gap-1 rounded-full bg-surface p-1">
         <Link href={`${base}/board${query ? `?${query}` : ""}`} className={cn("inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-200", view === "board" ? "bg-line-strong text-ink" : "text-ink-secondary hover:bg-hover hover:text-ink")}>
           <KanbanSquare className="size-3.5" /> Board

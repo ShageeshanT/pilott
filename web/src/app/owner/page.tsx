@@ -7,10 +7,12 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState, PageHeader, StatCard } from "@/components/ui/page-header";
 import { formatRelative } from "@/lib/utils";
+import { requireOwner } from "@/lib/auth";
 
 export const metadata = { title: "Admin console" };
 
 export default async function OwnerHome() {
+  await requireOwner();
   const [stats, branches, imports] = await Promise.all([platformStats(), listBranchesWithStats(), listImports(5)]);
   return (
     <>
@@ -38,7 +40,7 @@ export default async function OwnerHome() {
       </div>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2 animate-fade-up">
+        <Card className="lg:col-span-2">
           <CardHeader title="Branches" actions={<ButtonLink href="/owner/branches" variant="ghost" size="sm">Manage</ButtonLink>} />
           <CardContent className="space-y-2 pt-0">
             {branches.length ? (
@@ -63,7 +65,7 @@ export default async function OwnerHome() {
           </CardContent>
         </Card>
 
-        <Card className="animate-fade-up stagger-2">
+        <Card>
           <CardHeader title="Recent imports" actions={<ButtonLink href="/owner/imports" variant="ghost" size="sm">All</ButtonLink>} />
           <CardContent className="space-y-2 pt-0">
             {imports.length ? (

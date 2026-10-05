@@ -32,7 +32,7 @@ export default async function ServiceLettersPage({ params }: PageProps<"/b/[slug
   return (
     <>
       <PageHeader title="Service letters" description={rows.length ? `${pluralize(open, "request")} open · ${rows.length} in total` : "Requests from volunteers land here."} />
-      <Card className="animate-fade-up">
+      <Card>
         {rows.length ? (
           <Table>
             <THead>

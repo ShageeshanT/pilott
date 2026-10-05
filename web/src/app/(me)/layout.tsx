@@ -3,6 +3,7 @@ import { AppShell, type NavGroup } from "@/components/layout/app-shell";
 import { branchNav, branchShortName, ownerNav, sidebarCollapsed, toShellUser } from "@/components/layout/shell-data";
 import { getBranchBySlug } from "@/data/branches";
 import { requireUser } from "@/lib/auth";
+import { branchMayCreateEvents } from "@/lib/billing";
 import { isInBranch } from "@/lib/permissions";
 import { homeFor } from "@/lib/routing";
 
@@ -32,7 +33,7 @@ export default async function MeLayout({ children }: LayoutProps<"/">) {
       title={title}
       defaultCollapsed={collapsed}
       signOutAction={signOut}
-      propose={branch && isInBranch(user, branch.id) ? { branchId: branch.id, branchSlug: branch.slug } : undefined}
+      propose={branch && isInBranch(user, branch.id) && (await branchMayCreateEvents(branch.id, user.isOwner)) ? { branchId: branch.id, branchSlug: branch.slug } : undefined}
     >
       {children}
     </AppShell>

@@ -54,7 +54,7 @@ export default async function BacklogPage({ params, searchParams }: PageProps<"/
       />
       <TaskFilters base={base} events={options.events} teams={options.teams} view="list" showStatus />
 
-      <Card className="animate-fade-up stagger-1">
+      <Card>
         {rows.length ? (
           <Table>
             <THead>

@@ -6,17 +6,20 @@ import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { requireUser } from "@/lib/auth";
 import { JoinRedirect } from "./join-redirect";
 
 export const metadata = { title: "Join a branch" };
 
 export default async function NoBranchPage() {
+  // Session first: it makes the page dynamic before any query, so a build never opens the database here.
+  await requireUser();
   const branches = await listBranches();
   const only = branches.length === 1 ? branches[0] : null;
   return (
     <div className="mx-auto max-w-lg">
       <PageHeader title="Join your student branch" />
-      <Card className="animate-fade-up">
+      <Card>
         <CardHeader title={only ? only.name : "Pick a branch"} icon={<Building2 />} />
         <JoinRedirect>
           <CardContent className="pt-0">

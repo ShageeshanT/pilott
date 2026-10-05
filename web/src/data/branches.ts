@@ -1,4 +1,5 @@
-import { and, asc, count, countDistinct, eq, gte, inArray, ne, sql } from "drizzle-orm";
+import { cache } from "react";
+import { asc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { chapters, events, ieeeMembers, roleAssignments, studentBranches, tasks, users } from "@/db/schema";
 
@@ -7,11 +8,12 @@ export async function listBranches() {
   return db.select().from(studentBranches).orderBy(asc(studentBranches.name));
 }
 
-export async function getBranchBySlug(slug: string) {
+/** Cached per request: the layout and the page both ask for it. */
+export const getBranchBySlug = cache(async (slug: string) => {
   const db = await getDb();
   const [row] = await db.select().from(studentBranches).where(eq(studentBranches.slug, slug)).limit(1);
   return row ?? null;
-}
+});
 
 export async function getBranchById(id: string) {
   const db = await getDb();
@@ -40,44 +42,29 @@ export async function listBranchesWithStats() {
 
 export async function branchStats(branchId: string) {
   const db = await getDb();
-  const [roster] = await db
+  // One statement. The local database runs a single connection, so six counts in a row wait on each other.
+  const sbId = sql`${studentBranches}.${sql.identifier("id")}`;
+  const [row] = await db
     .select({
-      total: count(),
-      paid: sql<number>`count(*) filter (where ${ieeeMembers.status} = 'active')::int`,
-      unpaid: sql<number>`count(*) filter (where ${ieeeMembers.status} in ('arrears','inactive'))::int`,
+      rosterTotal: sql<number>`(select count(*)::int from ${ieeeMembers} where ${ieeeMembers.branchId} = ${sbId})`,
+      rosterPaid: sql<number>`(select count(*)::int from ${ieeeMembers} where ${ieeeMembers.branchId} = ${sbId} and ${ieeeMembers.status} = 'active')`,
+      rosterUnpaid: sql<number>`(select count(*)::int from ${ieeeMembers} where ${ieeeMembers.branchId} = ${sbId} and ${ieeeMembers.status} in ('arrears','inactive'))`,
+      accountsTotal: sql<number>`(select count(distinct ${roleAssignments.userId})::int from ${roleAssignments} where ${roleAssignments.branchId} = ${sbId})`,
+      accountsVerified: sql<number>`(select count(distinct ra.user_id)::int from ${roleAssignments} ra join ${users} u on u.id = ra.user_id where ra.branch_id = ${sbId} and u.verified_at is not null)`,
+      chapters: sql<number>`(select count(*)::int from ${chapters} where ${chapters.branchId} = ${sbId})`,
+      upcomingEvents: sql<number>`(select count(*)::int from ${events} where ${events.branchId} = ${sbId} and ${events.startsAt} >= now() and ${events.status} in ('approved','planning','scheduled'))`,
+      openTasks: sql<number>`(select count(*)::int from ${tasks} where ${tasks.branchId} = ${sbId} and ${tasks.status} <> 'done')`,
+      proposedEvents: sql<number>`(select count(*)::int from ${events} where ${events.branchId} = ${sbId} and ${events.status} = 'proposed')`,
     })
-    .from(ieeeMembers)
-    .where(eq(ieeeMembers.branchId, branchId));
-
-  const [accounts] = await db
-    .select({
-      total: countDistinct(roleAssignments.userId),
-      verified: sql<number>`count(distinct ${roleAssignments.userId}) filter (where ${users.verifiedAt} is not null)::int`,
-    })
-    .from(roleAssignments)
-    .innerJoin(users, eq(users.id, roleAssignments.userId))
-    .where(eq(roleAssignments.branchId, branchId));
-
-  const [chapterRow] = await db.select({ n: count() }).from(chapters).where(eq(chapters.branchId, branchId));
-  const [upcoming] = await db
-    .select({ n: count() })
-    .from(events)
-    .where(and(eq(events.branchId, branchId), gte(events.startsAt, new Date()), inArray(events.status, ["approved", "planning", "scheduled"])));
-  const [openTasks] = await db
-    .select({ n: count() })
-    .from(tasks)
-    .where(and(eq(tasks.branchId, branchId), ne(tasks.status, "done")));
-  const [proposed] = await db
-    .select({ n: count() })
-    .from(events)
-    .where(and(eq(events.branchId, branchId), eq(events.status, "proposed")));
+    .from(studentBranches)
+    .where(eq(studentBranches.id, branchId));
 
   return {
-    roster: { total: roster?.total ?? 0, paid: roster?.paid ?? 0, unpaid: roster?.unpaid ?? 0 },
-    accounts: { total: accounts?.total ?? 0, verified: accounts?.verified ?? 0 },
-    chapters: chapterRow?.n ?? 0,
-    upcomingEvents: upcoming?.n ?? 0,
-    proposedEvents: proposed?.n ?? 0,
-    openTasks: openTasks?.n ?? 0,
+    roster: { total: row?.rosterTotal ?? 0, paid: row?.rosterPaid ?? 0, unpaid: row?.rosterUnpaid ?? 0 },
+    accounts: { total: row?.accountsTotal ?? 0, verified: row?.accountsVerified ?? 0 },
+    chapters: row?.chapters ?? 0,
+    upcomingEvents: row?.upcomingEvents ?? 0,
+    proposedEvents: row?.proposedEvents ?? 0,
+    openTasks: row?.openTasks ?? 0,
   };
 }

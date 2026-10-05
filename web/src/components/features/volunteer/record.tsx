@@ -35,7 +35,7 @@ function Fact({ icon, label, value }: { icon: React.ReactNode; label: string; va
 export function SummaryBox({ user, slots }: { user: RecordUser; slots: VolunteerRecord["slots"] }) {
   const free = slots.max - slots.used;
   return (
-    <Card className="overflow-hidden animate-fade-up">
+    <Card className="overflow-hidden">
       <div className="h-20 bg-primary-soft" />
       <div className="px-5 pb-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -130,7 +130,7 @@ export function EngagementCard({ e, base, owner = true }: { e: Engagement; base:
             {done ? "Completed" : "Active"}
           </Badge>
         </div>
-        <p className="mt-0.5 truncate text-[12.5px] text-ink-muted">{e.chapterNames.length ? e.chapterNames.map(chapterShort).join(" × ") : "Student Branch event"}</p>
+        <p className="mt-0.5 truncate text-[12.5px] text-ink-muted">{e.chapterNames.length ? e.chapterNames.map(chapterShort).join("×") : "Student Branch event"}</p>
       </div>
 
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-ink-muted">
@@ -222,7 +222,7 @@ export function EngagementTimeline({ record, base, owner = true, registryHref }:
   const { standing, active, past } = record;
   if (!standing.length && !active.length && !past.length) {
     return (
-      <Card className="animate-fade-up stagger-1">
+      <Card>
         <EmptyState
           icon={<History />}
           title="No engagements yet"
@@ -240,7 +240,7 @@ export function EngagementTimeline({ record, base, owner = true, registryHref }:
   }
   const dot = <span aria-hidden className="absolute -left-[29px] top-1 size-2.5 rounded-full bg-primary ring-4 ring-canvas" />;
   return (
-    <div className="ml-1 space-y-7 border-l border-line-strong pl-6 animate-fade-up stagger-1">
+    <div className="ml-1 space-y-7 border-l border-line-strong pl-6">
       {standing.length ? (
         <section className="relative">
           {dot}
@@ -299,7 +299,7 @@ export function Insights({ user, record, className }: { user: Pick<User, "verifi
   const { insights, awards, joinedAt } = record;
   return (
     <div className={cn("space-y-4", className)}>
-      <Card className="animate-fade-up stagger-2">
+      <Card>
         <div className="px-5 pb-1 pt-4">
           <h2 className="kicker">Insights</h2>
         </div>
@@ -328,7 +328,7 @@ export function Insights({ user, record, className }: { user: Pick<User, "verifi
         </CardContent>
       </Card>
 
-      <Card className="animate-fade-up stagger-3">
+      <Card>
         <CardHeader title="Skills" icon={<Sparkles />} description="Earned from post-event feedback" />
         <CardContent className="pb-4 pt-0">
           {insights.skills.length ? (
@@ -346,7 +346,7 @@ export function Insights({ user, record, className }: { user: Pick<User, "verifi
       </Card>
 
       {awards.length ? (
-        <Card className="animate-fade-up stagger-4">
+        <Card>
           <CardHeader title="Recognitions" icon={<AwardIcon />} />
           <CardContent className="space-y-2 pb-4 pt-0">
             {awards.map((a) => (

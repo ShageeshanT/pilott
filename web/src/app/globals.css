@@ -112,9 +112,12 @@
 
   --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
 
-  --animate-fade-up: fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-fade-up: fade-up 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-fade-in: fade-in 0.3s ease-out both;
   --animate-pop: pop 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* Exits are quicker than entrances so a closed layer never lingers. */
+  --animate-fade-out: fade-out 0.16s ease-in both;
+  --animate-pop-out: pop-out 0.14s ease-in both;
   --animate-float: float 7s ease-in-out infinite;
   --animate-float-slow: float 11s ease-in-out infinite;
   --animate-spin-slow: spin 14s linear infinite;
@@ -133,6 +136,12 @@
   @keyframes pop {
     from { opacity: 0; transform: scale(0.97); }
     to { opacity: 1; transform: scale(1); }
+  }
+  @keyframes fade-out {
+    to { opacity: 0; }
+  }
+  @keyframes pop-out {
+    to { opacity: 0; transform: scale(0.97); }
   }
   @keyframes float {
     0%, 100% { transform: translate3d(0, 0, 0); }
@@ -280,10 +289,13 @@ html[data-theme="light"] {
   h5 { font-size: 0.875rem; font-weight: 600; }
   ::selection { background: rgb(26 109 255 / 0.45); color: #fff; }
   html[data-theme="light"] ::selection { background: #00629b; }
+  /* The ring follows each control's own corners (pills stay pills when focused). */
   :focus-visible {
     outline: 2px solid var(--color-primary-text);
     outline-offset: 2px;
-    border-radius: 8px;
+  }
+  input, textarea {
+    caret-color: var(--color-primary-text);
   }
   button, [role="button"] { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
@@ -446,10 +458,35 @@ html[data-theme="light"] {
   animation-delay: calc(var(--at) * 13.5s);
 }
 
+/* Placeholder block while a page streams in: a raised fill with a slow, soft sheen across it. */
 @utility skeleton {
-  background: linear-gradient(90deg, var(--color-hover) 25%, var(--color-line) 50%, var(--color-hover) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.6s linear infinite;
+  background-color: var(--color-raised);
+  background-image: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--color-ink) 6%, transparent) 50%, transparent 70%);
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+  animation: shimmer 1.8s ease-in-out infinite;
+}
+
+/*
+ * Each block of a page settles in as it arrives: the skeleton first, then the real content that
+ * replaces it. Only the page's top-level blocks animate, once, when they are inserted; re-renders
+ * and filter changes leave them alone. `backwards` drops the transform when it ends, so nothing
+ * inside keeps a stacking context it did not ask for.
+ */
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+@layer components {
+  .page-in > * {
+    animation: page-in 0.32s var(--ease-glide) backwards;
+  }
+}
+
+/* Theme switch: the browser cross-fades the old look into the new one. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.28s;
+  animation-timing-function: ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {

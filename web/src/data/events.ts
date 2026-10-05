@@ -133,6 +133,28 @@ export async function eventOptions(branchId: string) {
     .orderBy(sql`${events.startsAt} asc nulls last`);
 }
 
+/** The three home lists in one read: proposed, the next few live events, and completed. */
+export async function homeEventCards(branchId: string) {
+  const db = await getDb();
+  const rows = await db
+    .select({
+      event: events,
+      lead: publicUserColumns,
+      chapterNames,
+      chapterIds,
+    })
+    .from(events)
+    .leftJoin(users, eq(users.id, events.leadUserId))
+    .where(and(eq(events.branchId, branchId), inArray(events.status, ["proposed", "approved", "planning", "scheduled", "completed"])))
+    .orderBy(sql`${events.startsAt} asc nulls last`, desc(events.createdAt));
+  const live = rows.filter((row) => row.event.status === "approved" || row.event.status === "planning" || row.event.status === "scheduled");
+  return {
+    proposed: rows.filter((row) => row.event.status === "proposed"),
+    upcoming: live.slice(0, 4),
+    completed: rows.filter((row) => row.event.status === "completed"),
+  };
+}
+
 export async function upcomingEvents(branchId: string, limit = 5) {
   const db = await getDb();
   return db

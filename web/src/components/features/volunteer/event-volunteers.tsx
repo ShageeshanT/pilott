@@ -157,13 +157,13 @@ export function VolunteersCard({ eventId, rows, canManage, canInvite, people }: 
   const registered = rows.filter((r) => r.seat.status === "registered").length;
   const waiting = rows.filter((r) => r.seat.status === "requested").length;
   return (
-    <Card id="volunteers" className="scroll-mt-6 animate-fade-up">
+    <Card id="volunteers" className="scroll-mt-6">
       <CardHeader
         title="Volunteers"
         icon={<Users />}
         description={
           shown.length
-            ? [registered ? `${registered} on the OC` : null, canManage && waiting ? `${waiting} asked to join` : null].filter(Boolean).join(" · ") || "Invitations sent, nobody confirmed yet."
+            ? [registered ? `${registered} on the OC` : null, canManage && waiting ? `${waiting} asked to join` : null].filter(Boolean).join("·") || "Invitations sent, nobody confirmed yet."
             : "People who help on the day without a committee seat or a team. Members can also ask to join from the project registry."
         }
         actions={canInvite ? <InviteVolunteerDialog eventId={eventId} people={people} /> : null}
@@ -225,7 +225,7 @@ export function FeedbackCard({ participants, rows, viewerId }: { participants: P
   const verified = rows.filter((r) => r.feedback.status === "verified").length;
   const toVerify = rows.length - verified;
   return (
-    <Card id="feedback" className="scroll-mt-6 animate-fade-up">
+    <Card id="feedback" className="scroll-mt-6">
       <CardHeader
         title="Volunteer feedback"
         icon={<ClipboardList />}

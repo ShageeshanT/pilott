@@ -30,7 +30,7 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/b
     <>
       <PageHeader
         title="Events"
-        actions={ctx.canPropose ? <QuickEventDialog branchId={branch.id} branchSlug={branch.slug} label={ctx.isManager ? "New event" : "Propose an event"} /> : null}
+        actions={ctx.canCreateEvent ? <QuickEventDialog branchId={branch.id} branchSlug={branch.slug} label={ctx.isManager ? "New event" : "Propose an event"} /> : null}
       />
       <LinkTabs
         items={[
@@ -45,14 +45,14 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/b
 
       {rows.length ? (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {rows.map(({ event, lead, chapterNames, chapterIds, taskTotal, taskDone, ocSize }, i) => {
+          {rows.map(({ event, lead, chapterNames, chapterIds, taskTotal, taskDone, ocSize }) => {
             const pct = taskTotal ? Math.round((taskDone / taskTotal) * 100) : 0;
             const hot = event.status === "scheduled" || event.status === "planning";
             const scope = { ...event, chapterIds };
             const approvable = event.status === "proposed" && canApproveEvent(user, scope);
             const reportable = event.status === "completed" && canManageEvent(user, scope);
             return (
-              <article key={event.id} className={cn("flex flex-col card bg-surface p-4 animate-fade-up", `stagger-${Math.min(i, 8)}`)}>
+              <article key={event.id} className="flex flex-col card bg-surface p-4">
                 <Link href={`${base}/events/${event.id}`} className="card-hover flex items-start gap-3.5 rounded-[var(--radius-control)]">
                   <DateTile date={event.startsAt} tone={hot ? "hot" : event.status === "proposed" ? "warm" : "idle"} />
                   <div className="min-w-0 flex-1">
@@ -66,7 +66,7 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/b
                     </div>
                     <h3 className="mt-2 line-clamp-2 text-[17px] leading-snug">{event.title}</h3>
                     <div className="mt-1.5 space-y-0.5 text-xs text-ink-muted">
-                      {chapterNames.length ? <div className="truncate">{chapterNames.map(chapterShort).join(" × ")}</div> : null}
+                      {chapterNames.length ? <div className="truncate">{chapterNames.map(chapterShort).join("×")}</div> : null}
                       {event.venue || event.isOnline ? (
                         <div className="flex items-center gap-1 truncate">
                           {event.isOnline ? <Video className="size-3.5 shrink-0" /> : <MapPin className="size-3.5 shrink-0" />}
@@ -109,8 +109,8 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/b
           <EmptyState
             icon={<CalendarDays />}
             title={status === "open" ? "No open events" : `No ${status === "all" ? "" : status + " "}events`}
-            description={ctx.canPropose ? "Propose the next one. It starts as a proposal for the ExCom to approve." : "Events appear here once someone proposes one."}
-            action={ctx.canPropose ? <QuickEventDialog branchId={branch.id} branchSlug={branch.slug} appearance="empty" /> : undefined}
+            description={ctx.canCreateEvent ? "Propose the next one. It starts as a proposal for the ExCom to approve." : ctx.canPropose ? "This branch needs an active Pilott subscription before new events can be proposed." : "Events appear here once someone proposes one."}
+            action={ctx.canCreateEvent ? <QuickEventDialog branchId={branch.id} branchSlug={branch.slug} appearance="empty" /> : undefined}
           />
         </Card>
       )}

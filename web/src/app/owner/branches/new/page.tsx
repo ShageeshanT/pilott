@@ -15,7 +15,7 @@ export default function NewBranchPage() {
     <>
       <PageHeader title="Register a branch" />
       <ActionForm action={createBranch} className="grid gap-4 lg:grid-cols-5" silent>
-        <Card className="lg:col-span-3 animate-fade-up">
+        <Card className="lg:col-span-3">
           <CardHeader title="Branch" description="How the branch appears to members and how roster rows are matched to it." />
           <CardContent className="space-y-4 pt-0">
             <FormError />
@@ -47,7 +47,7 @@ export default function NewBranchPage() {
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-2 animate-fade-up stagger-1">
+        <Card className="lg:col-span-2">
           <CardHeader title="First admin" description="Existing account by email, or a new one with a temporary password." />
           <CardContent className="space-y-4 pt-0">
             <Field name="adminEmail" label="Admin email">

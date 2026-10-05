@@ -6,6 +6,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { roleAssignments, sessions, users, type RoleAssignment, type User } from "@/db/schema";
+import { clerkEnabled } from "@/lib/auth-mode";
+import { userFromClerkSession } from "@/lib/clerk-user";
 
 export const SESSION_COOKIE = "pilott_session";
 const SESSION_DAYS = 30;
@@ -47,18 +49,27 @@ export type CurrentUser = User & { roles: RoleAssignment[] };
  * Cached per request. Never sets cookies, so it is safe in Server Components.
  */
 export const getSessionUser = cache(async (): Promise<CurrentUser | null> => {
+  if (clerkEnabled()) {
+    const clerkUser = await userFromClerkSession();
+    if (clerkUser) {
+      const db = await getDb();
+      const roles = await db.select().from(roleAssignments).where(eq(roleAssignments.userId, clerkUser.id));
+      return { ...clerkUser, roles };
+    }
+  }
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
   const db = await getDb();
-  const [row] = await db
-    .select({ user: users })
+  const rows = await db
+    .select({ user: users, role: roleAssignments })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
-    .where(and(eq(sessions.tokenHash, hashToken(token)), gt(sessions.expiresAt, new Date())))
-    .limit(1);
+    .leftJoin(roleAssignments, eq(roleAssignments.userId, users.id))
+    .where(and(eq(sessions.tokenHash, hashToken(token)), gt(sessions.expiresAt, new Date())));
+  const row = rows[0];
   if (!row) return null;
-  const roles = await db.select().from(roleAssignments).where(eq(roleAssignments.userId, row.user.id));
+  const roles = rows.flatMap((r) => (r.role ? [r.role] : []));
   return { ...row.user, roles };
 });
 

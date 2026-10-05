@@ -46,11 +46,11 @@ export default async function PublicProfilePage(props: PageProps<"/u/[userId]">)
   if (stats.eventsLed) chips.push({ key: "led", label: `Led ${stats.eventsLed} event${stats.eventsLed === 1 ? "" : "s"}`, icon: <Rocket /> });
   if (verified) chips.push({ key: "ieee", label: paid ? `Paid member${member?.paidThrough ? ` ${member.paidThrough}` : ""}` : "IEEE member", icon: <ShieldCheck /> });
 
-  const school = [user.degreeProgram, user.university?.replace("Sri Lanka Institute of Information Technology", "SLIIT"), user.graduationYear ? `Class of ${user.graduationYear}` : null].filter(Boolean).join(" · ");
+  const school = [user.degreeProgram, user.university?.replace("Sri Lanka Institute of Information Technology", "SLIIT"), user.graduationYear ? `Class of ${user.graduationYear}` : null].filter(Boolean).join("·");
 
   return (
     <div className="mx-auto max-w-3xl">
-      <Card className="animate-fade-up">
+      <Card>
         <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-start sm:p-7">
           <Avatar user={user} size="2xl" className="shrink-0" />
           <div className="min-w-0 flex-1">
@@ -108,7 +108,7 @@ export default async function PublicProfilePage(props: PageProps<"/u/[userId]">)
       </Card>
 
       {experiences.length || record.awards.length ? (
-        <Card className="mt-4 animate-fade-up stagger-1">
+        <Card className="mt-4">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pb-1 pt-3.5">
             <span className="text-[14px] font-semibold">Volunteering</span>
             <span className="text-[12.5px] text-ink-muted">
@@ -118,7 +118,7 @@ export default async function PublicProfilePage(props: PageProps<"/u/[userId]">)
                 record.awards.length ? pluralize(record.awards.length, "award") : null,
               ]
                 .filter(Boolean)
-                .join(" · ")}
+                .join("·")}
             </span>
           </div>
           {record.insights.skills.length || record.awards.length ? (
@@ -164,7 +164,7 @@ export default async function PublicProfilePage(props: PageProps<"/u/[userId]">)
       ) : null}
 
       {ledEvents.length ? (
-        <Card className="mt-4 animate-fade-up stagger-1">
+        <Card className="mt-4">
           <div className="px-4 pb-1 pt-3.5 text-[14px] font-semibold">Events led</div>
           <div className="divide-y divide-line">
             {ledEvents.map((e) => (

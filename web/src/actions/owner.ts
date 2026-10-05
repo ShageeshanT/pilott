@@ -5,8 +5,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { events, ieeeMembers, roleAssignments, studentBranches, tasks, users } from "@/db/schema";
+import { branchSubscriptions, events, ieeeMembers, roleAssignments, studentBranches, tasks, users } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
+import { deleteClerkUser } from "@/lib/clerk-user";
 import { fail, fromZod, optStr, str, succeed, type ActionState } from "@/lib/action-state";
 import { hashPassword } from "@/lib/password";
 import { slugify } from "@/lib/utils";
@@ -204,6 +205,8 @@ export async function deleteBranch(fd: FormData): Promise<ActionState> {
   const branchId = str(fd, "branchId");
   const db = await getDb();
   await db.update(ieeeMembers).set({ branchId: null }).where(eq(ieeeMembers.branchId, branchId));
+  // The subscription row refers to the branch (on delete restrict), so it goes first.
+  await db.delete(branchSubscriptions).where(eq(branchSubscriptions.branchId, branchId));
   await db.delete(studentBranches).where(eq(studentBranches.id, branchId));
   revalidatePath("/", "layout");
   redirect("/owner/branches");
@@ -243,6 +246,7 @@ export async function deleteUserAccount(fd: FormData): Promise<ActionState> {
   await db.update(events).set({ leadUserId: null }).where(eq(events.leadUserId, userId));
   await db.update(tasks).set({ assigneeUserId: null }).where(eq(tasks.assigneeUserId, userId));
   await db.delete(users).where(eq(users.id, userId));
+  await deleteClerkUser(target.clerkUserId);
   const name = `${target.firstName} ${target.lastName}`.trim();
   for (const branchId of branchIds) {
     await logActivity(db, { branchId, actorUserId: me.id, action: "user.deleted", entityType: "user", entityId: userId, summary: `${name}'s account was deleted` });

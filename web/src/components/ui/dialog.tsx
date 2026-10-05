@@ -24,10 +24,10 @@ export function DialogContent({
   const widths = { sm: "max-w-sm", md: "max-w-md", lg: "max-w-xl" };
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim/60 backdrop-blur-[2px] data-[state=open]:animate-fade-in" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim/60 backdrop-blur-[2px] data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out" />
       <DialogPrimitive.Content
         className={cn(
-          "fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-[28px] bg-surface shadow-[var(--shadow-pop)] outline-none data-[state=open]:animate-pop",
+          "fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-[28px] bg-surface shadow-[var(--shadow-pop)] outline-none data-[state=open]:animate-pop data-[state=closed]:animate-pop-out",
           widths[size],
           className,
         )}

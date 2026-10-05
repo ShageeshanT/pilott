@@ -8,7 +8,7 @@ import type { TaskRow } from "@/data/tasks";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { TASK_PRIORITY_LABELS, TASK_STATUS_COLORS, TASK_STATUS_LABELS, TASK_STATUS_ORDER, type ChipColor } from "@/lib/constants";
+import { TASK_PRIORITY_COLORS, TASK_PRIORITY_LABELS, TASK_STATUS_COLORS, TASK_STATUS_LABELS, TASK_STATUS_ORDER, type ChipColor } from "@/lib/constants";
 import { cn, dueLabel, fullName } from "@/lib/utils";
 import { TaskDialog, type TaskOptions } from "./task-dialog";
 
@@ -63,12 +63,6 @@ export function MoveButtons({
   );
 }
 
-const PRIORITY_STRIPE: Record<string, string> = {
-  high: "before:bg-danger",
-  medium: "before:bg-transparent",
-  low: "before:bg-line-strong",
-};
-
 export function TaskCard({
   row,
   branchId,
@@ -97,8 +91,6 @@ export function TaskCard({
     <div
       className={cn(
         "group relative rounded-2xl bg-raised px-3.5 py-3 transition-[box-shadow,transform,opacity,background-color] duration-200 hover:bg-line-strong/70",
-        "before:absolute before:bottom-3 before:left-1 before:top-3 before:w-[3px] before:rounded-full",
-        PRIORITY_STRIPE[task.priority],
         done && "opacity-60",
         ghost && "opacity-40 scale-[0.98]",
         draggable && "cursor-grab active:cursor-grabbing",
@@ -123,16 +115,16 @@ export function TaskCard({
           />
         ) : null}
       </div>
-      {showStatus || task.priority === "high" || eventTitle || teamName || due ? (
+      {showStatus || task.priority !== "medium" || eventTitle || teamName || due ? (
         <div className="mt-1.5 flex flex-wrap items-center gap-1">
           {showStatus ? (
             <Badge color={TASK_STATUS_COLORS[task.status]} size="xs" dot>
               {TASK_STATUS_LABELS[task.status]}
             </Badge>
           ) : null}
-          {task.priority === "high" ? (
-            <Badge color="rose" size="xs">
-              {TASK_PRIORITY_LABELS.high}
+          {task.priority !== "medium" ? (
+            <Badge color={TASK_PRIORITY_COLORS[task.priority]} size="xs">
+              {TASK_PRIORITY_LABELS[task.priority]}
             </Badge>
           ) : null}
           {eventTitle ? (

@@ -7,6 +7,7 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { events, tasks, userAvatars, users } from "@/db/schema";
 import { destroySession, getCurrentUser } from "@/lib/auth";
+import { deleteClerkUser, endClerkSession } from "@/lib/clerk-user";
 import { fail, fromZod, str, succeed, type ActionState } from "@/lib/action-state";
 import { cleanMemberNumber } from "@/lib/csv";
 import { HANDLE_RE, handleProblem, handleTaken, normalizeHandle } from "@/lib/handle";
@@ -198,6 +199,7 @@ export async function changePassword(_prev: ActionState, fd: FormData): Promise<
     confirmPassword: str(fd, "confirmPassword"),
   });
   if (!parsed.success) return fromZod(parsed.error);
+  if (!me.passwordHash) return fail("This account signs in with Google, so it has no Pilott password to change.");
   if (!(await verifyPassword(parsed.data.currentPassword, me.passwordHash))) {
     return fail("Current password is incorrect.", { currentPassword: "Incorrect" });
   }
@@ -216,13 +218,22 @@ export async function deleteAccount(_prev: ActionState, fd: FormData): Promise<A
   const me = await getCurrentUser();
   if (!me) return fail("Sign in first.");
   if (me.isOwner) return fail("The Student Branch account cannot delete itself. It is the account the branch runs on.");
-  const password = str(fd, "password");
-  if (!password) return fail("Enter your password to confirm.", { password: "Required" });
-  if (!(await verifyPassword(password, me.passwordHash))) return fail("That password is not right.", { password: "Incorrect" });
+  if (me.passwordHash) {
+    const password = str(fd, "password");
+    if (!password) return fail("Enter your password to confirm.", { password: "Required" });
+    if (!(await verifyPassword(password, me.passwordHash))) return fail("That password is not right.", { password: "Incorrect" });
+  } else {
+    // Accounts that sign in with Google have no Pilott password; typing the address confirms instead.
+    if (str(fd, "confirmEmail").toLowerCase() !== me.email.toLowerCase()) {
+      return fail("Type your email address exactly as shown to confirm.", { confirmEmail: "Does not match" });
+    }
+  }
   const db = await getDb();
   await db.update(events).set({ leadUserId: null }).where(eq(events.leadUserId, me.id));
   await db.update(tasks).set({ assigneeUserId: null }).where(eq(tasks.assigneeUserId, me.id));
   await db.delete(users).where(eq(users.id, me.id));
+  await deleteClerkUser(me.clerkUserId);
+  await endClerkSession();
   await destroySession();
   redirect("/?deleted=1");
 }

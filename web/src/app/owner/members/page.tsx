@@ -73,7 +73,7 @@ export default async function RegistryPage(props: PageProps<"/owner/members">) {
         ]}
       />
 
-      <Card className="animate-fade-up">
+      <Card>
         {result.rows.length ? (
           <>
             <Table>

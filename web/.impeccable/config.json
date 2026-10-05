@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "src/app/globals.css"
+        ],
+        "createdAt": "2026-10-05T05:51:45.477Z",
+        "reason": "Pilott brand: the user's standing design preference keeps the logo gradient on one highlighted phrase (brand-text utility), recorded 2026-10-01"
+      }
+    ]
+  }
+}

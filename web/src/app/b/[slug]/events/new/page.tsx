@@ -9,7 +9,7 @@ import { getBranchContext } from "@/lib/branch-context";
 export default async function NewEventPage({ params }: PageProps<"/b/[slug]/events/new">) {
   const { slug } = await params;
   const ctx = await getBranchContext(slug);
-  if (!ctx.canPropose) redirect(`${ctx.base}/events`);
+  if (!ctx.canCreateEvent) redirect(`${ctx.base}/events`);
   const [chapters, people] = await Promise.all([listBranchChapters(ctx.branch.id), branchPeopleOptions(ctx.branch.id)]);
   return (
     <>

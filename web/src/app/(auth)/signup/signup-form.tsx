@@ -51,7 +51,8 @@ function useHandleStatus(handle: string): HandleStatus {
   return check.available ? { kind: "available" } : { kind: "taken", suggestion: check.suggestion };
 }
 
-export function SignUpForm({ branches, emailCodes }: { branches: { id: string; name: string }[]; emailCodes: boolean }) {
+/** `flush` drops the top gap when the Google button and divider already sit above the form. */
+export function SignUpForm({ branches, emailCodes, flush }: { branches: { id: string; name: string }[]; emailCodes: boolean; flush?: boolean }) {
   const only = branches.length === 1 ? branches[0] : null;
   const [first, setFirst] = React.useState("");
   const [last, setLast] = React.useState("");
@@ -67,7 +68,7 @@ export function SignUpForm({ branches, emailCodes }: { branches: { id: string; n
   };
 
   return (
-    <ActionForm action={signUp} className="mt-5 space-y-3" silent>
+    <ActionForm action={signUp} className={flush ? "space-y-3" : "mt-5 space-y-3"} silent>
       <FormError />
       <div className="grid grid-cols-2 gap-2.5">
         <Field name="firstName" label="First name">

@@ -302,9 +302,20 @@ export async function getFeedbackToVerify(branchId: string, user: CurrentUser) {
   return rows.filter((r) => r.feedback.userId !== user.id && canManageEvent(user, { ...r.event, chapterIds: r.chapterIds }));
 }
 
-/** Sidebar badges: things waiting on this person. Cached per request. */
+/** Sidebar badges: things waiting on this person. Cached per request, so a badge is right after every action. */
 export const volunteerNavCounts = cache(async (branchId: string, user: CurrentUser) => {
   const db = await getDb();
+  // The branch account has no personal volunteering record. Skip rebuilding it on every page.
+  if (user.isOwner) {
+    const [[letters], requests] = await Promise.all([
+      db
+        .select({ n: count() })
+        .from(serviceLetterRequests)
+        .where(and(eq(serviceLetterRequests.branchId, branchId), inArray(serviceLetterRequests.status, ["pending", "in_progress"]))),
+      getJoinRequests(branchId, user),
+    ]);
+    return { feedbackDue: 0, registry: requests.length, letters: letters?.n ?? 0 };
+  }
   const canRunEvents = user.roles.some((r) => r.branchId === branchId && (r.role === "excom" || r.role === "owner")) || user.isOwner;
   const [record, [invites], requests, [letters]] = await Promise.all([
     getVolunteerRecord(user.id, branchId),

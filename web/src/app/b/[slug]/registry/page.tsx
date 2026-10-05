@@ -15,7 +15,7 @@ import { formatRelative, fullName } from "@/lib/utils";
 
 function Group({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <section className="animate-fade-up">
+    <section>
       <div className="mb-3">
         <h2 className="kicker">{title}</h2>
         {hint ? <p className="mt-0.5 text-[12.5px] text-ink-muted">{hint}</p> : null}

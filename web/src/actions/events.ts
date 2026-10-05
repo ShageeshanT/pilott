@@ -9,6 +9,7 @@ import { events, eventStatusEnum, eventTypeEnum, teams } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { fail, fromZod, str, succeed, type ActionState } from "@/lib/action-state";
 import { EVENT_STATUS_LABELS } from "@/lib/constants";
+import { branchMayCreateEvents } from "@/lib/billing";
 import { canApproveEvent, canManageEvent, canPropose } from "@/lib/permissions";
 import { logActivity } from "@/lib/activity";
 import { branchChapterIds, setEventChapters, withChapters } from "@/lib/event-chapters";
@@ -55,6 +56,7 @@ export async function createEvent(_prev: ActionState, fd: FormData): Promise<Act
   const branchId = str(fd, "branchId");
   const branchSlug = str(fd, "branchSlug");
   if (!canPropose(me, branchId)) return fail("Join the branch first to propose events.");
+  if (!(await branchMayCreateEvents(branchId, me.isOwner))) return fail("This branch needs an active Pilott subscription before new events can be proposed.");
   const parsed = readEvent(fd);
   if (!parsed.success) return fromZod(parsed.error);
   const e = parsed.data;

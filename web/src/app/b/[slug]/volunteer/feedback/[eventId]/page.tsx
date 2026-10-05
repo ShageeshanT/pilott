@@ -31,7 +31,7 @@ export default async function FeedbackPage({ params }: PageProps<"/b/[slug]/volu
           </Link>
         }
         title="Volunteer feedback"
-        description={`${event.title} · ${chapters.length ? chapters.map((c) => chapterShort(c.name)).join(" × ") : "Student Branch event"} · ${seat.role}`}
+        description={`${event.title} · ${chapters.length ? chapters.map((c) => chapterShort(c.name)).join("×") : "Student Branch event"} · ${seat.role}`}
       />
       {!done ? (
         <Notice icon={<Hourglass />} title="Not open yet">
@@ -42,7 +42,7 @@ export default async function FeedbackPage({ params }: PageProps<"/b/[slug]/volu
           The ExCom has verified your work on this event. It is on your record with {feedback.hours} {feedback.hours === 1 ? "hour" : "hours"}.
         </Notice>
       ) : (
-        <Card className="animate-fade-up stagger-1">
+        <Card>
           <CardContent className="py-5">
             <FeedbackForm eventId={event.id} backHref={`${base}/volunteer`} defaults={{ impactStatement: feedback?.impactStatement, skills: feedback?.skills, hours: feedback?.hours }} />
           </CardContent>

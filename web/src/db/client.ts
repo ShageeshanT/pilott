@@ -72,7 +72,9 @@ async function connect(setup: boolean): Promise<Db> {
   const dataDir = path.resolve(/* turbopackIgnore: true */ process.cwd(), process.env.PGLITE_DATA_DIR ?? ".data/pglite");
   // PGlite only creates the last path segment itself.
   fs.mkdirSync(dataDir, { recursive: true });
-  const client = new PGlite(dataDir);
+  // Windows fsyncs every commit. relaxedDurability keeps the last moments of a crash at risk
+  // and makes each query return immediately instead of waiting on disk.
+  const client = new PGlite({ dataDir, relaxedDurability: true });
   const db = drizzle(client, { schema });
   if (setup) await migrate(db, { migrationsFolder: MIGRATIONS });
   return db as unknown as Db;

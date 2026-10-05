@@ -6,10 +6,12 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { requireOwner } from "@/lib/auth";
 
 export const metadata = { title: "Branches" };
 
 export default async function BranchesPage() {
+  await requireOwner();
   const branches = await listBranchesWithStats();
   return (
     <>
@@ -21,7 +23,7 @@ export default async function BranchesPage() {
           </ButtonLink>
         }
       />
-      <Card className="animate-fade-up">
+      <Card>
         {branches.length ? (
           <Table>
             <THead>

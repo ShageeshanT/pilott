@@ -78,9 +78,9 @@ export async function issueEmailCode(db: Db, user: Recipient, { onlyIfNone = fal
     await db.update(emailCodes).set({ sentAt: new Date(0) }).where(eq(emailCodes.userId, user.id));
     return { ok: false, reason: "failed" };
   }
-  if (mailTransport() === "log") {
+  if (mailTransport() === "log" && process.env.NODE_ENV !== "production") {
     console.info(`[pilott] confirmation code for ${user.email}: ${code}`);
-    if (process.env.NODE_ENV !== "production") devCodes.set(user.id, code);
+    devCodes.set(user.id, code);
   }
   return { ok: true };
 }

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowRight, CalendarDays, CheckCircle2, ClipboardList, HeartHandshake, Layers, MapPin, ShieldCheck, Sparkles, Users, Video } from "lucide-react";
 import { recentActivity } from "@/data/activity";
 import { branchStats } from "@/data/branches";
-import { listEvents, upcomingEvents } from "@/data/events";
+import { homeEventCards } from "@/data/events";
 import { branchOptions } from "@/data/options";
 import { listTasks } from "@/data/tasks";
 import { listTeams } from "@/data/teams";
@@ -34,24 +34,27 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
   const ctx = await getBranchContext(slug);
   const { branch, user, base } = ctx;
 
-  const [stats, upcoming, proposed, completed, myTasks, activity, options, teams, record, registry, joinRequests, toVerify] = await Promise.all([
+  // The branch account has no personal volunteering record. Skip that work on every home open.
+  const personal = !user.isOwner;
+  const [stats, cards, myTasks, activity, teams, record, registry, joinRequests, toVerify] = await Promise.all([
     ctx.isManager ? branchStats(branch.id) : null,
-    upcomingEvents(branch.id, 4),
-    ctx.isManager ? listEvents(branch.id, { status: "proposed" }) : Promise.resolve([]),
-    listEvents(branch.id, { status: "completed" }),
+    homeEventCards(branch.id),
     listTasks(branch.id, { status: "open", assigneeId: user.id }),
     recentActivity(branch.id, 7),
-    branchOptions(branch.id),
-    listTeams(branch.id),
-    getVolunteerRecord(user.id, branch.id),
-    getRegistry(branch.id, user.id),
-    getJoinRequests(branch.id, user),
-    getFeedbackToVerify(branch.id, user),
+    user.isOwner ? Promise.resolve([]) : listTeams(branch.id),
+    personal ? getVolunteerRecord(user.id, branch.id) : null,
+    personal ? getRegistry(branch.id, user.id) : null,
+    personal ? getJoinRequests(branch.id, user) : Promise.resolve([]),
+    personal ? getFeedbackToVerify(branch.id, user) : Promise.resolve([]),
   ]);
+  const { upcoming, completed } = cards;
+  const proposed = ctx.isManager ? cards.proposed : [];
+  // Task dialogs need the people and team lists. Skip that read when there is nothing to edit.
+  const options = myTasks.length ? await branchOptions(branch.id) : null;
   // Volunteering to-dos: the person's own first, then what the events they run are waiting on.
   const waiting: { key: string; href: string; text: string; hint?: string }[] = [];
-  for (const i of registry.invites) waiting.push({ key: `i${i.event.id}`, href: `${base}/events/${i.event.id}#volunteers`, text: `Invitation: ${i.event.title}`, hint: `Join the OC as ${i.seat.role}` });
-  for (const e of record.feedbackDue) waiting.push({ key: `f${e.event.id}`, href: `${base}/volunteer/feedback/${e.event.id}`, text: `Share feedback: ${e.event.title}`, hint: "So it counts on your record" });
+  if (registry) for (const i of registry.invites) waiting.push({ key: `i${i.event.id}`, href: `${base}/events/${i.event.id}#volunteers`, text: `Invitation: ${i.event.title}`, hint: `Join the OC as ${i.seat.role}` });
+  if (record) for (const e of record.feedbackDue) waiting.push({ key: `f${e.event.id}`, href: `${base}/volunteer/feedback/${e.event.id}`, text: `Share feedback: ${e.event.title}`, hint: "So it counts on your record" });
   if (joinRequests.length) waiting.push({ key: "join", href: `${base}/registry`, text: `${pluralize(joinRequests.length, "volunteer")} asked to join your events`, hint: "Accept or decline in the project registry" });
   for (const v of toVerify.slice(0, 4)) waiting.push({ key: `v${v.feedback.id}`, href: `${base}/events/${v.event.id}#feedback`, text: `Verify ${fullName(v.person)}'s feedback`, hint: v.event.title });
   const toReport = completed.filter((row) => canManageEvent(user, { ...row.event, chapterIds: row.chapterIds }));
@@ -67,22 +70,22 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
             {greeting()}, <span className="brand-text">{user.firstName}</span>
           </>
         }
-        actions={ctx.canPropose ? <QuickEventDialog branchId={branch.id} branchSlug={branch.slug} appearance="header" /> : null}
+        actions={ctx.canCreateEvent ? <QuickEventDialog branchId={branch.id} branchSlug={branch.slug} appearance="header" /> : null}
       />
 
       {stats ? (
         <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
-          <StatCard label="IEEE members" value={stats.roster.total} hint={`${paidPct}% paid · ${stats.roster.unpaid} unpaid`} icon={<ShieldCheck />} tone="primary" href={`${base}/members?tab=registry`} className="stagger-0" />
-          <StatCard label="People signed up" value={stats.accounts.total} hint={`${stats.accounts.verified} verified`} icon={<Users />} tone="cyan" href={`${base}/members`} className="stagger-1" />
-          <StatCard label="Upcoming events" value={stats.upcomingEvents} hint={stats.proposedEvents ? `${stats.proposedEvents} to approve` : undefined} icon={<CalendarDays />} tone="accent" href={`${base}/events`} className="stagger-2" />
-          <StatCard label="Open tasks" value={stats.openTasks}  icon={<ClipboardList />} tone={stats.openTasks ? "warning" : "success"} href={`${base}/board`} className="stagger-3" />
+          <StatCard label="IEEE members" value={stats.roster.total} hint={`${paidPct}% paid · ${stats.roster.unpaid} unpaid`} icon={<ShieldCheck />} tone="primary" href={`${base}/members?tab=registry`} />
+          <StatCard label="People signed up" value={stats.accounts.total} hint={`${stats.accounts.verified} verified`} icon={<Users />} tone="cyan" href={`${base}/members`} />
+          <StatCard label="Upcoming events" value={stats.upcomingEvents} hint={stats.proposedEvents ? `${stats.proposedEvents} to approve` : undefined} icon={<CalendarDays />} tone="accent" href={`${base}/events`} />
+          <StatCard label="Open tasks" value={stats.openTasks}  icon={<ClipboardList />} tone={stats.openTasks ? "warning" : "success"} href={`${base}/board`} />
         </div>
       ) : null}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           {waiting.length ? (
-            <Card className="animate-fade-up">
+            <Card>
               <CardHeader title="Volunteering" icon={<HeartHandshake />} />
               <CardContent className="space-y-2 pt-0">
                 {waiting.map((w) => (
@@ -99,7 +102,7 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
           ) : null}
 
           {proposed.length ? (
-            <Card className="border-accent/35 animate-fade-up">
+            <Card className="border-accent/35">
               <CardHeader title="To approve" icon={<Sparkles />} />
               <CardContent className="space-y-2 pt-0">
                 {proposed.map(({ event, lead, chapterIds }) => {
@@ -122,7 +125,7 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
           ) : null}
 
           {toReport.length ? (
-            <Card className="animate-fade-up">
+            <Card>
               <CardHeader title="Needs a report" icon={<ClipboardList />} />
               <CardContent className="space-y-2 pt-0">
                 {toReport.slice(0, 4).map(({ event }) => (
@@ -137,7 +140,7 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
             </Card>
           ) : null}
 
-          <Card className="animate-fade-up stagger-1">
+          <Card>
             <CardHeader
               title="Coming up"
               actions={
@@ -156,7 +159,7 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
                         <div className="truncate text-sm font-semibold">{event.title}</div>
                         <div className="mt-0.5 truncate text-xs text-ink-muted">
                           {EVENT_TYPE_LABELS[event.type]}
-                          {chapterNames.length ? ` · ${chapterNames.map(chapterShort).join(" × ")}` : ""}
+                          {chapterNames.length ? ` · ${chapterNames.map(chapterShort).join("×")}` : ""}
                         </div>
                         <div className="mt-2 flex items-center gap-2">
                           <Badge color={EVENT_STATUS_COLORS[event.status]} size="xs">
@@ -181,7 +184,7 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
           </Card>
 
           {activity.length ? (
-          <Card className="animate-fade-up stagger-2">
+          <Card>
             <CardHeader title="Recent activity" />
             <CardContent className="space-y-2.5 pt-0">
               {activity.length ? (
@@ -201,7 +204,7 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
         </div>
 
         <div className="space-y-4">
-          <Card className="animate-fade-up stagger-1">
+          <Card>
             <CardHeader
               title="My tasks"
               description={myTasks.length ? pluralize(myTasks.length, "open task") : undefined}
@@ -212,7 +215,7 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
               }
             />
             <CardContent className="space-y-2 pt-0">
-              {myTasks.length ? (
+              {myTasks.length && options ? (
                 myTasks.slice(0, 5).map((row) => <TaskCard key={row.task.id} row={row} branchId={branch.id} options={options} canEdit={canEditTask(user, row.task, row.eventLeadId)} showStatus />)
               ) : (
                 <p className="flex items-center gap-2 py-3 text-[13px] text-ink-secondary">
@@ -223,7 +226,7 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
           </Card>
 
           {myTeams.length ? (
-          <Card className="animate-fade-up stagger-2">
+          <Card>
             <CardHeader
               title="My teams"
               actions={

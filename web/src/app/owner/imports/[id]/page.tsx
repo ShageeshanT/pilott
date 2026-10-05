@@ -14,8 +14,10 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { IMPORT_FIELDS, parseCsv } from "@/lib/csv";
 import { formatDateTime } from "@/lib/utils";
+import { requireOwner } from "@/lib/auth";
 
 export default async function ImportDetailPage(props: PageProps<"/owner/imports/[id]">) {
+  await requireOwner();
   const { id } = await props.params;
   const [imp, branches] = await Promise.all([getImport(id), listBranches()]);
   if (!imp) notFound();
@@ -40,7 +42,7 @@ export default async function ImportDetailPage(props: PageProps<"/owner/imports/
           <StatCard label="Accounts verified" value={imp.linkedAccounts} tone="primary" />
         </div>
         {imp.errors.length ? (
-          <Card className="mt-6 animate-fade-up">
+          <Card className="mt-6">
             <CardHeader title="Skipped rows" description="Rows without a member number or with a duplicate number were skipped." />
             <CardContent className="pt-0">
               <ul className="list-inside list-disc space-y-1 text-sm text-ink-secondary">
@@ -51,7 +53,7 @@ export default async function ImportDetailPage(props: PageProps<"/owner/imports/
             </CardContent>
           </Card>
         ) : null}
-        <Card className="mt-6 animate-fade-up stagger-1">
+        <Card className="mt-6">
           <CardHeader title="Column mapping used" />
           <CardContent className="grid gap-2 pt-0 sm:grid-cols-2">
             {IMPORT_FIELDS.map((f) => (
@@ -74,7 +76,7 @@ export default async function ImportDetailPage(props: PageProps<"/owner/imports/
       <PageHeader eyebrow="Roster import" title="Review the columns" description={`${imp.fileName} · ${imp.totalRows} rows. We guessed the columns; fix anything that looks wrong, then run the import.`} />
       <ActionForm action={runImport} silent className="space-y-4">
         <input type="hidden" name="importId" value={imp.id} />
-        <Card className="animate-fade-up">
+        <Card>
           <CardHeader title="Columns" description="Only the member number is required. Everything else improves matching and the profiles." />
           <CardContent className="grid gap-4 pt-0 sm:grid-cols-2 lg:grid-cols-3">
             <FormError className="sm:col-span-2 lg:col-span-3" />
@@ -109,7 +111,7 @@ export default async function ImportDetailPage(props: PageProps<"/owner/imports/
           </CardFooter>
         </Card>
 
-        <Card className="animate-fade-up stagger-1">
+        <Card>
           <CardHeader title="Preview" description="First five rows exactly as they appear in the file." />
           <Table className="min-w-[900px]">
             <THead>

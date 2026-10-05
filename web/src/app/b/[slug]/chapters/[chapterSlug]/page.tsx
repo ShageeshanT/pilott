@@ -76,7 +76,7 @@ export default async function ChapterPage({ params }: PageProps<"/b/[slug]/chapt
       />
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2 animate-fade-up">
+        <Card className="lg:col-span-2">
           <CardHeader title="Chapter ExCom" description="The committee that runs this chapter." />
           <CardContent className="space-y-1 pt-0">
             {officers.length ? (
@@ -94,13 +94,13 @@ export default async function ChapterPage({ params }: PageProps<"/b/[slug]/chapt
                 </div>
               ))
             ) : (
-              <p className="px-2 py-4 text-sm text-ink-secondary">No ExCom seats yet.{canManage ? " Appoint the Chair first." : ""}</p>
+              <p className="px-2 py-4 text-sm text-ink-secondary">No ExCom seats yet.{canManage ? "Appoint the Chair first." : ""}</p>
             )}
           </CardContent>
         </Card>
 
         <div className="space-y-4">
-          <Card className="animate-fade-up stagger-1">
+          <Card>
             <CardHeader
               title="Teams"
               actions={
@@ -139,11 +139,11 @@ export default async function ChapterPage({ params }: PageProps<"/b/[slug]/chapt
             </CardContent>
           </Card>
 
-          <Card className="animate-fade-up stagger-2">
+          <Card>
             <CardHeader
               title="Events"
               actions={
-                ctx.canPropose ? <QuickEventDialog branchId={branch.id} branchSlug={branch.slug} chapterId={chapter.id} appearance="chapter" label="New" /> : null
+                ctx.canCreateEvent ? <QuickEventDialog branchId={branch.id} branchSlug={branch.slug} chapterId={chapter.id} appearance="chapter" label="New" /> : null
               }
             />
             <CardContent className="space-y-2 pt-0">
@@ -175,7 +175,7 @@ export default async function ChapterPage({ params }: PageProps<"/b/[slug]/chapt
       </div>
 
       {canManage ? (
-        <Card className="mt-4 animate-fade-up stagger-3">
+        <Card className="mt-4">
           <details className="group">
           <summary className="flex cursor-pointer select-none items-center justify-between px-4 py-3 text-[14px] font-semibold marker:content-none [&::-webkit-details-marker]:hidden">
             Edit chapter

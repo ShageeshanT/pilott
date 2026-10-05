@@ -28,7 +28,7 @@ export default async function ChaptersPage({ params }: PageProps<"/b/[slug]/chap
 
       {chapters.length ? (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {chapters.map((c, i) => {
+          {chapters.map((c) => {
             const logo = chapterLogo(c.catalog.code);
             const counts = [
               c.officerCount ? pluralize(c.officerCount, "ExCom seat") : null,
@@ -40,7 +40,7 @@ export default async function ChaptersPage({ params }: PageProps<"/b/[slug]/chap
                 key={c.chapter.id}
                 href={`${base}/chapters/${c.chapter.slug}`}
                 title={c.catalog.name}
-                className={cn("card-hover flex flex-col justify-between gap-3 card bg-surface p-3 animate-fade-up", `stagger-${Math.min(i, 8)}`)}
+                className="card-hover flex flex-col justify-between gap-3 card bg-surface p-3"
               >
                 <div className={cn("flex h-[4.5rem] items-center rounded-2xl px-4", logo ? "bg-plate" : "bg-raised/60")}>
                   {logo ? (
@@ -52,7 +52,7 @@ export default async function ChaptersPage({ params }: PageProps<"/b/[slug]/chap
                     </span>
                   )}
                 </div>
-                <p className="px-1 text-[12px] text-ink-muted">{counts.length ? counts.join(" · ") : "Nothing yet"}</p>
+                <p className="px-1 text-[12px] text-ink-muted">{counts.length ? counts.join("·") : "Nothing yet"}</p>
               </Link>
             );
           })}
@@ -64,7 +64,7 @@ export default async function ChaptersPage({ params }: PageProps<"/b/[slug]/chap
       )}
 
       {ctx.isAdmin ? (
-        <Card className="mt-6 animate-fade-up stagger-2">
+        <Card className="mt-6">
           <ActionForm action={saveBranchChapters}>
             <input type="hidden" name="branchId" value={branch.id} />
             <CardHeader title="Which chapters does the branch run?" description="Unticking a chapter removes its officer roles." />

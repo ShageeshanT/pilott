@@ -11,24 +11,30 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { AppointDialog } from "@/components/features/appoint-dialog";
+import { BillingCard } from "@/components/features/billing-card";
 import { RemoveRoleButton } from "@/components/features/role-buttons";
+import { getBranchSubscription } from "@/lib/billing";
 import { getBranchContext } from "@/lib/branch-context";
+import { polarState } from "@/lib/polar";
 import { formatDate, fullName } from "@/lib/utils";
 import { BranchSettingsForm } from "./settings-form";
 
-export default async function SettingsPage({ params }: PageProps<"/b/[slug]/settings">) {
+export default async function SettingsPage({ params, searchParams }: PageProps<"/b/[slug]/settings">) {
   const { slug } = await params;
+  const sp = await searchParams;
   const ctx = await getBranchContext(slug);
   if (!ctx.isAdmin) redirect(ctx.base);
   const { branch } = ctx;
   const db = await getDb();
-  const [officers, people] = await Promise.all([
+  const billing = polarState();
+  const [officers, people, subscription] = await Promise.all([
     db
       .select({ role: roleAssignments, user: publicUserColumns })
       .from(roleAssignments)
       .innerJoin(users, eq(users.id, roleAssignments.userId))
       .where(and(eq(roleAssignments.scopeType, "branch"), eq(roleAssignments.scopeId, branch.id), eq(roleAssignments.role, "excom"))),
     branchPeopleOptions(branch.id),
+    billing === "off" ? null : getBranchSubscription(branch.id),
   ]);
 
   return (
@@ -38,7 +44,7 @@ export default async function SettingsPage({ params }: PageProps<"/b/[slug]/sett
         <div className="lg:col-span-3">
           <BranchSettingsForm branch={branch} />
         </div>
-        <Card className="lg:col-span-2 animate-fade-up stagger-1">
+        <Card className="lg:col-span-2">
           <CardHeader
             title="Student Branch ExCom"
             description="Chair, Vice Chair, Secretary… The ExCom manages the whole branch."
@@ -79,6 +85,15 @@ export default async function SettingsPage({ params }: PageProps<"/b/[slug]/sett
           </CardContent>
         </Card>
       </div>
+      {/* Until payments are connected there is nothing for the ExCom to do here. */}
+      {billing !== "off" ? (
+        <BillingCard
+          branchId={branch.id}
+          state={billing}
+          subscription={subscription}
+          notice={sp.billing === "success" ? "Payment received. Access updates as soon as Polar confirms the subscription." : null}
+        />
+      ) : null}
     </>
   );
 }

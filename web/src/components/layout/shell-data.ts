@@ -44,15 +44,18 @@ export async function branchNav(user: CurrentUser, branch: { id: string; slug: s
   const isManager = branchRank(user, branch.id) >= RANK.chapterExcom;
   const isAdmin = canManageBranch(user, branch.id);
 
-  let proposed = 0;
-  if (isManager) {
-    const db = await getDb();
-    const [row] = await db
-      .select({ n: count() })
-      .from(events)
-      .where(and(eq(events.branchId, branch.id), eq(events.status, "proposed")));
-    proposed = row?.n ?? 0;
-  }
+  const db = isManager ? await getDb() : null;
+  const [proposedRow, waiting] = await Promise.all([
+    db
+      ? db
+          .select({ n: count() })
+          .from(events)
+          .where(and(eq(events.branchId, branch.id), eq(events.status, "proposed")))
+          .then((rows) => rows[0])
+      : Promise.resolve(undefined),
+    volunteerNavCounts(branch.id, user),
+  ]);
+  const proposed = proposedRow?.n ?? 0;
 
   const groups: NavGroup[] = [
     {
@@ -66,7 +69,6 @@ export async function branchNav(user: CurrentUser, branch: { id: string; slug: s
     },
   ];
   // The branch account is the branch itself: it has no record of its own and asks for no letters.
-  const waiting = await volunteerNavCounts(branch.id, user);
   const volunteering: NavGroup = { label: "Volunteering", items: [] };
   if (!user.isOwner) volunteering.items.push({ href: `${base}/volunteer`, label: "My volunteering", icon: "heart", badge: waiting.feedbackDue || undefined });
   volunteering.items.push({ href: `${base}/registry`, label: "Project registry", icon: "folder", badge: waiting.registry || undefined });

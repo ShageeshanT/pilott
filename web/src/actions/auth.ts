@@ -7,6 +7,8 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { ieeeMembers, roleAssignments, studentBranches, users } from "@/db/schema";
 import { createSession, destroySession, getCurrentUser, getSessionUser } from "@/lib/auth";
+import { endClerkSession } from "@/lib/clerk-user";
+import { safeNext } from "@/lib/safe-next";
 import { fail, fromZod, str, type ActionState } from "@/lib/action-state";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { cleanMemberNumber } from "@/lib/csv";
@@ -182,7 +184,7 @@ export async function signIn(_prev: ActionState, fd: FormData): Promise<ActionSt
   if (!parsed.success) return fromZod(parsed.error);
   const db = await getDb();
   const [user] = await db.select().from(users).where(eq(users.email, parsed.data.email)).limit(1);
-  if (!user || !(await verifyPassword(parsed.data.password, user.passwordHash))) {
+  if (!user?.passwordHash || !(await verifyPassword(parsed.data.password, user.passwordHash))) {
     return fail("Email or password is incorrect.");
   }
   await createSession(user.id);
@@ -196,11 +198,11 @@ export async function signIn(_prev: ActionState, fd: FormData): Promise<ActionSt
     await issueEmailCode(db, user, { onlyIfNone: true });
     redirect("/verify-email");
   }
-  const next = str(fd, "next");
-  redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/");
+  redirect(safeNext(str(fd, "next")));
 }
 
 export async function signOut() {
+  await endClerkSession();
   await destroySession();
   redirect("/");
 }

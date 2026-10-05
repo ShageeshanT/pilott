@@ -12,7 +12,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 export function BranchSettingsForm({ branch }: { branch: StudentBranch }) {
   const router = useRouter();
   return (
-    <Card className="animate-fade-up">
+    <Card>
       <ActionForm
         action={updateBranch}
         onSuccess={(s) => {

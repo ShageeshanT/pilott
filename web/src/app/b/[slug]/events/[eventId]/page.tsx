@@ -155,7 +155,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
       )}
 
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2 animate-fade-up stagger-1">
+        <Card className="lg:col-span-2">
           <CardHeader title="Details" />
           <CardContent className="pt-0">
             <dl className="grid gap-4 sm:grid-cols-2">
@@ -185,7 +185,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
           </CardContent>
         </Card>
 
-        <Card className="animate-fade-up stagger-2">
+        <Card>
           <CardHeader
             title="Organizing committee"
             description={committee.length ? pluralize(committee.length, "seat") : "Chair, Vice Chair and the seats that run the event."}
@@ -224,7 +224,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
                 </div>
               ))
             ) : (
-              <p className="px-2 py-4 text-sm text-ink-secondary">No committee yet.{canManage ? " Appoint a Chair to start." : ""}</p>
+              <p className="px-2 py-4 text-sm text-ink-secondary">No committee yet.{canManage ? "Appoint a Chair to start." : ""}</p>
             )}
           </CardContent>
         </Card>
@@ -253,11 +253,11 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
         >
           {teams.length ? (
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {teams.map(({ team, members }, i) => {
+              {teams.map(({ team, members }) => {
                 const leads = members.filter((m) => m.role === "lead");
                 const rest = members.filter((m) => m.role !== "lead");
                 return (
-                  <Link key={team.id} href={`${base}/teams/${team.id}`} className={cn("card-hover flex flex-col card bg-surface p-4 animate-fade-up", `stagger-${Math.min(i, 8)}`)}>
+                  <Link key={team.id} href={`${base}/teams/${team.id}`} className="card-hover flex flex-col card bg-surface p-4">
                     <div className="flex items-start gap-3">
                       <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", chipClass(team.color as ChipColor))}>
                         <UsersRound className="size-4" />
@@ -265,7 +265,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
                       <div className="min-w-0 flex-1">
                         <h3 className="truncate text-[17px] leading-snug">{team.name}</h3>
                         <div className="mt-0.5 truncate text-xs text-ink-muted">
-                          {leads.length ? `Led by ${leads.map((l) => l.user.firstName).join(" & ")}` : "No lead yet"}
+                          {leads.length ? `Led by ${leads.map((l) => l.user.firstName).join("&")}` : "No lead yet"}
                           {rest.length ? ` · ${pluralize(rest.length, "member")}` : ""}
                         </div>
                       </div>
@@ -319,7 +319,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
       </div>
 
       {showReport ? (
-        <Card className="mt-6 animate-fade-up">
+        <Card className="mt-6">
           <CardHeader
             title="Post-event report"
             icon={<ClipboardCheck />}

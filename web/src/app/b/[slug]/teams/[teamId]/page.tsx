@@ -82,7 +82,7 @@ export default async function TeamPage({ params }: PageProps<"/b/[slug]/teams/[t
       />
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="animate-fade-up">
+        <Card>
           <CardHeader
             title="Members"
             description={chapterName && chapterSlug ? <Link href={`${base}/chapters/${chapterSlug}`} className="hover:underline">{chapterName}</Link> : `${members.length} on the team`}

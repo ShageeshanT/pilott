@@ -19,8 +19,10 @@ import { PageHeader, StatCard } from "@/components/ui/page-header";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { BRANCH_POSITIONS } from "@/lib/constants";
 import { fullName } from "@/lib/utils";
+import { requireOwner } from "@/lib/auth";
 
 export default async function OwnerBranchPage(props: PageProps<"/owner/branches/[id]">) {
+  await requireOwner();
   const { id } = await props.params;
   const branch = await getBranchById(id);
   if (!branch) notFound();
@@ -39,7 +41,7 @@ export default async function OwnerBranchPage(props: PageProps<"/owner/branches/
       <PageHeader
         eyebrow="Branch"
         title={branch.name}
-        description={[branch.university, branch.ieeeCode].filter(Boolean).join(" · ") || "No university or IEEE code set yet."}
+        description={[branch.university, branch.ieeeCode].filter(Boolean).join("·") || "No university or IEEE code set yet."}
         actions={
           <>
             <ButtonLink href={`/b/${branch.slug}/settings`} variant="outline">
@@ -60,7 +62,7 @@ export default async function OwnerBranchPage(props: PageProps<"/owner/branches/
       </div>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-5">
-        <Card className="lg:col-span-3 animate-fade-up">
+        <Card className="lg:col-span-3">
           <CardHeader title="SB ExCom" description="The Student Branch executive committee manages chapters, teams, events and people." />
           <CardContent className="space-y-1 pt-0">
             {admins.length ? (
@@ -85,7 +87,7 @@ export default async function OwnerBranchPage(props: PageProps<"/owner/branches/
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-2 animate-fade-up stagger-1">
+        <Card className="lg:col-span-2">
           <CardHeader title="Add to the SB ExCom" description="An existing account by email, or a new one with a temporary password." />
           <ActionForm action={addBranchAdmin} resetOnSuccess>
             <input type="hidden" name="branchId" value={branch.id} />
@@ -123,7 +125,7 @@ export default async function OwnerBranchPage(props: PageProps<"/owner/branches/
         </Card>
       </div>
 
-      <Card className="mt-6 border-danger-bg animate-fade-up stagger-2">
+      <Card className="mt-6 border-danger-bg">
         <CardHeader title="Danger zone" description="Deleting a branch removes its chapters, teams, events and tasks. Accounts and roster rows are kept." />
         <CardContent className="pt-0">
           <ConfirmButton action={deleteBranch} payload={{ branchId: branch.id }} confirm={`Delete "${branch.name}" and all of its data? This cannot be undone.`} variant="danger">
