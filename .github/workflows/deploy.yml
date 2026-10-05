@@ -1,0 +1,68 @@
+# Every push to main is checked, then deployed to Vercel production exactly like
+# `cd web && vercel deploy --prod`: Vercel builds it remotely with the project's own settings and
+# environment variables (the build also runs the database migrations). Pull requests get the checks only.
+#
+# Needs three repository secrets (Settings > Secrets and variables > Actions):
+#   VERCEL_TOKEN       a token from https://vercel.com/account/settings/tokens
+#   VERCEL_ORG_ID      "orgId" in web/.vercel/project.json
+#   VERCEL_PROJECT_ID  "projectId" in web/.vercel/project.json
+name: CI / Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Typecheck and lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+
+  deploy:
+    name: Deploy to production
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    # One production deploy at a time: a newer push waits for the one in flight instead of racing it.
+    concurrency:
+      group: vercel-production
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: web
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Check the Vercel secrets
+        run: |
+          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The $name secret is missing. Add it under Settings > Secrets and variables > Actions, then re-run this job."
+              exit 1
+            fi
+          done
+      - name: Deploy
+        run: npx --yes vercel@49 deploy --prod --yes --token "$VERCEL_TOKEN"

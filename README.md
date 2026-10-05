@@ -204,6 +204,16 @@ does not have that file; import the roster at **Admin console → Imports** inst
 Two limits to know about: Vercel caps a request body at 4.5 MB, so a roster file larger than
 that has to be split, and the Hobby plan is for personal, non-commercial use.
 
+#### Automatic deploys
+
+`.github/workflows/deploy.yml` runs on every push to `main`: it typechecks and lints `web/`, then
+runs `vercel deploy --prod` from `web/`, the same deploy as above, built by Vercel with the
+project's own environment variables. Pull requests get the checks only, and a failed check never
+deploys. It needs three repository secrets under **Settings → Secrets and variables → Actions**:
+`VERCEL_TOKEN` (create one at vercel.com → Account Settings → Tokens), plus `VERCEL_ORG_ID` and
+`VERCEL_PROJECT_ID` (the `orgId` and `projectId` in `web/.vercel/project.json`). **Actions → CI /
+Deploy → Run workflow** deploys `main` again by hand.
+
 ---
 
 ## Joining
