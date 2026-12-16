@@ -94,6 +94,11 @@ export function canApproveEvent(u: CurrentUser, ev: ChapterScoped & { branchId: 
   return canManageBranch(u, ev.branchId) || onAChapterExcom(u, ev);
 }
 
+/** Chapter ids this person can approve events for. Empty unless they sit on a chapter ExCom. */
+export function chapterIdsUserCanApprove(u: CurrentUser, chapterIds: string[]) {
+  return chapterIds.filter((id) => isChapterExcom(u, id));
+}
+
 export function canManageTeam(u: CurrentUser, team: ChapterScoped & { id: string; branchId: string; eventId?: string | null }) {
   return (
     canManageBranch(u, team.branchId) ||

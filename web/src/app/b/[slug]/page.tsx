@@ -70,7 +70,7 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
             {greeting()}, <span className="brand-text">{user.firstName}</span>
           </>
         }
-        actions={ctx.canCreateEvent ? <QuickEventDialog branchId={branch.id} branchSlug={branch.slug} appearance="header" /> : null}
+        actions={ctx.canCreateEvent ? <QuickEventDialog branchId={branch.id} branchSlug={branch.slug} canApproveNow={ctx.isAdmin} appearance="header" /> : null}
       />
 
       {stats ? (

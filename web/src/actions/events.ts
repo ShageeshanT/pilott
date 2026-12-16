@@ -176,8 +176,8 @@ export async function submitReport(_prev: ActionState, fd: FormData): Promise<Ac
   const [ev] = await db.select().from(events).where(eq(events.id, eventId)).limit(1);
   if (!ev) return fail("Event not found.");
   if (!canManageEvent(me, await withChapters(db, ev))) return fail("Not allowed.");
-  if (ev.status !== "scheduled" && ev.status !== "completed" && ev.status !== "reported") {
-    return fail("Schedule the event before filing the report.");
+  if (ev.status !== "completed" && ev.status !== "reported") {
+    return fail("Mark the event completed before filing the report.");
   }
   const parsed = reportSchema.safeParse({
     attendeeCount: str(fd, "attendeeCount"),

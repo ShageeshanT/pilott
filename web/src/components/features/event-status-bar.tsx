@@ -29,7 +29,7 @@ const NEXT_HINT: Partial<Record<EventStatus, string>> = {
   proposed: "Waiting for an officer to approve.",
   approved: "Approved. Start planning when the committee is ready.",
   planning: "The committee and its teams are working through the board.",
-  scheduled: "On the calendar. File the report when it is over.",
+  scheduled: "On the calendar. Mark it completed when it is over, then file the report.",
   completed: "File the post-event report to close it out.",
   reported: "Done and reported. Nothing left to do.",
 };
@@ -65,7 +65,7 @@ export function EventStatusBar({ event, canApprove, canManage }: { event: Event;
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {NEXT_HINT[event.status] ? <p className="mr-auto text-sm text-ink-secondary">{NEXT_HINT[event.status]}</p> : null}
-        {canManage && (event.status === "scheduled" || event.status === "completed" || event.status === "reported") ? (
+        {canManage && (event.status === "completed" || event.status === "reported") ? (
           <ReportEventDialog event={event} variant={event.status === "reported" ? "outline" : "primary"} />
         ) : null}
         {actions.map((a) => (

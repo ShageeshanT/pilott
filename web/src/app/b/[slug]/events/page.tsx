@@ -30,7 +30,16 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/b
     <>
       <PageHeader
         title="Events"
-        actions={ctx.canCreateEvent ? <QuickEventDialog branchId={branch.id} branchSlug={branch.slug} label={ctx.isManager ? "New event" : "Propose an event"} /> : null}
+        actions={
+          ctx.canCreateEvent ? (
+            <QuickEventDialog
+              branchId={branch.id}
+              branchSlug={branch.slug}
+              canApproveNow={ctx.isAdmin}
+              label={ctx.isAdmin ? "New event" : "Propose an event"}
+            />
+          ) : null
+        }
       />
       <LinkTabs
         items={[
@@ -110,7 +119,7 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/b
             icon={<CalendarDays />}
             title={status === "open" ? "No open events" : `No ${status === "all" ? "" : status + " "}events`}
             description={ctx.canCreateEvent ? "Propose the next one. It starts as a proposal for the ExCom to approve." : ctx.canPropose ? "This branch needs an active Pilott subscription before new events can be proposed." : "Events appear here once someone proposes one."}
-            action={ctx.canCreateEvent ? <QuickEventDialog branchId={branch.id} branchSlug={branch.slug} appearance="empty" /> : undefined}
+            action={ctx.canCreateEvent ? <QuickEventDialog branchId={branch.id} branchSlug={branch.slug} canApproveNow={ctx.isAdmin} appearance="empty" /> : undefined}
           />
         </Card>
       )}

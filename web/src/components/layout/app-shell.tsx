@@ -118,7 +118,7 @@ export function AppShell({
   children: React.ReactNode;
   wide?: boolean;
   /** When set, a Propose button stays in the sidebar and the phone bar. */
-  propose?: { branchId: string; branchSlug: string };
+  propose?: { branchId: string; branchSlug: string; canApproveNow?: boolean };
 }) {
   const [collapsed, setCollapsed] = React.useState(defaultCollapsed);
   const [mobileOpen, setMobileOpen] = React.useState(false);
@@ -184,10 +184,11 @@ export function AppShell({
             <QuickEventDialog
               branchId={propose.branchId}
               branchSlug={propose.branchSlug}
+              canApproveNow={propose.canApproveNow}
               trigger={
                 <Button variant="gradient" size={c ? "icon" : "md"} className={c ? undefined : "w-full"} aria-label="Propose an event" title="Propose an event">
                   <Plus />
-                  {c ? null : "Propose"}
+                  {c ? null : propose.canApproveNow ? "New event" : "Propose"}
                 </Button>
               }
             />
@@ -296,6 +297,7 @@ export function AppShell({
               <QuickEventDialog
                 branchId={propose.branchId}
                 branchSlug={propose.branchSlug}
+                canApproveNow={propose.canApproveNow}
                 trigger={
                   <Button variant="gradient" size="icon-sm" aria-label="Propose an event">
                     <Plus />

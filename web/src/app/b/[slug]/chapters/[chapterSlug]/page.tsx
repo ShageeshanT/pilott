@@ -143,7 +143,16 @@ export default async function ChapterPage({ params }: PageProps<"/b/[slug]/chapt
             <CardHeader
               title="Events"
               actions={
-                ctx.canCreateEvent ? <QuickEventDialog branchId={branch.id} branchSlug={branch.slug} chapterId={chapter.id} appearance="chapter" label="New" /> : null
+                ctx.canCreateEvent ? (
+                  <QuickEventDialog
+                    branchId={branch.id}
+                    branchSlug={branch.slug}
+                    chapterId={chapter.id}
+                    canApproveNow={canManage}
+                    appearance="chapter"
+                    label="New"
+                  />
+                ) : null
               }
             />
             <CardContent className="space-y-2 pt-0">

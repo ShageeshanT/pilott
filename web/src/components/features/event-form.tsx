@@ -1,3 +1,6 @@
+"use client";
+
+import * as React from "react";
 import { createEvent, updateEvent } from "@/actions/events";
 import type { Event } from "@/db/schema";
 import { ActionForm, FormError } from "@/components/ui/action-form";
@@ -9,6 +12,11 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { EVENT_TYPE_LABELS } from "@/lib/constants";
 import { chapterShort, fullName, toDateTimeLocal } from "@/lib/utils";
 
+function mayApproveNow(branchWide: boolean, picked: string[], approvable: string[]) {
+  if (branchWide) return true;
+  return picked.some((id) => approvable.includes(id));
+}
+
 export function EventForm({
   branchId,
   branchSlug,
@@ -16,7 +24,8 @@ export function EventForm({
   people,
   event,
   chapterIds,
-  canApprove,
+  canApproveBranchWide = false,
+  approvableChapterIds = [],
   cancelHref,
 }: {
   branchId: string;
@@ -26,11 +35,20 @@ export function EventForm({
   event?: Event;
   /** The chapters already organising the event being edited. */
   chapterIds?: string[];
-  canApprove: boolean;
+  /** SB ExCom / branch account: may approve even with no chapter picked. */
+  canApproveBranchWide?: boolean;
+  /** Chapter ids whose ExCom this person sits on. */
+  approvableChapterIds?: string[];
   cancelHref: string;
 }) {
   const e = event;
-  const organising = new Set(chapterIds ?? []);
+  const [picked, setPicked] = React.useState<string[]>(() => [...(chapterIds ?? [])]);
+  const approveNow = !e && mayApproveNow(canApproveBranchWide, picked, approvableChapterIds);
+
+  function toggleChapter(id: string, on: boolean) {
+    setPicked((cur) => (on ? (cur.includes(id) ? cur : [...cur, id]) : cur.filter((x) => x !== id)));
+  }
+
   return (
     <ActionForm action={e ? updateEvent : createEvent} silent={!e}>
       <input type="hidden" name="branchId" value={branchId} />
@@ -59,7 +77,6 @@ export function EventForm({
                   <span id="organised-by">Organised by</span>
                   <span className="text-[9.5px] font-normal text-ink-muted">Optional</span>
                 </div>
-                {/* Plain checkboxes: tick one chapter, or several for a collab. */}
                 <div className="flex flex-wrap gap-1.5">
                   {chapters.map((c) => (
                     <label
@@ -67,7 +84,13 @@ export function EventForm({
                       title={c.name}
                       className="inline-flex h-9 cursor-pointer select-none items-center gap-2 rounded-full bg-raised px-3.5 text-[13px] font-medium text-ink-secondary transition-colors duration-200 hover:bg-line-strong hover:text-ink has-[:checked]:bg-primary-bg has-[:checked]:text-ink"
                     >
-                      <Checkbox name="chapterIds" value={c.id} defaultChecked={organising.has(c.id)} className="size-3.5" />
+                      <Checkbox
+                        name="chapterIds"
+                        value={c.id}
+                        checked={picked.includes(c.id)}
+                        onChange={(ev) => toggleChapter(c.id, ev.target.checked)}
+                        className="size-3.5"
+                      />
                       {chapterShort(c.name)}
                     </label>
                   ))}
@@ -113,18 +136,20 @@ export function EventForm({
             <Field name="budgetEstimate" label="Estimated budget (LKR)" optional>
               <Input defaultValue={e?.budgetEstimate ?? ""} inputMode="decimal" placeholder="45000" />
             </Field>
-            {!e && canApprove ? (
+            {approveNow ? (
               <div className="rounded-2xl bg-raised/60 p-4">
                 <Switch name="approveNow" label={<span className="font-semibold">Approve immediately</span>} />
                 <p className="mt-1.5 pl-[3.1rem] text-xs text-ink-muted">Otherwise it starts as a proposal for the ExCom to approve.</p>
               </div>
+            ) : !e && !canApproveBranchWide && approvableChapterIds.length ? (
+              <p className="text-xs text-ink-muted">Pick a chapter you run to approve it now. A branch-wide event waits for the SB ExCom.</p>
             ) : null}
           </CardContent>
           <CardFooter>
             <ButtonLink href={cancelHref} variant="ghost">
               Cancel
             </ButtonLink>
-            <SubmitButton pendingText="Saving…">{e ? "Save changes" : canApprove ? "Create event" : "Send proposal"}</SubmitButton>
+            <SubmitButton pendingText="Saving…">{e ? "Save changes" : approveNow ? "Create event" : "Send proposal"}</SubmitButton>
           </CardFooter>
         </Card>
       </div>

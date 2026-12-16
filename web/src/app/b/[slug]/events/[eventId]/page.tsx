@@ -66,7 +66,8 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
           people={options.people}
           event={event}
           chapterIds={scope.chapterIds}
-          canApprove={canApprove}
+          canApproveBranchWide={false}
+          approvableChapterIds={[]}
           cancelHref={`${base}/events/${event.id}`}
         />
       </>

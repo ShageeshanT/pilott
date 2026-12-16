@@ -7,7 +7,7 @@ import { ActionForm, FormError } from "@/components/ui/action-form";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
-import { Input, Select } from "@/components/ui/input";
+import { Input, Select, Switch } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { EVENT_TYPE_LABELS } from "@/lib/constants";
 
@@ -20,6 +20,7 @@ export function QuickEventDialog({
   branchId,
   branchSlug,
   chapterId,
+  canApproveNow = false,
   label = "Propose an event",
   appearance = "gradient",
   trigger,
@@ -28,6 +29,8 @@ export function QuickEventDialog({
   branchSlug: string;
   /** Pre-selects a chapter when proposing from that chapter's page. */
   chapterId?: string;
+  /** When true, this person may approve the event this dialog would create. */
+  canApproveNow?: boolean;
   label?: string;
   appearance?: "gradient" | "header" | "empty" | "chapter";
   trigger?: React.ReactNode;
@@ -36,7 +39,14 @@ export function QuickEventDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger ?? <AppearanceButton appearance={appearance} label={label} />}</DialogTrigger>
-      <DialogContent title="Propose an event" description="A title is enough. Add dates, venue and budget once it is approved.">
+      <DialogContent
+        title={canApproveNow ? "New event" : "Propose an event"}
+        description={
+          canApproveNow
+            ? "A title is enough. Tick approve if it should skip the proposal queue."
+            : "A title is enough. Add dates, venue and budget once it is approved."
+        }
+      >
         <ActionForm key={String(open)} action={createEvent} className="space-y-4">
           <input type="hidden" name="branchId" value={branchId} />
           <input type="hidden" name="branchSlug" value={branchSlug} />
@@ -54,11 +64,16 @@ export function QuickEventDialog({
               ))}
             </Select>
           </Field>
+          {canApproveNow ? (
+            <div className="rounded-2xl bg-raised/60 p-3.5">
+              <Switch name="approveNow" label={<span className="font-semibold">Approve immediately</span>} />
+            </div>
+          ) : null}
           <DialogFooter className="justify-between">
             <ButtonLink href={`/b/${branchSlug}/events/new`} variant="ghost" size="sm">
               Add details
             </ButtonLink>
-            <SubmitButton pendingText="Sending…">Send proposal</SubmitButton>
+            <SubmitButton pendingText={canApproveNow ? "Saving…" : "Sending…"}>{canApproveNow ? "Create event" : "Send proposal"}</SubmitButton>
           </DialogFooter>
         </ActionForm>
       </DialogContent>
