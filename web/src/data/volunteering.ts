@@ -14,9 +14,10 @@ import {
   type Award,
   type Event,
   type FeedbackStatus,
+  type ServiceLetterStatus,
 } from "@/db/schema";
 import type { CurrentUser } from "@/lib/auth";
-import { DONE_EVENT_STATUSES, MAX_ACTIVE_OCS, OPEN_EVENT_STATUSES } from "@/lib/constants";
+import { DONE_EVENT_STATUSES, OPEN_EVENT_STATUSES } from "@/lib/constants";
 import { canManageBranch, canManageEvent } from "@/lib/permissions";
 import { chapterIds, chapterNames, ocSize } from "./events";
 import { publicUserColumns } from "./people";
@@ -170,7 +171,7 @@ export const getVolunteerRecord = cache(async (userId: string, branchId?: string
     return { event, chapterNames: names, role: seat.role, teams: seat.teams, feedback: feedbackMap.get(event.id) ?? null };
   });
 
-  const active = engagements.filter((e) => OPEN_EVENT_STATUSES.includes(e.event.status)).sort(byStart(1));
+  const active = engagements.filter((e) => e.event.status !== "cancelled" && !DONE_EVENT_STATUSES.includes(e.event.status)).sort(byStart(1));
   const past = engagements.filter((e) => DONE_EVENT_STATUSES.includes(e.event.status)).sort(byStart(-1));
   const verified = past.filter((e) => e.feedback?.status === "verified");
   const waiting = past.filter((e) => e.feedback?.status === "submitted");
@@ -192,7 +193,6 @@ export const getVolunteerRecord = cache(async (userId: string, branchId?: string
     },
     /** When they first got a role in the branch. */
     joinedAt: roles[0]?.createdAt ?? null,
-    slots: { used: active.length, max: MAX_ACTIVE_OCS, full: active.length >= MAX_ACTIVE_OCS },
   };
 });
 
@@ -249,7 +249,6 @@ export async function getRegistry(branchId: string, userId: string) {
   ]);
   const taken = new Set([...record.active.map((e) => e.event.id), ...mine.map((m) => m.event.id)]);
   return {
-    slots: record.slots,
     registered: record.active,
     invites: mine.filter((m) => m.seat.status === "invited"),
     requests: mine.filter((m) => m.seat.status === "requested"),
@@ -367,25 +366,80 @@ export async function getMyFeedback(eventId: string, userId: string): Promise<Pu
   return (row as PublicFeedback | undefined) ?? null;
 }
 
-export async function getServiceLetter(branchId: string, userId: string, year: number) {
+export type AppreciationLetter = {
+  id: string;
+  eventId: string | null;
+  status: ServiceLetterStatus;
+  eventIds: string[];
+  adminNote: string | null;
+  note: string | null;
+  createdAt: Date;
+  eventTitle: string | null;
+};
+
+/** The letter that already covers this event: the per-event request, or an older yearly one that listed it. */
+export function letterCovering<T extends { eventId: string | null; eventIds: string[] }>(letters: T[], eventId: string) {
+  return letters.find((l) => l.eventId === eventId) ?? letters.find((l) => l.eventId == null && l.eventIds.includes(eventId)) ?? null;
+}
+
+/** Every appreciation letter this person has asked for in the branch, newest first. */
+export async function listMyLetters(branchId: string, userId: string): Promise<AppreciationLetter[]> {
+  const db = await getDb();
+  const rows = await db
+    .select({
+      id: serviceLetterRequests.id,
+      eventId: serviceLetterRequests.eventId,
+      status: serviceLetterRequests.status,
+      eventIds: serviceLetterRequests.eventIds,
+      adminNote: serviceLetterRequests.adminNote,
+      note: serviceLetterRequests.note,
+      createdAt: serviceLetterRequests.createdAt,
+      eventTitle: events.title,
+    })
+    .from(serviceLetterRequests)
+    .leftJoin(events, eq(events.id, serviceLetterRequests.eventId))
+    .where(and(eq(serviceLetterRequests.branchId, branchId), eq(serviceLetterRequests.userId, userId)))
+    .orderBy(desc(serviceLetterRequests.createdAt));
+  const missing = [...new Set(rows.filter((r) => !r.eventTitle).flatMap((r) => r.eventIds))];
+  const names = missing.length ? await db.select({ id: events.id, title: events.title }).from(events).where(inArray(events.id, missing)) : [];
+  const titleOf = new Map(names.map((n) => [n.id, n.title]));
+  return rows.map((r) => {
+    if (r.eventTitle) return r;
+    if (r.eventIds.length === 1) return { ...r, eventTitle: titleOf.get(r.eventIds[0]) ?? null };
+    return r;
+  });
+}
+
+export async function openLetterCount(branchId: string) {
   const db = await getDb();
   const [row] = await db
-    .select()
+    .select({ n: count() })
     .from(serviceLetterRequests)
-    .where(and(eq(serviceLetterRequests.branchId, branchId), eq(serviceLetterRequests.userId, userId), eq(serviceLetterRequests.year, year)))
-    .limit(1);
-  return row ?? null;
+    .where(and(eq(serviceLetterRequests.branchId, branchId), inArray(serviceLetterRequests.status, ["pending", "in_progress"])));
+  return row?.n ?? 0;
 }
 
 /** The ExCom's queue: open requests first, then by when the letter is needed. */
 export async function listServiceLetters(branchId: string) {
   const db = await getDb();
-  return db
-    .select({ request: serviceLetterRequests, user: { ...publicUserColumns, ieeeMemberNumber: users.ieeeMemberNumber } })
+  const rows = await db
+    .select({
+      request: serviceLetterRequests,
+      user: { ...publicUserColumns, ieeeMemberNumber: users.ieeeMemberNumber },
+      eventTitle: events.title,
+    })
     .from(serviceLetterRequests)
     .innerJoin(users, eq(users.id, serviceLetterRequests.userId))
+    .leftJoin(events, eq(events.id, serviceLetterRequests.eventId))
     .where(eq(serviceLetterRequests.branchId, branchId))
     .orderBy(sql`case when ${serviceLetterRequests.status} in ('pending', 'in_progress') then 0 else 1 end`, asc(serviceLetterRequests.neededBy));
+  const missing = [...new Set(rows.filter((r) => !r.eventTitle).flatMap((r) => r.request.eventIds))];
+  const names = missing.length ? await db.select({ id: events.id, title: events.title }).from(events).where(inArray(events.id, missing)) : [];
+  const titleOf = new Map(names.map((n) => [n.id, n.title]));
+  return rows.map((r) => {
+    if (r.eventTitle || r.request.eventIds.length !== 1) return r;
+    return { ...r, eventTitle: titleOf.get(r.request.eventIds[0]) ?? null };
+  });
 }
 
 export async function listAwards(branchId: string) {

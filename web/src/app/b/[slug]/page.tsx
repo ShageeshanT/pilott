@@ -6,7 +6,7 @@ import { homeEventCards } from "@/data/events";
 import { branchOptions } from "@/data/options";
 import { listTasks } from "@/data/tasks";
 import { listTeams } from "@/data/teams";
-import { getFeedbackToVerify, getJoinRequests, getRegistry, getVolunteerRecord } from "@/data/volunteering";
+import { getFeedbackToVerify, getJoinRequests, getRegistry, getVolunteerRecord, listMyLetters, openLetterCount } from "@/data/volunteering";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, chipClass } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -36,26 +36,30 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
 
   // The branch account has no personal volunteering record. Skip that work on every home open.
   const personal = !user.isOwner;
-  const [stats, cards, myTasks, activity, teams, record, registry, joinRequests, toVerify] = await Promise.all([
+  const [stats, cards, myTasks, activity, teams, record, registry, joinRequests, toVerify, myLetters, openLetters] = await Promise.all([
     ctx.isManager ? branchStats(branch.id) : null,
     homeEventCards(branch.id),
     listTasks(branch.id, { status: "open", assigneeId: user.id }),
-    recentActivity(branch.id, 7),
+    ctx.isManager ? recentActivity(branch.id, 7) : Promise.resolve([]),
     user.isOwner ? Promise.resolve([]) : listTeams(branch.id),
     personal ? getVolunteerRecord(user.id, branch.id) : null,
     personal ? getRegistry(branch.id, user.id) : null,
     personal ? getJoinRequests(branch.id, user) : Promise.resolve([]),
     personal ? getFeedbackToVerify(branch.id, user) : Promise.resolve([]),
+    personal ? listMyLetters(branch.id, user.id) : Promise.resolve([]),
+    ctx.isAdmin ? openLetterCount(branch.id) : Promise.resolve(0),
   ]);
   const { upcoming, completed } = cards;
-  const proposed = ctx.isManager ? cards.proposed : [];
+  const proposed = cards.proposed.filter(({ event, chapterIds }) => canApproveEvent(user, { branchId: event.branchId, chapterId: event.chapterId, chapterIds }));
   // Task dialogs need the people and team lists. Skip that read when there is nothing to edit.
   const options = myTasks.length ? await branchOptions(branch.id) : null;
   // Volunteering to-dos: the person's own first, then what the events they run are waiting on.
   const waiting: { key: string; href: string; text: string; hint?: string }[] = [];
-  if (registry) for (const i of registry.invites) waiting.push({ key: `i${i.event.id}`, href: `${base}/events/${i.event.id}#volunteers`, text: `Invitation: ${i.event.title}`, hint: `Join the OC as ${i.seat.role}` });
-  if (record) for (const e of record.feedbackDue) waiting.push({ key: `f${e.event.id}`, href: `${base}/volunteer/feedback/${e.event.id}`, text: `Share feedback: ${e.event.title}`, hint: "So it counts on your record" });
-  if (joinRequests.length) waiting.push({ key: "join", href: `${base}/registry`, text: `${pluralize(joinRequests.length, "volunteer")} asked to join your events`, hint: "Accept or decline in the project registry" });
+  if (openLetters) waiting.push({ key: "letters", href: `${base}/service-letters`, text: `${pluralize(openLetters, "appreciation letter")} to prepare`, hint: "From volunteers, one per event" });
+  if (registry) for (const i of registry.invites) waiting.push({ key: `i${i.event.id}`, href: `${base}/events/${i.event.id}#volunteers`, text: `Invitation: ${i.event.title}`, hint: `Join as ${i.seat.role}` });
+  if (record) for (const e of record.feedbackDue) waiting.push({ key: `f${e.event.id}`, href: `${base}/volunteer/feedback/${e.event.id}`, text: `Share feedback: ${e.event.title}`, hint: "So it counts on your history" });
+  for (const letter of myLetters) if (letter.status === "ready") waiting.push({ key: `l${letter.id}`, href: `/api/service-letter/${letter.id}`, text: `Letter ready: ${letter.eventTitle ?? "an event"}`, hint: "Download the PDF" });
+  if (joinRequests.length) waiting.push({ key: "join", href: `${base}/registry`, text: `${pluralize(joinRequests.length, "volunteer")} asked to join your events`, hint: "Accept or decline in Open events" });
   for (const v of toVerify.slice(0, 4)) waiting.push({ key: `v${v.feedback.id}`, href: `${base}/events/${v.event.id}#feedback`, text: `Verify ${fullName(v.person)}'s feedback`, hint: v.event.title });
   const toReport = completed.filter((row) => canManageEvent(user, { ...row.event, chapterIds: row.chapterIds }));
   const myTeams = teams.filter((t) => isTeamMember(user, t.team.id));
@@ -204,6 +208,35 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
         </div>
 
         <div className="space-y-4">
+          {record && (record.active.length || record.past.length) ? (
+            <Card>
+              <CardHeader
+                title="Your history"
+                actions={
+                  <ButtonLink href={`${base}/volunteer`} variant="ghost" size="sm">
+                    All
+                  </ButtonLink>
+                }
+              />
+              <CardContent className="space-y-2 pt-0">
+                {[...record.active, ...record.past].slice(0, 4).map((e) => {
+                  const done = e.event.status === "completed" || e.event.status === "reported";
+                  return (
+                    <Link key={e.event.id} href={`${base}/events/${e.event.id}`} className="flex items-center gap-3 rounded-2xl bg-raised/70 px-3.5 py-2.5 transition-colors duration-200 hover:bg-line-strong/60">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold">{e.event.title}</span>
+                        <span className="block truncate text-xs text-ink-muted">{e.role}</span>
+                      </span>
+                      <Badge color={done ? "mint" : EVENT_STATUS_COLORS[e.event.status]} size="xs">
+                        {done ? "Done" : EVENT_STATUS_LABELS[e.event.status]}
+                      </Badge>
+                    </Link>
+                  );
+                })}
+              </CardContent>
+            </Card>
+          ) : null}
+
           <Card>
             <CardHeader
               title="My tasks"

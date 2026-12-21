@@ -58,7 +58,7 @@ export function InviteVolunteerDialog({ eventId, people }: { eventId: string; pe
           <UserPlus /> Add volunteer
         </Button>
       </DialogTrigger>
-      <DialogContent title="Add a volunteer" description="For people helping on the day who are not on the committee or a team.">
+      <DialogContent title="Add a volunteer" description="For someone helping who is not on the committee or a team. Put finance, publicity and the rest on a team instead.">
         <ActionForm key={String(open)} action={inviteVolunteer} className="space-y-4" onSuccess={() => setOpen(false)}>
           <input type="hidden" name="eventId" value={eventId} />
           <FormError />
@@ -74,8 +74,8 @@ export function InviteVolunteerDialog({ eventId, people }: { eventId: string; pe
               ))}
             </Select>
           </Field>
-          <Field name="role" label="What they will do" hint="Shown on their record and their service letter.">
-            <Input list={listId} defaultValue="OC Member" maxLength={60} required />
+          <Field name="role" label="What they will do" hint="Shown on their history and their appreciation letter.">
+            <Input list={listId} defaultValue="Volunteer" maxLength={60} required />
           </Field>
           <datalist id={listId}>
             {OC_ROLES.map((r) => (
@@ -156,7 +156,7 @@ export function VerifyFeedbackDialog({ feedback }: { feedback: FeedbackToVerify 
           <Field name="hours" label="Hours to put on their record" hint={`They reported ${feedback.hours}. Change it if that is off.`} className="max-w-80">
             <Input type="number" min={0} max={500} defaultValue={feedback.hours} required />
           </Field>
-          <Field name="excomComment" label="Recommendation" hint="Two or three sentences. Shown on their record and quoted in their service letter.">
+          <Field name="excomComment" label="Recommendation" hint="Two or three sentences. Shown on their history and quoted in their appreciation letter.">
             <Textarea rows={3} required minLength={10} maxLength={600} placeholder="Ran the registration desk on her own and kept the queue moving all morning…" />
           </Field>
           <div className="rounded-2xl bg-raised/50 p-4">

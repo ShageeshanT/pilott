@@ -461,11 +461,13 @@ export const serviceLetterRequests = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    // One appreciation letter per event. Null only on older yearly requests.
+    eventId: uuid("event_id").references(() => events.id, { onDelete: "cascade" }),
     year: integer("year").notNull(),
     status: serviceLetterStatusEnum("status").notNull().default("pending"),
     neededBy: date("needed_by").notNull(),
     estimatedDelivery: date("estimated_delivery").notNull(),
-    // The completed events the letter should cover.
+    // The event this letter covers. Older yearly requests may list several.
     eventIds: jsonb("event_ids").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
     note: text("note"),
     // Internal note from the ExCom; the volunteer only sees it when the request is rejected.
@@ -473,7 +475,7 @@ export const serviceLetterRequests = pgTable(
     processedById: uuid("processed_by_id").references(() => users.id, { onDelete: "set null" }),
     ...timestamps,
   },
-  (t) => [uniqueIndex("service_letters_user_year_idx").on(t.branchId, t.userId, t.year), index("service_letters_branch_status_idx").on(t.branchId, t.status)],
+  (t) => [uniqueIndex("service_letters_user_event_idx").on(t.branchId, t.userId, t.eventId), index("service_letters_branch_status_idx").on(t.branchId, t.status)],
 );
 
 export const awards = pgTable(

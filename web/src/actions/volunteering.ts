@@ -5,19 +5,17 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { awards, events, eventVolunteers, leadershipPollEnum, roleAssignments, serviceLetterRequests, serviceLetterStatusEnum, users, volunteerFeedback } from "@/db/schema";
-import { findSeat, getVolunteerRecord } from "@/data/volunteering";
+import { findSeat } from "@/data/volunteering";
 import { getCurrentUser } from "@/lib/auth";
 import { fail, fromZod, str, strList, succeed, type ActionState } from "@/lib/action-state";
 import { logActivity } from "@/lib/activity";
-import { awardPeriod, DONE_EVENT_STATUSES, MAX_ACTIVE_OCS, OPEN_EVENT_STATUSES, SERVICE_LETTER_MIN_ADVANCE_DAYS, SERVICE_LETTER_STATUS_LABELS, SKILLS } from "@/lib/constants";
+import { awardPeriod, DONE_EVENT_STATUSES, OPEN_EVENT_STATUSES, SERVICE_LETTER_STATUS_LABELS, SKILLS } from "@/lib/constants";
 import { withChapters } from "@/lib/event-chapters";
 import { canManageBranch, canManageEvent, isInBranch } from "@/lib/permissions";
-import { estimatedDelivery, minNeededBy } from "@/lib/service-letter";
+import { estimatedDelivery } from "@/lib/service-letter";
 import { fullName } from "@/lib/utils";
 
 const UUID = z.string().uuid();
-const YOU_ARE_FULL = `You are already on ${MAX_ACTIVE_OCS} organizing committees. Finish or leave one first.`;
-const theyAreFull = (name: string) => `${name} is already on ${MAX_ACTIVE_OCS} organizing committees.`;
 
 async function loadEvent(eventId: string) {
   if (!UUID.safeParse(eventId).success) return null;
@@ -42,11 +40,7 @@ async function inBranch(userId: string, branchId: string) {
   return !!row;
 }
 
-async function slotsFull(userId: string, branchId: string) {
-  return (await getVolunteerRecord(userId, branchId)).slots.full;
-}
-
-// ---------- Project registry: the volunteer's side ----------
+// ---------- Open events: the volunteer's side ----------
 
 /** A volunteer asks to join an event's OC. The organisers confirm it. */
 export async function askToVolunteer(_prev: ActionState, fd: FormData): Promise<ActionState> {
@@ -66,7 +60,6 @@ export async function askToVolunteer(_prev: ActionState, fd: FormData): Promise<
     .limit(1);
   if (existing?.status === "invited") return fail("You already have an invitation for this event. Accept it instead.");
   if (existing) return succeed("Your request is already with the organisers.");
-  if (await slotsFull(me.id, ev.branchId)) return fail(YOU_ARE_FULL);
 
   await db.insert(eventVolunteers).values({ branchId: ev.branchId, eventId: ev.id, userId: me.id, status: "requested", note: str(fd, "note").slice(0, 300) || null });
   await logActivity(db, { branchId: ev.branchId, actorUserId: me.id, action: "oc.requested", entityType: "event", entityId: ev.id, summary: `${fullName(me)} asked to volunteer for "${ev.title}"` });
@@ -92,11 +85,10 @@ export async function respondToInvite(fd: FormData): Promise<ActionState> {
     return succeed("Invitation declined.");
   }
   if (!OPEN_EVENT_STATUSES.includes(ev.status)) return fail("This event is no longer taking volunteers.");
-  if (await slotsFull(me.id, ev.branchId)) return fail(YOU_ARE_FULL);
   await db.update(eventVolunteers).set({ status: "registered", updatedAt: new Date() }).where(mine);
   await logActivity(db, { branchId: ev.branchId, actorUserId: me.id, action: "oc.registered", entityType: "event", entityId: ev.id, summary: `${fullName(me)} joined the OC of "${ev.title}"` });
   revalidatePath("/", "layout");
-  return succeed("You are on the OC. See you there.");
+  return succeed("You're volunteering for this event.");
 }
 
 /** Take back a request, or leave an OC joined through the registry. Frees the slot. */
@@ -115,7 +107,7 @@ export async function withdrawFromEvent(fd: FormData): Promise<ActionState> {
     await logActivity(db, { branchId: ev.branchId, actorUserId: me.id, action: "oc.withdrew", entityType: "event", entityId: ev.id, summary: `${fullName(me)} left the OC of "${ev.title}"` });
   }
   revalidatePath("/", "layout");
-  return succeed(seat.status === "registered" ? "You have left this OC." : "Request withdrawn.");
+  return succeed(seat.status === "registered" ? "You have left this event." : "Request withdrawn.");
 }
 
 // ---------- Project registry: the organisers' side ----------
@@ -148,7 +140,6 @@ export async function inviteVolunteer(_prev: ActionState, fd: FormData): Promise
     .where(and(eq(eventVolunteers.eventId, ev.id), eq(eventVolunteers.userId, userId)))
     .limit(1);
   const joins = direct || asked?.status === "requested";
-  if (joins && OPEN_EVENT_STATUSES.includes(ev.status) && (await slotsFull(userId, ev.branchId))) return fail(theyAreFull(name));
   const status = joins ? "registered" : "invited";
   await db
     .insert(eventVolunteers)
@@ -156,7 +147,7 @@ export async function inviteVolunteer(_prev: ActionState, fd: FormData): Promise
     .onConflictDoUpdate({ target: [eventVolunteers.eventId, eventVolunteers.userId], set: { role, status, invitedById: me.id, updatedAt: new Date() } });
   await logActivity(db, { branchId: ev.branchId, actorUserId: me.id, action: joins ? "oc.added" : "oc.invited", entityType: "event", entityId: ev.id, summary: `${name} ${joins ? "added to" : "invited to"} the OC of "${ev.title}" as ${role}` });
   revalidatePath("/", "layout");
-  return succeed(joins ? `${name} is on the OC.` : `${name} invited. They confirm from their project registry.`);
+  return succeed(joins ? `${name} is volunteering for this event.` : `${name} invited. They confirm from Open events.`);
 }
 
 async function loadManagedSeat(seatId: string) {
@@ -183,12 +174,11 @@ export async function reviewJoinRequest(fd: FormData): Promise<ActionState> {
     revalidatePath("/", "layout");
     return succeed(`${name}'s request declined.`);
   }
-  if (await slotsFull(seat.userId, ev.branchId)) return fail(theyAreFull(name));
   const role = str(fd, "role").slice(0, 60) || seat.role;
   await db.update(eventVolunteers).set({ status: "registered", role, invitedById: me.id, updatedAt: new Date() }).where(eq(eventVolunteers.id, seat.id));
   await logActivity(db, { branchId: ev.branchId, actorUserId: me.id, action: "oc.accepted", entityType: "event", entityId: ev.id, summary: `${name} joined the OC of "${ev.title}"` });
   revalidatePath("/", "layout");
-  return succeed(`${name} is on the OC.`);
+  return succeed(`${name} is volunteering for this event.`);
 }
 
 /** Take someone off the OC, or cancel an invitation that was not answered. */
@@ -284,42 +274,52 @@ export async function verifyFeedback(_prev: ActionState, fd: FormData): Promise<
   return succeed(`Verified. It now shows on ${name}'s record.`);
 }
 
-// ---------- Service letters ----------
+// ---------- Appreciation letters, one per completed event ----------
 
-const letterSchema = z.object({
-  neededBy: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date"),
-  eventIds: z.array(z.string().uuid()).min(1, "Pick at least one experience").max(60),
-  note: z.string().max(600).optional().or(z.literal("")),
-});
-
+/** Ask the SB ExCom for an appreciation letter covering this one event. */
 export async function requestServiceLetter(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const me = await getCurrentUser();
   if (!me) return fail("Sign in first.");
-  const branchId = str(fd, "branchId");
-  if (!UUID.safeParse(branchId).success || !isInBranch(me, branchId)) return fail("Join the branch first.");
-  const parsed = letterSchema.safeParse({ neededBy: str(fd, "neededBy"), eventIds: strList(fd, "eventIds"), note: str(fd, "note") });
-  if (!parsed.success) return fromZod(parsed.error);
-  const r = parsed.data;
-  const now = new Date();
-  if (r.neededBy < minNeededBy(now)) return fail(`Ask at least ${SERVICE_LETTER_MIN_ADVANCE_DAYS} days ahead.`, { neededBy: "Choose a later date" });
-
-  // Only events that are over, and that this person was on, can go on a letter.
-  const record = await getVolunteerRecord(me.id, branchId);
-  const mine = new Set(record.past.map((e) => e.event.id));
-  const eventIds = [...new Set(r.eventIds)];
-  if (!eventIds.every((id) => mine.has(id))) return fail("One of those experiences is not on your record, or is not finished yet.", { eventIds: "Pick again" });
+  if (me.isOwner) return fail("The Student Branch account does not request letters.");
+  const ev = await loadEvent(str(fd, "eventId"));
+  if (!ev) return fail("Event not found.");
+  if (!isInBranch(me, ev.branchId)) return fail("Join the branch first.");
+  if (!DONE_EVENT_STATUSES.includes(ev.status)) return fail("Ask once the event is completed.");
+  if (!(await findSeat(ev.id, me.id))) return fail("You were not on this event.");
+  const note = str(fd, "note").slice(0, 600) || null;
 
   const db = await getDb();
-  const year = now.getFullYear();
-  const inserted = await db
-    .insert(serviceLetterRequests)
-    .values({ branchId, userId: me.id, year, neededBy: r.neededBy, estimatedDelivery: estimatedDelivery(now), eventIds, note: r.note || null })
-    .onConflictDoNothing()
-    .returning({ id: serviceLetterRequests.id });
-  if (!inserted.length) return fail("You have already asked for a service letter this year.");
-  await logActivity(db, { branchId, actorUserId: me.id, action: "letter.requested", entityType: "user", entityId: me.id, summary: `${fullName(me)} asked for a service letter` });
+  const mine = await db
+    .select()
+    .from(serviceLetterRequests)
+    .where(and(eq(serviceLetterRequests.branchId, ev.branchId), eq(serviceLetterRequests.userId, me.id)));
+  const blocking = mine.find((l) => l.status !== "rejected" && (l.eventId === ev.id || (l.eventId == null && (l.eventIds ?? []).includes(ev.id))));
+  if (blocking) return fail("You already have a letter request for this event.");
+
+  const now = new Date();
+  const due = estimatedDelivery(now);
+  const year = ev.startsAt?.getFullYear() ?? now.getFullYear();
+  const rejected = mine.find((l) => l.eventId === ev.id && l.status === "rejected");
+  if (rejected) {
+    await db
+      .update(serviceLetterRequests)
+      .set({ status: "pending", note, adminNote: null, neededBy: due, estimatedDelivery: due, year, eventIds: [ev.id], processedById: null, updatedAt: now })
+      .where(eq(serviceLetterRequests.id, rejected.id));
+  } else {
+    await db.insert(serviceLetterRequests).values({
+      branchId: ev.branchId,
+      userId: me.id,
+      eventId: ev.id,
+      year,
+      neededBy: due,
+      estimatedDelivery: due,
+      eventIds: [ev.id],
+      note,
+    });
+  }
+  await logActivity(db, { branchId: ev.branchId, actorUserId: me.id, action: "letter.requested", entityType: "event", entityId: ev.id, summary: `${fullName(me)} asked for an appreciation letter for "${ev.title}"` });
   revalidatePath("/", "layout");
-  return succeed("Request sent. The ExCom will prepare your letter.");
+  return succeed("Request sent. The SB ExCom will prepare your letter.");
 }
 
 /** SB ExCom moves a request through the queue and keeps an internal note. */
@@ -331,16 +331,20 @@ export async function updateServiceLetter(_prev: ActionState, fd: FormData): Pro
   const db = await getDb();
   const [row] = await db.select().from(serviceLetterRequests).where(eq(serviceLetterRequests.id, requestId)).limit(1);
   if (!row) return fail("Request not found.");
-  if (!canManageBranch(me, row.branchId)) return fail("Only the SB ExCom handles service letters.");
+  if (!canManageBranch(me, row.branchId)) return fail("Only the SB ExCom handles appreciation letters.");
   const status = z.enum(serviceLetterStatusEnum.enumValues).safeParse(str(fd, "status"));
   if (!status.success) return fail("Unknown status.", { status: "Pick a status" });
+  const hasNote = fd.has("adminNote");
   const adminNote = str(fd, "adminNote").slice(0, 1000) || null;
   if (status.data === "rejected" && !adminNote) return fail("Say why, so the volunteer knows.", { adminNote: "Needed when rejecting" });
 
-  await db.update(serviceLetterRequests).set({ status: status.data, adminNote, processedById: me.id, updatedAt: new Date() }).where(eq(serviceLetterRequests.id, row.id));
+  await db
+    .update(serviceLetterRequests)
+    .set({ status: status.data, ...(hasNote ? { adminNote } : {}), processedById: me.id, updatedAt: new Date() })
+    .where(eq(serviceLetterRequests.id, row.id));
   if (status.data !== row.status) {
     const name = await personName(row.userId);
-    await logActivity(db, { branchId: row.branchId, actorUserId: me.id, action: "letter.status", entityType: "user", entityId: row.userId, summary: `${name}'s service letter: ${SERVICE_LETTER_STATUS_LABELS[status.data].toLowerCase()}` });
+    await logActivity(db, { branchId: row.branchId, actorUserId: me.id, action: "letter.status", entityType: "user", entityId: row.userId, summary: `${name}'s appreciation letter: ${SERVICE_LETTER_STATUS_LABELS[status.data].toLowerCase()}` });
   }
   revalidatePath("/", "layout");
   return succeed("Request updated.");

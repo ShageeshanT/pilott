@@ -1,61 +1,79 @@
 "use client";
 
 import * as React from "react";
-import { FileText, Pencil } from "lucide-react";
+import { Download, FileText, Pencil } from "lucide-react";
 import { requestServiceLetter, updateServiceLetter } from "@/actions/volunteering";
 import type { ServiceLetterStatus } from "@/db/schema";
-import { ActionForm, FormError, useFieldError } from "@/components/ui/action-form";
-import { Button } from "@/components/ui/button";
+import { ActionForm, FormError } from "@/components/ui/action-form";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
-import { Input, Select, Textarea } from "@/components/ui/input";
+import { Select, Textarea } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { SERVICE_LETTER_STATUS_LABELS, SERVICE_LETTER_STATUS_ORDER } from "@/lib/constants";
 
-export type LetterExperience = { eventId: string; title: string; where: string; role: string; verified: boolean };
+export type LetterChip = { id: string; eventId: string | null; status: ServiceLetterStatus; adminNote: string | null };
 
-function ExperiencePicker({ experiences }: { experiences: LetterExperience[] }) {
-  const error = useFieldError("eventIds");
+/** Ask for an appreciation letter for one finished event. A declined request can be sent again. */
+export function RequestLetterButton({ eventId, eventTitle, again = false }: { eventId: string; eventTitle: string; again?: boolean }) {
+  const [open, setOpen] = React.useState(false);
   return (
-    <div>
-      <p className="mb-1.5 text-[13px] font-medium text-ink-secondary">Experiences to include</p>
-      <div className="space-y-2">
-        {experiences.map((e) => (
-          <label
-            key={e.eventId}
-            className="flex cursor-pointer items-start gap-3 rounded-xl bg-raised px-3.5 py-2.5 ring-1 ring-transparent transition-colors duration-200 has-[:checked]:bg-primary-bg has-[:checked]:ring-primary-ring"
-          >
-            <input type="checkbox" name="eventIds" value={e.eventId} defaultChecked className="mt-0.5 size-4 shrink-0 accent-primary" />
-            <span className="min-w-0 text-[13px]">
-              <span className="block truncate font-semibold">{e.title}</span>
-              <span className="block truncate text-ink-muted">
-                {e.where} · {e.role}
-                {e.verified ? "" : " · feedback not verified yet"}
-              </span>
-            </span>
-          </label>
-        ))}
-      </div>
-      {error ? <p className="mt-1 text-[11.5px] font-medium text-danger">{error}</p> : null}
-    </div>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button size="sm" variant={again ? "outline" : "secondary"}>
+          <FileText /> {again ? "Ask again" : "Request letter"}
+        </Button>
+      </DialogTrigger>
+      <DialogContent title="Appreciation letter" description={eventTitle}>
+        <ActionForm key={String(open)} action={requestServiceLetter} className="space-y-4" onSuccess={() => setOpen(false)}>
+          <input type="hidden" name="eventId" value={eventId} />
+          <FormError />
+          <p className="text-[13px] text-ink-secondary">The SB ExCom writes one letter for this event. It usually takes about two weeks.</p>
+          <Field name="note" label="Who is it for?" optional hint="A scholarship, an internship, or leave it blank.">
+            <Textarea rows={3} maxLength={600} placeholder="Addressed to the faculty, for my internship file…" autoFocus />
+          </Field>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <SubmitButton pendingText="Sending…">
+              <FileText /> Send request
+            </SubmitButton>
+          </DialogFooter>
+        </ActionForm>
+      </DialogContent>
+    </Dialog>
   );
 }
 
-/** Ask for this year's service letter: when it is needed and which finished events it should cover. */
-export function ServiceLetterForm({ branchId, minDate, experiences }: { branchId: string; minDate: string; experiences: LetterExperience[] }) {
+/** Status of the letter for one event on the volunteer's history. */
+export function LetterActions({ eventId, eventTitle, letter }: { eventId: string; eventTitle: string; letter: LetterChip | null }) {
+  if (!letter || letter.status === "rejected") {
+    return (
+      <div className="space-y-2">
+        {letter?.status === "rejected" && letter.adminNote ? <p className="text-[12.5px] text-danger-dark">Declined: {letter.adminNote}</p> : null}
+        <RequestLetterButton eventId={eventId} eventTitle={eventTitle} again={letter?.status === "rejected"} />
+      </div>
+    );
+  }
+  if (letter.status === "ready" || letter.status === "delivered") {
+    return (
+      <a href={`/api/service-letter/${letter.id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+        <Download /> Download letter
+      </a>
+    );
+  }
+  return <p className="text-[12.5px] text-ink-muted">{letter.eventId ? "Letter requested. The SB ExCom is preparing it." : "This event is already on a letter you requested."}</p>;
+}
+
+/** One click for the SB ExCom: the volunteer can download the letter. */
+export function MarkLetterReady({ requestId }: { requestId: string }) {
   return (
-    <ActionForm action={requestServiceLetter} className="space-y-5">
-      <input type="hidden" name="branchId" value={branchId} />
-      <FormError />
-      <Field name="neededBy" label="When do you need it by?" hint="At least a month from today. The letter itself takes about two weeks." className="max-w-64">
-        <Input type="date" min={minDate} defaultValue={minDate} required />
-      </Field>
-      <ExperiencePicker experiences={experiences} />
-      <Field name="note" label="Anything the ExCom should know?" optional>
-        <Textarea rows={3} maxLength={600} placeholder="Who it is addressed to, or what it is for…" />
-      </Field>
-      <SubmitButton pendingText="Sending…">
-        <FileText /> Send request
+    <ActionForm action={updateServiceLetter}>
+      <input type="hidden" name="requestId" value={requestId} />
+      <input type="hidden" name="status" value="ready" />
+      <SubmitButton size="xs" variant="secondary" pendingText="Saving…">
+        Mark ready
       </SubmitButton>
     </ActionForm>
   );
@@ -71,11 +89,11 @@ export function LetterStatusDialog({ requestId, name, status, adminNote }: { req
           <Pencil /> Update
         </Button>
       </DialogTrigger>
-      <DialogContent title="Update the request" description={`${name}'s service letter`}>
+      <DialogContent title="Update the request" description={`${name}'s appreciation letter`}>
         <ActionForm key={String(open)} action={updateServiceLetter} className="space-y-4" onSuccess={() => setOpen(false)}>
           <input type="hidden" name="requestId" value={requestId} />
           <FormError />
-          <Field name="status" label="Status" hint="The volunteer can download the letter once it is ready or delivered.">
+          <Field name="status" label="Status" hint="The volunteer can download the letter once it is ready.">
             <Select defaultValue={status}>
               {SERVICE_LETTER_STATUS_ORDER.map((s) => (
                 <option key={s} value={s}>

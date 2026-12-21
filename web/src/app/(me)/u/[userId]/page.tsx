@@ -140,9 +140,9 @@ export default async function PublicProfilePage(props: PageProps<"/u/[userId]">)
               const slug = slugOf.get(e.event.branchId);
               const over = e.event.status === "completed" || e.event.status === "reported";
               return (
-                <div key={e.event.id} className="flex items-center gap-3 px-4 py-2.5 text-[13px]">
+                <div key={e.event.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-[13px]">
                   <HeartHandshake className="size-4 shrink-0 text-ink-muted" />
-                  <span className="min-w-0 flex-1 truncate">
+                  <span className="min-w-0 flex-1 basis-40 truncate">
                     {slug ? (
                       <Link href={`/b/${slug}/events/${e.event.id}`} className="font-semibold hover:text-primary-text">
                         {e.event.title}

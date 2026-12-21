@@ -131,32 +131,46 @@ export async function buildServiceLetterPdf(requestId: string): Promise<{ filena
     : [];
 
   const name = fullName(user);
+  const one = covered.length === 1 ? covered[0] : null;
   const lines: Line[] = [
     { text: branch.name, size: 16, bold: true },
     ...(branch.university ? [{ text: branch.university, size: 10 }] : []),
     { text: formatDate(new Date(), "d MMMM yyyy"), gapBefore: 26 },
-    { text: "Volunteer Service Letter", size: 14, bold: true, gapBefore: 22 },
+    { text: "Volunteer Appreciation Letter", size: 14, bold: true, gapBefore: 22 },
     { text: "To whom it may concern,", gapBefore: 16 },
   ];
-  const intro = `This is to certify that ${name}${user.ieeeMemberNumber ? ` (IEEE member number ${user.ieeeMemberNumber})` : ""} has served as a volunteer of the ${branch.name}${
-    record.joinedAt ? ` since ${formatDate(record.joinedAt, "MMMM yyyy")}` : ""
-  }. During this time ${user.firstName} contributed to ${pluralize(covered.length, "event")}${hours ? `, with ${pluralize(hours, "verified volunteer hour")}` : ""}, as set out below.`;
+  const intro = one
+    ? `This is to appreciate ${name}${user.ieeeMemberNumber ? ` (IEEE member number ${user.ieeeMemberNumber})` : ""} for volunteering with the ${branch.name} at "${one.event.title}"${
+        one.event.startsAt ? ` on ${formatDate(one.event.startsAt, "d MMMM yyyy")}` : ""
+      }. ${user.firstName} served as ${one.role}${one.teams.length ? ` on the ${one.teams.join(" and ")} team` : ""}${
+        one.chapterNames.length ? `, with ${one.chapterNames.join(" and ")}` : ""
+      }${one.feedback?.status === "verified" ? `, for ${pluralize(one.feedback.hours, "verified hour")}` : ""}.`
+    : `This is to certify that ${name}${user.ieeeMemberNumber ? ` (IEEE member number ${user.ieeeMemberNumber})` : ""} has served as a volunteer of the ${branch.name}${
+        record.joinedAt ? ` since ${formatDate(record.joinedAt, "MMMM yyyy")}` : ""
+      }. During this time ${user.firstName} contributed to ${pluralize(covered.length, "event")}${hours ? `, with ${pluralize(hours, "verified volunteer hour")}` : ""}, as set out below.`;
   wrap(intro).forEach((text, i) => lines.push({ text, gapBefore: i === 0 ? 10 : 0 }));
 
-  if (record.standing.length) {
+  if (!one && record.standing.length) {
     lines.push({ text: "Positions held", size: 11.5, bold: true, gapBefore: 18 });
     for (const seat of record.standing) wrap(`${seat.title}, ${seat.where}`).forEach((text) => lines.push({ text }));
   }
 
-  lines.push({ text: "Events", size: 11.5, bold: true, gapBefore: 18 });
-  if (!covered.length) lines.push({ text: "No completed events were selected for this letter." });
-  covered.forEach((e, i) => {
-    lines.push({ text: `${i + 1}. ${e.event.title}`, bold: true, gapBefore: i === 0 ? 2 : 8 });
-    const facts = [e.event.startsAt ? formatDate(e.event.startsAt, "d MMMM yyyy") : null, e.chapterNames.length ? e.chapterNames.join(" and ") : branch.name].filter(Boolean).join("  |  ");
-    wrap(facts).forEach((text) => lines.push({ text }));
-    wrap(`Role: ${e.role}${e.teams.length ? ` (${e.teams.join(", ")})` : ""}${e.feedback?.status === "verified" ? `  |  Verified hours: ${e.feedback.hours}` : ""}`).forEach((text) => lines.push({ text }));
-    if (e.feedback?.status === "verified" && e.feedback.excomComment) wrap(`"${e.feedback.excomComment}"`, 84).forEach((text) => lines.push({ text }));
-  });
+  if (one) {
+    if (one.feedback?.status === "verified" && one.feedback.excomComment) {
+      lines.push({ text: "From the committee", size: 11.5, bold: true, gapBefore: 18 });
+      wrap(`"${one.feedback.excomComment}"`, 84).forEach((text, i) => lines.push({ text, gapBefore: i === 0 ? 4 : 0 }));
+    }
+  } else {
+    lines.push({ text: "Events", size: 11.5, bold: true, gapBefore: 18 });
+    if (!covered.length) lines.push({ text: "No completed events were selected for this letter." });
+    covered.forEach((e, i) => {
+      lines.push({ text: `${i + 1}. ${e.event.title}`, bold: true, gapBefore: i === 0 ? 2 : 8 });
+      const facts = [e.event.startsAt ? formatDate(e.event.startsAt, "d MMMM yyyy") : null, e.chapterNames.length ? e.chapterNames.join(" and ") : branch.name].filter(Boolean).join("  |  ");
+      wrap(facts).forEach((text) => lines.push({ text }));
+      wrap(`Role: ${e.role}${e.teams.length ? ` (${e.teams.join(", ")})` : ""}${e.feedback?.status === "verified" ? `  |  Verified hours: ${e.feedback.hours}` : ""}`).forEach((text) => lines.push({ text }));
+      if (e.feedback?.status === "verified" && e.feedback.excomComment) wrap(`"${e.feedback.excomComment}"`, 84).forEach((text) => lines.push({ text }));
+    });
+  }
 
   wrap(`We thank ${user.firstName} for this service and are glad to recommend ${name} on the strength of it.`).forEach((text, i) => lines.push({ text, gapBefore: i === 0 ? 18 : 0 }));
   lines.push({ text: "Yours sincerely,", gapBefore: 18 });
@@ -167,5 +181,11 @@ export async function buildServiceLetterPdf(requestId: string): Promise<{ filena
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
-  return { filename: `service-letter-${safe || "volunteer"}-${request.year}.pdf`, bytes: buildPdf(lines, `Issued by the ${ascii(branch.name)} through Pilott`) };
+  const eventBit = one
+    ? ascii(one.event.title)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")
+    : String(request.year);
+  return { filename: `appreciation-letter-${safe || "volunteer"}-${eventBit || request.year}.pdf`, bytes: buildPdf(lines, `Issued by the ${ascii(branch.name)} through Pilott`) };
 }

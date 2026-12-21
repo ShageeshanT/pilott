@@ -1,15 +1,15 @@
 import Link from "next/link";
 import { Award as AwardIcon, BadgeCheck, Building2, CalendarClock, CalendarDays, CalendarRange, Check, ClipboardList, Clock, GraduationCap, Hash, History, MapPin, Sparkles, Star, Video } from "lucide-react";
-import type { Engagement, StandingSeat, VolunteerRecord } from "@/data/volunteering";
+import { letterCovering, type AppreciationLetter, type Engagement, type StandingSeat, type VolunteerRecord } from "@/data/volunteering";
 import type { User } from "@/db/schema";
+import { LetterActions, type LetterChip } from "@/components/features/volunteer/letter-forms";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { EmptyState } from "@/components/ui/page-header";
-import { ProgressRing } from "@/components/ui/progress-ring";
-import { awardPeriod, EVENT_TYPE_COLORS, EVENT_TYPE_LABELS, MEMBERSHIP_STATUS_COLORS, MEMBERSHIP_STATUS_LABELS } from "@/lib/constants";
+import { awardPeriod, EVENT_STATUS_COLORS, EVENT_STATUS_LABELS, EVENT_TYPE_COLORS, EVENT_TYPE_LABELS, MEMBERSHIP_STATUS_COLORS, MEMBERSHIP_STATUS_LABELS } from "@/lib/constants";
 import { chapterShort, cn, formatDate, formatDay, pluralize } from "@/lib/utils";
 
 type RecordUser = Pick<User, "id" | "firstName" | "lastName" | "email" | "avatarUrl" | "verifiedAt" | "memberStatus" | "ieeeMemberNumber" | "degreeProgram" | "graduationYear" | "university">;
@@ -31,37 +31,37 @@ function Fact({ icon, label, value }: { icon: React.ReactNode; label: string; va
   );
 }
 
-/** The top of the record: who this is, whether IEEE knows them, and how many OC slots are in use. */
-export function SummaryBox({ user, slots }: { user: RecordUser; slots: VolunteerRecord["slots"] }) {
-  const free = slots.max - slots.used;
+function Count({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-2xl bg-raised/70 px-3 py-2.5">
+      <p className="text-[11.5px] text-ink-muted">{label}</p>
+      <p className="text-lg font-semibold tabular-nums">{value}</p>
+    </div>
+  );
+}
+
+/** The top of the record: who this is, and what their volunteering adds up to. */
+export function SummaryBox({ user, record }: { user: RecordUser; record: VolunteerRecord }) {
   return (
     <Card className="overflow-hidden">
       <div className="h-20 bg-primary-soft" />
       <div className="px-5 pb-5">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="-mt-9 flex min-w-0 items-end gap-4">
-            <Avatar user={user} size="xl" className="rounded-full bg-surface ring-4 ring-surface" />
-            <div className="min-w-0 pb-0.5">
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                <h1 className="truncate text-[1.45rem]">
-                  {user.firstName} {user.lastName}
-                </h1>
-                <Badge color={user.verifiedAt ? MEMBERSHIP_STATUS_COLORS[user.memberStatus] : "zinc"}>{membershipLabel(user)}</Badge>
-              </div>
-              <p className="mt-0.5 truncate text-[13px] text-ink-secondary">{user.email}</p>
+        <div className="-mt-9 flex min-w-0 items-end gap-4">
+          <Avatar user={user} size="xl" className="rounded-full bg-surface ring-4 ring-surface" />
+          <div className="min-w-0 pb-0.5">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <h1 className="truncate text-[1.45rem]">
+                {user.firstName} {user.lastName}
+              </h1>
+              <Badge color={user.verifiedAt ? MEMBERSHIP_STATUS_COLORS[user.memberStatus] : "zinc"}>{membershipLabel(user)}</Badge>
             </div>
+            <p className="mt-0.5 truncate text-[13px] text-ink-secondary">{user.email}</p>
           </div>
-          <div className="flex items-center gap-3">
-            <ProgressRing value={slots.used} max={slots.max} size={58}>
-              <span className="text-[13px] font-semibold tabular-nums">
-                {slots.used}/{slots.max}
-              </span>
-            </ProgressRing>
-            <div className="leading-tight">
-              <p className="text-[13.5px] font-semibold">OC slots</p>
-              <p className="mt-0.5 text-[12.5px] text-ink-muted">{free > 0 ? `${pluralize(free, "slot")} free` : free === 0 ? "All slots in use" : "Over the limit"}</p>
-            </div>
-          </div>
+        </div>
+        <div className="mt-5 grid grid-cols-3 gap-2">
+          <Count label="Events" value={record.active.length + record.past.length} />
+          <Count label="Verified hours" value={record.insights.totalHours} />
+          <Count label="Awards" value={record.awards.length} />
         </div>
         <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
           <Fact icon={<Hash />} label="IEEE member no." value={user.ieeeMemberNumber} />
@@ -115,7 +115,7 @@ function StandingCard({ seat }: { seat: StandingSeat }) {
 }
 
 /** One event on the record. Past events also carry the feedback: asked for, waiting, or verified. */
-export function EngagementCard({ e, base, owner = true }: { e: Engagement; base: string; owner?: boolean }) {
+export function EngagementCard({ e, base, owner = true, letter = null }: { e: Engagement; base: string; owner?: boolean; letter?: LetterChip | null }) {
   const { event, feedback } = e;
   const done = event.status === "completed" || event.status === "reported";
   const verified = feedback?.status === "verified";
@@ -126,8 +126,8 @@ export function EngagementCard({ e, base, owner = true }: { e: Engagement; base:
           <Link href={`${base}/events/${event.id}`} className="min-w-0 text-[15px] font-semibold leading-snug hover:text-primary-text">
             <span className="line-clamp-2">{event.title}</span>
           </Link>
-          <Badge color={done ? "mint" : "sky"} size="xs" className="mt-0.5 shrink-0">
-            {done ? "Completed" : "Active"}
+          <Badge color={done ? "mint" : EVENT_STATUS_COLORS[event.status]} size="xs" className="mt-0.5 shrink-0">
+            {done ? "Completed" : EVENT_STATUS_LABELS[event.status]}
           </Badge>
         </div>
         <p className="mt-0.5 truncate text-[12.5px] text-ink-muted">{e.chapterNames.length ? e.chapterNames.map(chapterShort).join("×") : "Student Branch event"}</p>
@@ -213,24 +213,26 @@ export function EngagementCard({ e, base, owner = true }: { e: Engagement; base:
           </Link>
         </p>
       ) : null}
+
+      {owner && done ? <LetterActions eventId={event.id} eventTitle={event.title} letter={letter} /> : null}
     </article>
   );
 }
 
 /** The record in order: seats held all year, then the OCs in progress, then what is finished. */
-export function EngagementTimeline({ record, base, owner = true, registryHref }: { record: VolunteerRecord; base: string; owner?: boolean; registryHref?: string }) {
+export function EngagementTimeline({ record, letters = [], base, owner = true, registryHref }: { record: VolunteerRecord; letters?: AppreciationLetter[]; base: string; owner?: boolean; registryHref?: string }) {
   const { standing, active, past } = record;
   if (!standing.length && !active.length && !past.length) {
     return (
       <Card>
         <EmptyState
           icon={<History />}
-          title="No engagements yet"
-          description={owner ? "Join an event from the project registry to start building your volunteering record." : "Nothing on this record yet."}
+          title="No volunteering yet"
+          description={owner ? "Join an event to start your history. Once it is over, you can ask for an appreciation letter." : "Nothing on this record yet."}
           action={
             registryHref ? (
               <ButtonLink href={registryHref} variant="secondary" size="sm">
-                Open the project registry
+                See open events
               </ButtonLink>
             ) : undefined
           }
@@ -258,7 +260,7 @@ export function EngagementTimeline({ record, base, owner = true, registryHref }:
         <section className="relative">
           {dot}
           <SectionTitle icon={<CalendarRange />} count={active.length}>
-            Active OC projects
+            Current events
           </SectionTitle>
           <div className="grid gap-3 sm:grid-cols-2">
             {active.map((e) => (
@@ -271,11 +273,12 @@ export function EngagementTimeline({ record, base, owner = true, registryHref }:
         <section className="relative">
           {dot}
           <SectionTitle icon={<History />} count={past.length}>
-            Past experiences
+            History
           </SectionTitle>
+          {owner ? <p className="-mt-1 mb-3 text-[12.5px] text-ink-muted">Ask for an appreciation letter on any event you finished.</p> : null}
           <div className="grid gap-3 sm:grid-cols-2">
             {past.map((e) => (
-              <EngagementCard key={e.event.id} e={e} base={base} owner={owner} />
+              <EngagementCard key={e.event.id} e={e} base={base} owner={owner} letter={owner ? letterCovering(letters, e.event.id) : null} />
             ))}
           </div>
         </section>

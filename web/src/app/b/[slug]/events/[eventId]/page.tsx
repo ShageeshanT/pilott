@@ -3,11 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Award, Banknote, CalendarDays, ClipboardCheck, MapPin, Pencil, Plus, Trash2, UserPlus, Users, UsersRound, Video } from "lucide-react";
 import { deleteEvent } from "@/actions/events";
+import { getBranchBySlug } from "@/data/branches";
 import { listBranchChapters } from "@/data/chapters";
 import { getEvent } from "@/data/events";
 import { branchOptions } from "@/data/options";
 import { listTasks } from "@/data/tasks";
-import { getEventFeedback, getEventVolunteers, getMyFeedback, getVolunteerRecord } from "@/data/volunteering";
+import { getEventFeedback, getEventVolunteers, getMyFeedback } from "@/data/volunteering";
 import { Avatar, AvatarStack } from "@/components/ui/avatar";
 import { Badge, chipClass } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -28,6 +29,14 @@ import { getBranchContext } from "@/lib/branch-context";
 import { DONE_EVENT_STATUSES, EVENT_STATUS_COLORS, EVENT_STATUS_LABELS, EVENT_TYPE_COLORS, EVENT_TYPE_LABELS, OPEN_EVENT_STATUSES, type ChipColor } from "@/lib/constants";
 import { canApproveEvent, canEditTask, canManageEvent, isEventExcom, isTeamMember } from "@/lib/permissions";
 import { chapterShort, cn, formatDateTime, fullName, pluralize } from "@/lib/utils";
+
+export async function generateMetadata({ params }: PageProps<"/b/[slug]/events/[eventId]">) {
+  const { slug, eventId } = await params;
+  const branch = await getBranchBySlug(slug);
+  if (!branch) return { title: "Event" };
+  const data = await getEvent(branch.id, eventId);
+  return { title: data?.event.title ?? "Event" };
+}
 
 function money(v: string | null) {
   if (!v) return "—";
@@ -75,11 +84,10 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
 
   const open = OPEN_EVENT_STATUSES.includes(event.status);
   const done = DONE_EVENT_STATUSES.includes(event.status);
-  const [tasks, options, seatRows, record, myFeedback, feedbackRows] = await Promise.all([
+  const [tasks, options, seatRows, myFeedback, feedbackRows] = await Promise.all([
     listTasks(branch.id, { eventId: event.id, status: "all" }),
     branchOptions(branch.id),
     getEventVolunteers(event.id),
-    getVolunteerRecord(user.id, branch.id),
     getMyFeedback(event.id, user.id),
     canManage && done ? getEventFeedback(event.id) : Promise.resolve([]),
   ]);
@@ -96,6 +104,9 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
   const invitable = everyone.filter((p) => !participants.has(p.id) && !pending.has(p.id));
   const onCommittee = isEventExcom(user, event.id);
   const onATeam = teams.some((t) => isTeamMember(user, t.team.id));
+  const onFinance = teams.some((t) => /finance|treasur/i.test(t.team.name) && isTeamMember(user, t.team.id));
+  const eventTreasurer = committee.some((s) => s.user.id === user.id && /treasur/i.test(s.positionTitle ?? ""));
+  const showMoney = canManage || onFinance || eventTreasurer;
   const canAddTasks = canManage || onCommittee || onATeam || ctx.canContribute;
   const showReport = event.status === "completed" || event.status === "reported";
   const boardRows = tasks.map((r) => ({ ...r, editable: canEditTask(user, r.task, event.leadUserId) }));
@@ -151,7 +162,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
       <EventStatusBar event={event} canApprove={canApprove} canManage={canManage} />
 
       {user.isOwner ? null : (
-        <SeatNotice event={event} base={base} open={open} done={done} mySeat={mySeat} onEvent={participants.has(user.id)} myFeedback={myFeedback} slots={record.slots} />
+        <SeatNotice event={event} base={base} open={open} done={done} mySeat={mySeat} onEvent={participants.has(user.id)} myFeedback={myFeedback} />
       )}
 
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
@@ -167,10 +178,12 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
                 {event.isOnline ? "Online" : (event.venue ?? "To be decided")}
                 {event.isOnline && event.venue ? <span className="block text-xs font-normal text-ink-muted">{event.venue}</span> : null}
               </Detail>
-              <Detail icon={<Banknote />} label="Budget">
-                {money(event.budgetEstimate)} <span className="text-xs font-normal text-ink-muted">estimated</span>
-                {event.budgetActual ? <span className="block text-xs font-normal text-ink-muted">{money(event.budgetActual)} actual</span> : null}
-              </Detail>
+              {showMoney ? (
+                <Detail icon={<Banknote />} label="Budget">
+                  {money(event.budgetEstimate)} <span className="text-xs font-normal text-ink-muted">estimated</span>
+                  {event.budgetActual ? <span className="block text-xs font-normal text-ink-muted">{money(event.budgetActual)} actual</span> : null}
+                </Detail>
+              ) : null}
               <Detail icon={<Award />} label="Chair">
                 {lead ? (
                   <Link href={`/u/${lead.handle ?? lead.id}`} className="inline-flex items-center gap-2 hover:text-primary-text">
@@ -233,7 +246,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
       <div className="mt-6">
         <Section
           title="Teams"
-          description="Each team has a lead and members. Publicity, logistics, program: whatever this event needs."
+          description="Publicity, finance, logistics, program. Add a team when that work needs its own people, then put volunteers on it."
           actions={
             canManage ? (
               <TeamDialog
@@ -337,14 +350,16 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
                   <dt className="text-xs text-ink-muted">Guests</dt>
                   <dd className="font-semibold">{event.guestCount ?? "—"}</dd>
                 </div>
-                <div>
-                  <dt className="text-xs text-ink-muted">Actual spend</dt>
-                  <dd className="font-semibold">{money(event.budgetActual)}</dd>
-                </div>
+                {showMoney ? (
+                  <div>
+                    <dt className="text-xs text-ink-muted">Actual spend</dt>
+                    <dd className="font-semibold">{money(event.budgetActual)}</dd>
+                  </div>
+                ) : null}
                 {event.reportNotes ? <p className="whitespace-pre-line sm:col-span-3">{event.reportNotes}</p> : null}
               </dl>
             ) : (
-              <p className="text-ink-secondary">File it from the button above. Attendees are the only required field.</p>
+              <p className="text-ink-secondary">{canManage ? "File it from the button above. Attendees are the only required field." : "The people running this event have not filed the report yet."}</p>
             )}
           </CardContent>
         </Card>

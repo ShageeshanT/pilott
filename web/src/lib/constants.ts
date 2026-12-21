@@ -163,11 +163,7 @@ export const OPEN_EVENT_STATUSES: EventStatus[] = ["approved", "planning", "sche
 /** Events that are over, so they count as past experience and ask for feedback. */
 export const DONE_EVENT_STATUSES: EventStatus[] = ["completed", "reported"];
 
-/** How many organizing committees one person can sit on at a time. Checked when joining through the registry. */
-export const MAX_ACTIVE_OCS = 2;
-
-/** Service letters: one a year, asked for a month ahead, ready in about two weeks. */
-export const SERVICE_LETTER_MIN_ADVANCE_DAYS = 30;
+/** Appreciation letters are prepared in about two weeks. The date is for the ExCom queue, not something the volunteer picks. */
 export const SERVICE_LETTER_DELIVERY_DAYS = 14;
 
 /** Skill tags a volunteer picks in the post-event feedback. */
@@ -194,8 +190,8 @@ export const SKILLS = [
   "Hosting & Compering",
 ] as const;
 
-/** What a registry volunteer does on an OC, offered as quick picks. Any text is accepted. */
-export const OC_ROLES = ["OC Member", "Coordinator", "Designer", "Photographer", "Registration desk", "Usher", "Compere"] as const;
+/** What a volunteer does on an event, offered as quick picks. Any text is accepted. */
+export const OC_ROLES = ["Volunteer", "Coordinator", "Designer", "Photographer", "Registration desk", "Usher", "Compere"] as const;
 
 export const OC_STATUS_LABELS: Record<OcStatus, string> = {
   invited: "Invited",

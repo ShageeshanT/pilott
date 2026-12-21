@@ -2,7 +2,7 @@ import Link from "next/link";
 import { BadgeCheck, Check, ClipboardList, HandHeart, Hourglass, Mail, Star, UserMinus, Users, X } from "lucide-react";
 import { removeVolunteer, respondToInvite, reviewJoinRequest, withdrawFromEvent } from "@/actions/volunteering";
 import type { PublicUser } from "@/data/people";
-import type { PublicFeedback, VolunteerRecord } from "@/data/volunteering";
+import type { PublicFeedback } from "@/data/volunteering";
 import type { EventVolunteer, VolunteerFeedback } from "@/db/schema";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -10,7 +10,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Notice } from "@/components/ui/notice";
-import { LEADERSHIP_POLL_LABELS, MAX_ACTIVE_OCS, OC_STATUS_COLORS, OC_STATUS_LABELS } from "@/lib/constants";
+import { LEADERSHIP_POLL_LABELS, OC_STATUS_COLORS, OC_STATUS_LABELS } from "@/lib/constants";
 import { fullName, pluralize } from "@/lib/utils";
 import { AskToVolunteerDialog, InviteVolunteerDialog, VerifyFeedbackDialog, type InvitePerson } from "./event-dialogs";
 
@@ -29,7 +29,6 @@ export function SeatNotice({
   mySeat,
   onEvent,
   myFeedback,
-  slots,
 }: {
   event: { id: string; title: string };
   base: string;
@@ -42,9 +41,7 @@ export function SeatNotice({
   /** On the committee, a team, or registered through the registry. */
   onEvent: boolean;
   myFeedback: PublicFeedback | null;
-  slots: VolunteerRecord["slots"];
 }) {
-  const full = `All ${MAX_ACTIVE_OCS} of your OC slots are in use`;
   if (done) {
     if (!onEvent) return null;
     if (!myFeedback) {
@@ -94,7 +91,7 @@ export function SeatNotice({
         title={`You are invited to this OC as ${mySeat.role}`}
         action={
           <span className="flex items-center gap-1.5">
-            <ConfirmButton action={respondToInvite} payload={{ eventId: event.id, answer: "accept" }} size="sm" disabled={slots.full} title={slots.full ? full : undefined}>
+            <ConfirmButton action={respondToInvite} payload={{ eventId: event.id, answer: "accept" }} size="sm">
               <Check /> Accept
             </ConfirmButton>
             <ConfirmButton action={respondToInvite} payload={{ eventId: event.id, answer: "decline" }} size="sm" variant="ghost" confirm="Decline this invitation?">
@@ -103,7 +100,7 @@ export function SeatNotice({
           </span>
         }
       >
-        {slots.full ? `${full}. Finish or leave one before you accept.` : "Accept to take the seat. It uses one of your OC slots."}
+        Accept to join. It goes on your volunteering history.
       </Notice>
     );
   }
@@ -131,19 +128,19 @@ export function SeatNotice({
         icon={<BadgeCheck />}
         title={`You are on this OC as ${mySeat.role}`}
         action={
-          <ConfirmButton action={withdrawFromEvent} payload={{ eventId: event.id }} size="sm" variant="ghost" confirm="Leave this OC? Your slot is freed.">
-            Leave the OC
+          <ConfirmButton action={withdrawFromEvent} payload={{ eventId: event.id }} size="sm" variant="ghost" confirm="Leave this event?">
+            Leave
           </ConfirmButton>
         }
       >
-        It shows on your volunteering record. Feedback opens when the event is completed.
+        It shows on your volunteering history. Feedback opens when the event is completed.
       </Notice>
     );
   }
   if (onEvent) return null;
   return (
-    <Notice className="mt-4" icon={<HandHeart />} title="Want to help run this?" action={<AskToVolunteerDialog eventId={event.id} eventTitle={event.title} disabled={slots.full} disabledReason={full} />}>
-      {slots.full ? `${full}. Joining opens again when one of your events is completed or you leave it.` : "Ask to join the organizing committee. The organisers confirm your seat."}
+    <Notice className="mt-4" icon={<HandHeart />} title="Want to help with this?" action={<AskToVolunteerDialog eventId={event.id} eventTitle={event.title} />}>
+      Ask to volunteer. The people running the event confirm it. A team such as finance or publicity is a separate seat they add.
     </Notice>
   );
 }
@@ -163,8 +160,8 @@ export function VolunteersCard({ eventId, rows, canManage, canInvite, people }: 
         icon={<Users />}
         description={
           shown.length
-            ? [registered ? `${registered} on the OC` : null, canManage && waiting ? `${waiting} asked to join` : null].filter(Boolean).join("·") || "Invitations sent, nobody confirmed yet."
-            : "People who help on the day without a committee seat or a team. Members can also ask to join from the project registry."
+            ? [registered ? `${registered} volunteering` : null, canManage && waiting ? `${waiting} asked to join` : null].filter(Boolean).join(" · ") || "Invitations sent, nobody confirmed yet."
+            : "People helping who are not on the committee or a team. Add them here, or they can ask from Open events."
         }
         actions={canInvite ? <InviteVolunteerDialog eventId={eventId} people={people} /> : null}
       />

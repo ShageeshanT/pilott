@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Check, FolderOpen, Layers, X } from "lucide-react";
+import { Check, FolderOpen, X } from "lucide-react";
 import { respondToInvite, reviewJoinRequest, withdrawFromEvent } from "@/actions/volunteering";
 import { getJoinRequests, getRegistry } from "@/data/volunteering";
 import { ProjectTile } from "@/components/features/volunteer/project-tile";
@@ -7,10 +7,8 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
-import { Notice } from "@/components/ui/notice";
 import { EmptyState, PageHeader } from "@/components/ui/page-header";
 import { getBranchContext } from "@/lib/branch-context";
-import { MAX_ACTIVE_OCS } from "@/lib/constants";
 import { formatRelative, fullName } from "@/lib/utils";
 
 function Group({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
@@ -27,36 +25,20 @@ function Group({ title, hint, children }: { title: string; hint?: string; childr
 
 const grid = "grid gap-3 sm:grid-cols-2 xl:grid-cols-3";
 
-/** The project registry: events that are approved and not over yet, and where this person stands with each. */
+/** Events that are approved and still ahead, and where this person stands with each. */
 export default async function RegistryPage({ params }: PageProps<"/b/[slug]/registry">) {
   const { slug } = await params;
   const ctx = await getBranchContext(slug);
   const { branch, user, base } = ctx;
   const [registry, joinRequests] = await Promise.all([getRegistry(branch.id, user.id), getJoinRequests(branch.id, user)]);
-  const { slots, invites, registered, requests, available } = registry;
+  const { invites, registered, requests, available } = registry;
   const eventHref = (id: string) => `${base}/events/${id}#volunteers`;
 
   return (
     <>
-      <PageHeader
-        title="Project registry"
-        description="Events that are approved and still ahead. Ask to join an organizing committee, or accept an invitation."
-        actions={
-          user.isOwner ? null : (
-            <Badge color={slots.full ? "amber" : "sky"} size="md">
-              <Layers /> {slots.used} / {slots.max} OC slots used
-            </Badge>
-          )
-        }
-      />
+      <PageHeader title="Open events" description="Events that are approved and still ahead. Ask to volunteer, or accept an invitation. The people running the event confirm it." />
 
       <div className="space-y-7">
-        {slots.full && !user.isOwner ? (
-          <Notice tone="warning" icon={<Layers />} title={`You are on ${slots.used} organizing committees`}>
-            The limit is {MAX_ACTIVE_OCS} at a time. You can still look around; joining opens again when one of your events is completed or you leave it.
-          </Notice>
-        ) : null}
-
         {joinRequests.length ? (
           <Group title="Waiting on you" hint="Volunteers who asked to join an event you run.">
             <Card className="divide-y divide-line">
@@ -105,7 +87,7 @@ export default async function RegistryPage({ params }: PageProps<"/b/[slug]/regi
                   }
                   footer={
                     <>
-                      <ConfirmButton action={respondToInvite} payload={{ eventId: event.id, answer: "accept" }} size="sm" disabled={slots.full} title={slots.full ? "All your OC slots are in use" : undefined}>
+                      <ConfirmButton action={respondToInvite} payload={{ eventId: event.id, answer: "accept" }} size="sm">
                         <Check /> Accept
                       </ConfirmButton>
                       <ConfirmButton action={respondToInvite} payload={{ eventId: event.id, answer: "decline" }} size="sm" variant="ghost" confirm="Decline this invitation?">
@@ -120,7 +102,7 @@ export default async function RegistryPage({ params }: PageProps<"/b/[slug]/regi
         ) : null}
 
         {registered.length ? (
-          <Group title="Your OC projects">
+          <Group title="Events you're on">
             <div className={grid}>
               {registered.map((e) => (
                 <ProjectTile
@@ -164,11 +146,11 @@ export default async function RegistryPage({ params }: PageProps<"/b/[slug]/regi
           </Group>
         ) : null}
 
-        <Group title="Open projects" hint="Across the Student Branch and its chapters.">
+        <Group title="You can still join" hint="Across the Student Branch and its chapters. Finance, publicity and the other teams are added by the people running the event.">
           {available.length ? (
             <div className={grid}>
               {available.map(({ event, chapterNames, ocSize }) => (
-                <ProjectTile key={event.id} event={event} chapterNames={chapterNames} href={eventHref(event.id)} ocSize={ocSize} muted={slots.full && !user.isOwner} />
+                <ProjectTile key={event.id} event={event} chapterNames={chapterNames} href={eventHref(event.id)} ocSize={ocSize} />
               ))}
             </div>
           ) : (
@@ -182,4 +164,4 @@ export default async function RegistryPage({ params }: PageProps<"/b/[slug]/regi
   );
 }
 
-export const metadata = { title: "Project registry" };
+export const metadata = { title: "Open events" };

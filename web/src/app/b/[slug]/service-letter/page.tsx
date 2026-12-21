@@ -1,114 +1,77 @@
-import { CalendarClock, Clock, Download, FileCheck2, FileText } from "lucide-react";
-import { getServiceLetter, getVolunteerRecord } from "@/data/volunteering";
-import { ServiceLetterForm } from "@/components/features/volunteer/letter-forms";
+import { Download, FileText } from "lucide-react";
+import { getVolunteerRecord, listMyLetters } from "@/data/volunteering";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants, ButtonLink } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Notice } from "@/components/ui/notice";
+import { Card } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/ui/page-header";
 import { getBranchContext } from "@/lib/branch-context";
 import { SERVICE_LETTER_STATUS_COLORS, SERVICE_LETTER_STATUS_LABELS } from "@/lib/constants";
-import { minNeededBy } from "@/lib/service-letter";
-import { chapterShort, formatDate, formatDay, pluralize } from "@/lib/utils";
+import { formatDate, pluralize } from "@/lib/utils";
 
-function Rule({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <div className="flex items-start gap-2.5 text-[13px] text-ink-secondary">
-      <span className="mt-0.5 shrink-0 text-primary-text [&_svg]:size-4">{icon}</span>
-      {children}
-    </div>
-  );
-}
-
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-3 py-2.5 text-[13.5px]">
-      <dt className="text-ink-secondary">{label}</dt>
-      <dd className="font-semibold tabular-nums">{children}</dd>
-    </div>
-  );
-}
-
-/** Ask the branch for an official letter covering the events you worked on, and follow it until it is ready. */
+/** The letters this person has asked for, one per event. New requests start from History. */
 export default async function ServiceLetterPage({ params }: PageProps<"/b/[slug]/service-letter">) {
   const { slug } = await params;
   const { branch, user, base } = await getBranchContext(slug);
-  const year = new Date().getFullYear();
-  const [existing, record] = await Promise.all([getServiceLetter(branch.id, user.id, year), getVolunteerRecord(user.id, branch.id)]);
-  const experiences = record.past.map((e) => ({
-    eventId: e.event.id,
-    title: e.event.title,
-    where: e.chapterNames.length ? e.chapterNames.map(chapterShort).join("×") : "Student Branch",
-    role: e.role,
-    verified: e.feedback?.status === "verified",
-  }));
-  const canDownload = existing?.status === "ready" || existing?.status === "delivered";
+  const [letters, record] = await Promise.all([listMyLetters(branch.id, user.id), getVolunteerRecord(user.id, branch.id)]);
+  const covered = new Set(letters.filter((l) => l.status !== "rejected").flatMap((l) => (l.eventId ? [l.eventId] : l.eventIds)));
+  const waiting = record.past.filter((e) => !covered.has(e.event.id)).length;
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader title="Service letter" description={`An official letter from the ${branch.name} covering the events you worked on.`} />
+      <PageHeader title="Appreciation letters" description={`One letter from the ${branch.name} for each event you worked. Ask for one from your history once the event is over.`} />
 
-      <Card>
-        <CardContent className="grid gap-3 py-4 sm:grid-cols-3">
-          <Rule icon={<CalendarClock />}>One request per calendar year</Rule>
-          <Rule icon={<Clock />}>Ask at least a month ahead</Rule>
-          <Rule icon={<FileCheck2 />}>Ready in about two weeks</Rule>
-        </CardContent>
-      </Card>
-
-      {existing ? (
-        <Card className="mt-4">
-          <CardHeader
-            title={`Your ${year} request`}
-            actions={
-              <Badge color={SERVICE_LETTER_STATUS_COLORS[existing.status]} dot>
-                {SERVICE_LETTER_STATUS_LABELS[existing.status]}
-              </Badge>
-            }
-          />
-          <CardContent className="pb-5 pt-0">
-            <dl className="divide-y divide-line">
-              <Row label="Requested on">{formatDate(existing.createdAt)}</Row>
-              <Row label="Needed by">{formatDay(existing.neededBy)}</Row>
-              <Row label="Estimated delivery">{formatDay(existing.estimatedDelivery)}</Row>
-              <Row label="Experiences covered">{pluralize(existing.eventIds.length, "event")}</Row>
-            </dl>
-            {existing.note ? <p className="mt-3 whitespace-pre-line rounded-xl bg-raised/70 p-3 text-[13px] text-ink-secondary">{existing.note}</p> : null}
-            {existing.status === "rejected" && existing.adminNote ? (
-              <Notice tone="danger" className="mt-3" title="Why it was rejected">
-                {existing.adminNote}
-              </Notice>
-            ) : null}
-            {canDownload ? (
-              <a href={`/api/service-letter/${existing.id}`} className={buttonVariants({ className: "mt-4" })}>
-                <Download /> Download the letter (PDF)
-              </a>
-            ) : null}
-            <p className="mt-4 text-[12.5px] text-ink-muted">One request a year. For changes, talk to the SB ExCom.</p>
-          </CardContent>
-        </Card>
-      ) : experiences.length ? (
-        <Card className="mt-4">
-          <CardContent className="py-5">
-            <ServiceLetterForm branchId={branch.id} minDate={minNeededBy()} experiences={experiences} />
-          </CardContent>
+      {letters.length ? (
+        <Card className="divide-y divide-line">
+          {letters.map((letter) => {
+            const ready = letter.status === "ready" || letter.status === "delivered";
+            const title = letter.eventTitle ?? (letter.eventIds.length ? pluralize(letter.eventIds.length, "event") : "Letter");
+            return (
+              <div key={letter.id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[15px] font-semibold">{title}</p>
+                  <p className="mt-0.5 text-[12.5px] text-ink-muted">Asked {formatDate(letter.createdAt)}</p>
+                  {letter.note ? <p className="mt-1 line-clamp-2 text-[13px] text-ink-secondary">{letter.note}</p> : null}
+                  {letter.status === "rejected" && letter.adminNote ? <p className="mt-1 text-[12.5px] text-danger-dark">Declined: {letter.adminNote}</p> : null}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge color={SERVICE_LETTER_STATUS_COLORS[letter.status]} dot>
+                    {SERVICE_LETTER_STATUS_LABELS[letter.status]}
+                  </Badge>
+                  {ready ? (
+                    <a href={`/api/service-letter/${letter.id}`} className={buttonVariants({ size: "sm", variant: "secondary" })}>
+                      <Download /> Download
+                    </a>
+                  ) : null}
+                </div>
+              </div>
+            );
+          })}
         </Card>
       ) : (
-        <Card className="mt-4">
+        <Card>
           <EmptyState
             icon={<FileText />}
-            title="Nothing to put in a letter yet"
-            description="A service letter covers events that are completed. Join one from the project registry; once it is over it can go on your letter."
+            title="No letters yet"
+            description="When an event you worked on is completed, open your history and request a letter for that event."
             action={
-              <ButtonLink href={`${base}/registry`} variant="secondary" size="sm">
-                Open the project registry
+              <ButtonLink href={`${base}/volunteer`} variant="secondary" size="sm">
+                Open your history
               </ButtonLink>
             }
           />
         </Card>
       )}
+
+      {waiting ? (
+        <p className="mt-4 text-[13px] text-ink-secondary">
+          {pluralize(waiting, "finished event")} still without a letter.{" "}
+          <a href={`${base}/volunteer`} className="font-medium text-primary-text hover:underline">
+            Request one from your history.
+          </a>
+        </p>
+      ) : null}
     </div>
   );
 }
 
-export const metadata = { title: "Service letter" };
+export const metadata = { title: "Appreciation letters" };

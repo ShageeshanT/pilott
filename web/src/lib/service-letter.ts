@@ -1,4 +1,4 @@
-import { SERVICE_LETTER_DELIVERY_DAYS, SERVICE_LETTER_MIN_ADVANCE_DAYS } from "./constants";
+import { SERVICE_LETTER_DELIVERY_DAYS } from "./constants";
 
 const DAY_MS = 86_400_000;
 
@@ -8,11 +8,7 @@ export function dateKey(d: Date) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-/** The earliest "needed by" date a request made now may ask for. */
-export function minNeededBy(from: Date = new Date()) {
-  return dateKey(new Date(from.getTime() + SERVICE_LETTER_MIN_ADVANCE_DAYS * DAY_MS));
-}
-
+/** When the ExCom should have a letter ready, about two weeks after the request. */
 export function estimatedDelivery(from: Date = new Date()) {
   return dateKey(new Date(from.getTime() + SERVICE_LETTER_DELIVERY_DAYS * DAY_MS));
 }

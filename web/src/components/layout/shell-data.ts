@@ -71,15 +71,15 @@ export async function branchNav(user: CurrentUser, branch: { id: string; slug: s
   // The branch account is the branch itself: it has no record of its own and asks for no letters.
   const volunteering: NavGroup = { label: "Volunteering", items: [] };
   if (!user.isOwner) volunteering.items.push({ href: `${base}/volunteer`, label: "My volunteering", icon: "heart", badge: waiting.feedbackDue || undefined });
-  volunteering.items.push({ href: `${base}/registry`, label: "Project registry", icon: "folder", badge: waiting.registry || undefined });
-  if (!user.isOwner) volunteering.items.push({ href: `${base}/service-letter`, label: "Service letter", icon: "letter" });
+  volunteering.items.push({ href: `${base}/registry`, label: "Open events", icon: "folder", badge: waiting.registry || undefined });
+  if (!user.isOwner) volunteering.items.push({ href: `${base}/service-letter`, label: "My letters", icon: "letter" });
   volunteering.items.push({ href: `${base}/awards`, label: "Awards", icon: "trophy" });
   groups.push(volunteering);
 
   if (isManager) {
     const manage: NavGroup = { label: "Manage", items: [{ href: `${base}/chapters`, label: "Chapters", icon: "layers" }] };
     if (isAdmin) {
-      manage.items.push({ href: `${base}/service-letters`, label: "Letter requests", icon: "inbox", badge: waiting.letters || undefined });
+      manage.items.push({ href: `${base}/service-letters`, label: "Letters", icon: "inbox", badge: waiting.letters || undefined });
       manage.items.push({ href: `${base}/settings`, label: "Settings", icon: "settings" });
     }
     groups.push(manage);

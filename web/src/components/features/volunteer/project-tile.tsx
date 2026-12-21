@@ -55,7 +55,7 @@ export function ProjectTile({
               </Badge>
               {typeof ocSize === "number" ? (
                 <span className="inline-flex items-center gap-1 text-[12px] tabular-nums text-ink-muted">
-                  <Users className="size-3.5" /> {ocSize} on the OC
+                  <Users className="size-3.5" /> {ocSize} volunteering
                 </span>
               ) : null}
             </div>
