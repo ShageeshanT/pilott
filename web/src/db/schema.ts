@@ -497,6 +497,46 @@ export const volunteerFeedback = pgTable(
   (t) => [uniqueIndex("volunteer_feedback_event_user_idx").on(t.eventId, t.userId), index("volunteer_feedback_user_idx").on(t.userId)],
 );
 
+// Who worked on which event before Pilott, from the form the branch's volunteers filled in. Most of them
+// have no account yet, so it waits here until its owner signs up (see lib/past-volunteering.ts).
+export const pastVolunteers = pgTable(
+  "past_volunteers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    branchId: uuid("branch_id")
+      .notNull()
+      .references(() => studentBranches.id, { onDelete: "cascade" }),
+    fullName: text("full_name").notNull(),
+    // What they typed, tidied up. These are matched against an account; none of it is proof by itself.
+    emails: text("emails").array().notNull().default(sql`'{}'::text[]`),
+    studentIds: text("student_ids").array().notNull().default(sql`'{}'::text[]`),
+    memberNumbers: text("member_numbers").array().notNull().default(sql`'{}'::text[]`),
+    phone: text("phone"),
+    faculty: text("faculty"),
+    // Null until the owner signs up. Deleting the account deletes this too.
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("past_volunteers_branch_idx").on(t.branchId), index("past_volunteers_user_idx").on(t.userId)],
+);
+
+export const pastVolunteerSeats = pgTable(
+  "past_volunteer_seats",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    volunteerId: uuid("volunteer_id")
+      .notNull()
+      .references(() => pastVolunteers.id, { onDelete: "cascade" }),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    // In plain words, like event_volunteers.role. Never a role that gives permissions.
+    role: text("role").notNull(),
+  },
+  (t) => [uniqueIndex("past_volunteer_seats_once_idx").on(t.volunteerId, t.eventId), index("past_volunteer_seats_event_idx").on(t.eventId)],
+);
+
 export const serviceLetterRequests = pgTable(
   "service_letter_requests",
   {
@@ -713,6 +753,7 @@ export type Task = typeof tasks.$inferSelect;
 export type Activity = typeof activityLog.$inferSelect;
 export type EventVolunteer = typeof eventVolunteers.$inferSelect;
 export type VolunteerFeedback = typeof volunteerFeedback.$inferSelect;
+export type PastVolunteer = typeof pastVolunteers.$inferSelect;
 export type ServiceLetterRequest = typeof serviceLetterRequests.$inferSelect;
 export type Award = typeof awards.$inferSelect;
 export type AwardNomination = typeof awardNominations.$inferSelect;
