@@ -12,6 +12,7 @@ import { ListFilters } from "@/components/features/list-filters";
 import { branchShortName } from "@/components/layout/shell-data";
 import { MEMBERSHIP_STATUS_COLORS, MEMBERSHIP_STATUS_LABELS, gradeShort } from "@/lib/constants";
 import type { MembershipStatus } from "@/db/schema";
+import { requireOwner } from "@/lib/auth";
 import { formatRelative } from "@/lib/utils";
 
 export const metadata = { title: "IEEE registry" };
@@ -19,6 +20,8 @@ export const metadata = { title: "IEEE registry" };
 const STATUSES: MembershipStatus[] = ["active", "arrears", "inactive", "unknown"];
 
 export default async function RegistryPage(props: PageProps<"/owner/members">) {
+  // The layout asks too, but a layout does not stop its page from running and being sent along.
+  await requireOwner();
   const sp = await props.searchParams;
   const status = typeof sp.status === "string" && (STATUSES as string[]).includes(sp.status) ? (sp.status as MembershipStatus) : null;
   const branchId = typeof sp.branch === "string" && sp.branch ? sp.branch : null;

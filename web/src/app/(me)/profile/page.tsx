@@ -67,7 +67,7 @@ export default async function ProfilePage(props: PageProps<"/profile">) {
                 <CardContent className="space-y-3 pt-0">
                   <FormError />
                   <Field name="memberNumber" label="IEEE member number" optional>
-                    <Input defaultValue={user.ieeeMemberNumber ?? ""} inputMode="numeric" placeholder="e.g. 100804391" />
+                    <Input defaultValue={user.ieeeMemberNumber ?? ""} inputMode="numeric" placeholder="e.g. 12345678" />
                   </Field>
                   <SubmitButton variant="secondary" size="sm" pendingText="Checking…" className="w-full">
                     Verify now

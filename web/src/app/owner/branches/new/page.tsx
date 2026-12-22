@@ -6,11 +6,13 @@ import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { requireOwner } from "@/lib/auth";
 import { BRANCH_POSITIONS } from "@/lib/constants";
 
 export const metadata = { title: "Register a branch" };
 
-export default function NewBranchPage() {
+export default async function NewBranchPage() {
+  await requireOwner();
   return (
     <>
       <PageHeader title="Register a branch" />
