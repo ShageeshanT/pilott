@@ -290,7 +290,7 @@ Deploy → Run workflow** deploys `main` again by hand.
 ## Importing the IEEE roster
 
 The admin console at `/owner/imports` accepts the SAMIEEE **Detailed View** export
-directly, as `.xlsx` or `.csv`. Pilott guesses the column mapping, shows you the first
+directly, as `.xlsx` or `.csv` (IEEE's `.csv` is really UTF-16 with tabs; Pilott reads that too). Pilott guesses the column mapping, shows you the first
 five rows to confirm, then:
 
 1. upserts every member by member number,
@@ -305,6 +305,21 @@ profile photo.
 > with the same shape lives in [`web/samples/ieee-members-sample.csv`](web/samples/ieee-members-sample.csv).
 > To seed the branch on first boot, drop your own export at `web/data/sliit-roster.csv`;
 > otherwise just import it through the UI.
+
+## Volunteering from before Pilott
+
+`web/scripts/import-past-volunteers.ts` loads the form the branch's volunteers filled in before Pilott (one
+row per person per event). Each answer waits until its owner signs up and has proven the email, the SLIIT
+address or the IEEE number they wrote there; then their events and roles move onto their record. Until then
+the event page lists who is still missing, and the SB ExCom can link someone who signed up with another
+email. Roles from the form are plain words and never give permissions.
+
+```bash
+npx tsx --env-file=.env scripts/import-past-volunteers.ts volunteers.xlsx           # a dry run: counts only
+npx tsx --env-file=.env scripts/import-past-volunteers.ts volunteers.xlsx --write   # for real
+```
+
+`--roster members.csv` loads IEEE's member list in the same go. Running it again only adds what is new.
 
 ---
 
@@ -375,6 +390,7 @@ Run from `web/`.
 | `npm run build` / `npm start` | Production build and serve |
 | `npm run typecheck` | `next typegen` + `tsc --noEmit` |
 | `npm run lint` | ESLint |
+| `npm test` | Tests for reading the roster and the volunteer form, and for who may claim which history. In memory; `TEST_POSTGRES=<a throwaway server>` runs them on a real Postgres |
 | `npm run db:generate` | Generate a migration from the schema |
 
 ---
