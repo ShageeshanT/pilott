@@ -7,18 +7,13 @@ import { getDb } from "@/db/client";
 import { memberImports, studentBranches } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { fail, idOf, str, succeed, type ActionState } from "@/lib/action-state";
-import { autoMap, decodeText, IMPORT_FIELDS, looksBinary, parseCsv, toCsv, type ColumnMapping } from "@/lib/csv";
-import { readXlsx } from "@/lib/xlsx";
+import { autoMap, IMPORT_FIELDS, parseCsv, type ColumnMapping } from "@/lib/csv";
+import { logLine, sqlState } from "@/lib/db-error";
 import { logActivity } from "@/lib/activity";
 import { importRoster } from "@/lib/roster";
+import { readRosterFile } from "@/lib/roster-file";
 
 const MAX_BYTES = 15 * 1024 * 1024;
-
-/** The database's own code for what went wrong; Drizzle puts the driver's error inside its own. */
-function sqlState(err: unknown) {
-  const e = err as { code?: string; cause?: { code?: string } } | null;
-  return e?.cause?.code ?? e?.code ?? "unknown";
-}
 
 /** Step 1: store the file (as CSV text), detect columns, send the owner to the mapping review. */
 export async function uploadRoster(_prev: ActionState, fd: FormData): Promise<ActionState> {
@@ -34,32 +29,8 @@ export async function uploadRoster(_prev: ActionState, fd: FormData): Promise<Ac
     return fail("Only .csv and .xlsx files are supported. Export the roster from SAMIEEE as either.", { file: "Not a CSV or Excel file" });
   }
 
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  // What is inside decides, not the name: an .xlsx is a zip, and a zip starts with "PK".
-  const isXlsx = bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 3 && bytes[3] === 4;
-  let text: string;
-  let headers: string[];
-  let rowCount: number;
-  let errors: string[] = [];
-  if (isXlsx) {
-    let parsed: ReturnType<typeof readXlsx>;
-    try {
-      parsed = readXlsx(bytes);
-    } catch {
-      return fail("This Excel file can't be opened. It may be damaged. Open it in Excel, save a new copy as .xlsx, and upload that.", { file: "Can't be opened" });
-    }
-    headers = parsed.headers;
-    rowCount = parsed.rows.length;
-    text = toCsv(headers, parsed.rows);
-  } else {
-    text = decodeText(bytes);
-    if (looksBinary(text)) return fail("This file is not a CSV or an Excel .xlsx file. Open it in Excel, save it as .xlsx, and upload that.", { file: "Not a CSV or Excel file" });
-    const parsed = parseCsv(text);
-    headers = parsed.headers;
-    rowCount = parsed.rows.length;
-    errors = parsed.errors;
-  }
-  if (!headers.length || !rowCount) return fail("The file has no rows. Check that the first line contains column headers.");
+  const read = readRosterFile(new Uint8Array(await file.arrayBuffer()));
+  if ("problem" in read) return fail(read.problem, { file: read.field });
 
   const db = await getDb();
   const branchId = idOf(fd, "branchId") || null;
@@ -71,18 +42,18 @@ export async function uploadRoster(_prev: ActionState, fd: FormData): Promise<Ac
         uploadedById: me.id,
         branchId,
         fileName: file.name,
-        rawCsv: text,
-        headers,
-        columnMapping: autoMap(headers),
-        totalRows: rowCount,
-        errors: errors.slice(0, 20),
+        rawCsv: read.text,
+        headers: read.headers,
+        columnMapping: autoMap(read.headers),
+        totalRows: read.rows.length,
+        errors: read.errors.slice(0, 20),
       })
       .returning({ id: memberImports.id });
     importId = imp.id;
   } catch (err) {
     // The error itself carries the whole file, with everyone's details, so only its code is logged.
-    const state = sqlState(err);
-    console.error(`[pilott] a roster file could not be saved: ${state}`);
+    const state = sqlState(err) ?? "";
+    console.error(`[pilott] a roster file could not be saved: ${logLine(err)}`);
     // 22…: the text itself is the problem. 54…: it is too much for one row.
     return /^(22|54)/.test(state)
       ? fail("This file has characters in it that can't be saved. Open it in Excel, save a new copy as .xlsx, and upload that.", { file: "Can't be read" })
