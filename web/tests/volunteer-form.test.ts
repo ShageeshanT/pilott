@@ -80,6 +80,19 @@ test("two people stay apart when only a number, or an address someone else used,
   assert.deepEqual(people.map((p) => p.emails.length), [1, 1, 0, 0]);
 });
 
+test("a row of the file as it comes out of Excel", () => {
+  const headers = ["Timestamp", "Full Name", "SLIIT Registration No", "IEEE Membership Number", "Email Address", "Contact Number", "Enrolled Faculty", "Volunteer Opportunity", "Assigned Team", "Role in Project"];
+  const read = (cells: string[]) => readAnswers(headers, [Object.fromEntries(headers.map((h, i) => [h, cells[i] ?? ""]))]);
+  const [a] = read(["45873.5", " w.a.  NIMAL PERERA ".toUpperCase(), "it24100001", "91000001.0", "Nimal@Example.lk ", "771234567.0", "Faulty of Computing", " Solace ", "Finance", "Member"]).answers;
+  assert.deepEqual([a.name, a.phone, a.faculty, a.event], ["W.A. Nimal Perera", "0771234567", "Faculty of Computing", "Solace"]);
+  assert.deepEqual([a.studentIds, a.memberNumbers, a.emails], [["IT24100001"], ["91000001"], ["nimal@example.lk"]]);
+  // Noon on 4 August 2025, on Sri Lanka's clock.
+  assert.equal(a.at?.toISOString(), "2025-08-04T06:30:00.000Z");
+  assert.equal(read(["", "Nimal de Silva", "", "", "", "", "", "Solace"]).answers[0].name, "Nimal de Silva");
+  // No name, or no event: nothing to keep.
+  assert.deepEqual([read(["", "", "", "", "", "", "", "Solace"]).skipped, read(["", "Nimal"]).skipped], [1, 1]);
+});
+
 test("a file that is not the form says what is missing", () => {
   const { problem } = readAnswers(["Item", "Price"], [{ Item: "Tea", Price: "50" }]);
   assert.match(problem ?? "", /not the volunteer form/);

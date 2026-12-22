@@ -58,6 +58,13 @@ export function studentIdOfEmail(email: string): string | null {
   return m ? cleanStudentId(m[1]) : null;
 }
 
+/** A name typed all in capitals, or without any, in the usual way. Other names stay as their owner wrote them. */
+function cleanName(v: string) {
+  const name = squash(v).slice(0, 120);
+  if (name !== name.toUpperCase() && name !== name.toLowerCase()) return name;
+  return name.toLowerCase().replace(/\p{L}[\p{L}\p{M}'’]*/gu, (w) => w[0].toUpperCase() + w.slice(1));
+}
+
 function cleanPhone(v: string | null | undefined): string | null {
   let p = squash(digitsOfNumber(v ?? "")).replace(/[^\d+() -]/g, "");
   // A number cell drops the first zero of 0771234567.
@@ -272,7 +279,7 @@ export function readAnswers(headers: string[], rows: Record<string, string>[]): 
     const list = (v: string | null) => (v ? [v] : []);
     answers.push({
       at: cleanTime(get("at")),
-      name: get("name").slice(0, 120),
+      name: cleanName(get("name")),
       emails: list(cleanEmail(get("email"))),
       studentIds: list(cleanStudentId(get("studentId"))),
       memberNumbers: list(cleanFormNumber(get("memberNumber"))),
