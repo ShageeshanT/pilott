@@ -5,6 +5,9 @@
  *   npx tsx --env-file=.env scripts/import-past-volunteers.ts volunteers.xlsx
  *   npx tsx --env-file=.env scripts/import-past-volunteers.ts volunteers.xlsx --roster roster.csv --write
  *
+ * The member list counts as the whole branch: whoever is not on it stays, and shows as unpaid. Add
+ * --partial for a file with only some of the members, and everyone else is left as they are.
+ *
  * Everything happens in one transaction: all of it or nothing. A dry run does the same work and then
  * takes it back, so its counts are the real ones. Safe to run again: it only adds what is new. It
  * prints counts, never people.
@@ -59,7 +62,7 @@ function readForm(file: string) {
   return { answers, skipped };
 }
 
-async function loadRoster(db: Db, branchId: string, file: string, roster: RosterFile) {
+async function loadRoster(db: Db, branchId: string, file: string, roster: RosterFile, fullList: boolean) {
   const mapping = autoMap(roster.headers);
   if (!mapping.memberNumber) throw new Stop(`${path.basename(file)} has no column with the IEEE member number.`);
   const [owner] = await db.select({ id: users.id }).from(users).where(eq(users.isOwner, true)).limit(1);
@@ -68,7 +71,7 @@ async function loadRoster(db: Db, branchId: string, file: string, roster: Roster
     .insert(memberImports)
     .values({ uploadedById: owner?.id ?? null, branchId, fileName: path.basename(file), headers: roster.headers, columnMapping: mapping, totalRows: roster.rows.length })
     .returning({ id: memberImports.id });
-  const result = await importRoster(db, roster.rows, mapping, { importId: imp.id, branchId });
+  const { nowUnpaid, ...result } = await importRoster(db, roster.rows, mapping, { importId: imp.id, branchId, fullList });
   await db.update(memberImports).set({ status: "completed", completedAt: new Date(), ...result }).where(eq(memberImports.id, imp.id));
   const [{ gone }] = await db
     .select({ gone: sql<number>`count(*)::int` })
@@ -81,7 +84,8 @@ async function loadRoster(db: Db, branchId: string, file: string, roster: Roster
   line("Updated", result.updated);
   line("Skipped (no number, or the same number twice)", result.skipped);
   line("Accounts linked now", result.linkedAccounts);
-  line("In Pilott but not in this file (left as they are)", gone);
+  line("In Pilott but not in this file (they stay)", gone);
+  line("Of those, paid until now and shown as unpaid", fullList ? nowUnpaid : "none, because of --partial");
   if (roster.errors.length) line("Lines that did not read cleanly", roster.errors.length);
 }
 
@@ -106,10 +110,10 @@ async function loadForm(db: Db, branchId: string, file: string, form: ReturnType
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { roster: { type: "string" }, branch: { type: "string", default: "sliit" }, write: { type: "boolean", default: false } },
+    options: { roster: { type: "string" }, branch: { type: "string", default: "sliit" }, write: { type: "boolean", default: false }, partial: { type: "boolean", default: false } },
   });
   if (positionals.length > 1 || (!positionals.length && !values.roster)) {
-    throw new Stop("Usage: npx tsx --env-file=.env scripts/import-past-volunteers.ts <volunteers.xlsx> [--roster <members.csv>] [--branch sliit] [--write]");
+    throw new Stop("Usage: npx tsx --env-file=.env scripts/import-past-volunteers.ts <volunteers.xlsx> [--roster <members.csv> [--partial]] [--branch sliit] [--write]");
   }
   // Both files are read before the database is touched.
   const form = positionals[0] ? readForm(positionals[0]) : null;
@@ -124,7 +128,7 @@ async function main() {
   try {
     await db.transaction(async (tx) => {
       // The member list first: it proves member numbers, and the form is matched by those too.
-      if (roster) await loadRoster(tx, branch.id, values.roster!, roster);
+      if (roster) await loadRoster(tx, branch.id, values.roster!, roster, !values.partial);
       if (form) await loadForm(tx, branch.id, positionals[0], form);
       if (!values.write) throw new DryRun();
     });

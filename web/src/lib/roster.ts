@@ -1,7 +1,7 @@
-import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb, type Db } from "@/db/client";
 import { ieeeMembers, studentBranches, users, type IeeeMember } from "@/db/schema";
-import { graduationYearOf, readRow, type ColumnMapping } from "./csv";
+import { cleanMemberNumber, graduationYearOf, readRow, type ColumnMapping } from "./csv";
 import { translateSocieties } from "./constants";
 import { claimPastVolunteering } from "./past-volunteering";
 
@@ -42,17 +42,44 @@ export function resolveBranch(
   return best?.id ?? null;
 }
 
-export type ImportResult = { inserted: number; updated: number; skipped: number; errors: string[]; linkedAccounts: number };
+export type ImportResult = {
+  inserted: number;
+  updated: number;
+  skipped: number;
+  errors: string[];
+  linkedAccounts: number;
+  /** Paid members who are not on this list any more, and show as unpaid from now on. */
+  nowUnpaid: number;
+};
+
+/** The branch's members who stand as paid but are not among these numbers, and how many paid ones there are. */
+async function paidButNotOn(db: Db, branchId: string, numbers: Set<string>) {
+  const paid = await db
+    .select({ id: ieeeMembers.id, memberNumber: ieeeMembers.memberNumber })
+    .from(ieeeMembers)
+    .where(and(eq(ieeeMembers.branchId, branchId), eq(ieeeMembers.status, "active")));
+  return { missing: paid.filter((m) => !numbers.has(m.memberNumber)).map((m) => m.id), paid: paid.length };
+}
+
+/** For the review page: how many paid members a list leaves out. Null while it is not known which column has the numbers. */
+export async function countLeftOut(db: Db, branchId: string, rows: Record<string, string>[], memberNumberColumn: string | null | undefined) {
+  if (!memberNumberColumn) return null;
+  const { missing, paid } = await paidButNotOn(db, branchId, new Set(rows.map((r) => cleanMemberNumber(r[memberNumberColumn]))));
+  return { missing: missing.length, paid };
+}
 
 /**
  * Upsert roster rows by member number. Shared by the owner's upload flow and the first-boot seed.
  * `branchId` is the fallback for rows that cannot be matched by IEEE code or name aliases.
+ *
+ * `fullList` says this is everyone in that branch. Whoever is not on it is kept, with everything they
+ * have, but no longer shows as paid: IEEE leaves people out once their membership has run out.
  */
 export async function importRoster(
   db: Db,
   rows: Record<string, string>[],
   mapping: ColumnMapping,
-  opts: { importId?: string | null; branchId?: string | null } = {},
+  opts: { importId?: string | null; branchId?: string | null; fullList?: boolean } = {},
 ): Promise<ImportResult> {
   const branches = await db.select().from(studentBranches);
   const matchers = buildBranchMatchers(branches);
@@ -115,9 +142,17 @@ export async function importRoster(
     else updated++;
   }
 
+  let nowUnpaid = 0;
+  // A list nobody could be read from says nothing about who is left out.
+  if (opts.fullList && opts.branchId && seen.size) {
+    const { missing } = await paidButNotOn(db, opts.branchId, seen);
+    if (missing.length) await db.update(ieeeMembers).set({ status: "arrears", updatedAt: now }).where(inArray(ieeeMembers.id, missing));
+    nowUnpaid = missing.length;
+  }
+
   const linkedAccounts = await linkAccounts(db);
   await syncMemberStatus(db);
-  return { inserted, updated, skipped, errors, linkedAccounts };
+  return { inserted, updated, skipped, errors, linkedAccounts, nowUnpaid };
 }
 
 /** Re-attach unmatched roster rows to branches (after a branch is created or its aliases change). */

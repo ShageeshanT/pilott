@@ -88,7 +88,7 @@ export async function runImport(_prev: ActionState, fd: FormData): Promise<Actio
   }
 
   const { rows } = parseCsv(imp.rawCsv);
-  const result = await importRoster(db, rows, mapping, { importId: imp.id, branchId });
+  const result = await importRoster(db, rows, mapping, { importId: imp.id, branchId, fullList: fd.get("fullList") === "on" });
   const now = new Date();
 
   await db
@@ -114,7 +114,7 @@ export async function runImport(_prev: ActionState, fd: FormData): Promise<Actio
     action: "roster.imported",
     entityType: "import",
     entityId: imp.id,
-    summary: `Roster import: ${result.inserted} new, ${result.updated} updated, ${result.skipped} skipped`,
+    summary: `Roster import: ${result.inserted} new, ${result.updated} updated, ${result.skipped} skipped${result.nowUnpaid ? `, ${result.nowUnpaid} not on the list and now unpaid` : ""}`,
   });
   revalidatePath("/", "layout");
   return succeed(`Imported ${result.inserted + result.updated} members (${result.inserted} new, ${result.updated} updated).`);

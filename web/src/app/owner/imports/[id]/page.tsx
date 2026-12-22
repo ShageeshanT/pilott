@@ -8,12 +8,14 @@ import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
-import { Select } from "@/components/ui/input";
+import { Checkbox, Select } from "@/components/ui/input";
 import { PageHeader, StatCard } from "@/components/ui/page-header";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { IMPORT_FIELDS, parseCsv } from "@/lib/csv";
-import { formatDateTime } from "@/lib/utils";
+import { getDb } from "@/db/client";
+import { countLeftOut } from "@/lib/roster";
+import { formatDateTime, pluralize } from "@/lib/utils";
 import { requireOwner } from "@/lib/auth";
 
 export default async function ImportDetailPage(props: PageProps<"/owner/imports/[id]">) {
@@ -68,7 +70,12 @@ export default async function ImportDetailPage(props: PageProps<"/owner/imports/
     );
   }
 
-  const preview = imp.rawCsv ? parseCsv(imp.rawCsv).rows.slice(0, 5) : [];
+  const rows = imp.rawCsv ? parseCsv(imp.rawCsv).rows : [];
+  const preview = rows.slice(0, 5);
+  const listOf = imp.branchId ?? (branches.length === 1 ? branches[0].id : null);
+  const leftOut = listOf ? await countLeftOut(await getDb(), listOf, rows, imp.columnMapping.memberNumber) : null;
+  // With this many missing it is more likely to be a part of the list than the whole of it.
+  const many = !!leftOut && leftOut.missing * 4 > leftOut.paid;
   const mapping = imp.columnMapping;
 
   return (
@@ -102,6 +109,18 @@ export default async function ImportDetailPage(props: PageProps<"/owner/imports/
                 ))}
               </Select>
             </Field>
+            {leftOut?.missing === 0 ? null : (
+              <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-raised/70 p-4 sm:col-span-2 lg:col-span-3">
+                <Checkbox name="fullList" defaultChecked={!!leftOut && !many} className="mt-0.5" />
+                <span className="min-w-0 text-[13.5px]">
+                  <span className="font-semibold">This is the branch&apos;s full member list</span>
+                  <span className="mt-0.5 block text-[13px] text-ink-secondary">
+                    {leftOut ? `${pluralize(leftOut.missing, "paid member")} in Pilott ${leftOut.missing === 1 ? "is" : "are"} not on it.` : "Some paid members in Pilott may not be on it."} They stay, and show as unpaid until a list has them again.
+                    {many ? " That is a lot of people: leave this off if the file is only a part of the list." : ""}
+                  </span>
+                </span>
+              </label>
+            )}
           </CardContent>
           <CardFooter className="justify-between">
             <div className="flex flex-wrap gap-2 text-xs text-ink-muted">{imp.errors.length ? <Badge color="amber">{imp.errors.length} parse warnings</Badge> : <Badge color="mint">Parsed cleanly</Badge>}</div>
