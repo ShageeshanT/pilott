@@ -19,7 +19,7 @@ const SETUP_IN_BUILD = !!process.env.VERCEL || onAmplify();
  * run Drizzle's own migrator there. `aws amplifygen3 local run` names a backend on this computer
  * instead, and the connector finds its database from that address.
  */
-function onAmplify() {
+export function onAmplify() {
   if (process.env.AMPLIFY_DATABASE_HOST?.trim()) return true;
   return !process.env.DATABASE_URL?.trim() && /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/i.test(process.env.AMPLIFY_BACKEND_URL?.trim() ?? "");
 }

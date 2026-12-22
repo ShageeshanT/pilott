@@ -13,7 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { and, eq, isNull, ne, or, sql } from "drizzle-orm";
-import { getDb, type Db } from "../src/db/client";
+import { getDb, onAmplify, type Db } from "../src/db/client";
 import { ieeeMembers, memberImports, studentBranches, users } from "../src/db/schema";
 import { autoMap } from "../src/lib/csv";
 import { logLine } from "../src/lib/db-error";
@@ -30,7 +30,11 @@ const line = (label: string, value: string | number) => console.log(`  ${label.p
 
 /** Which database this is about to touch, without any password. */
 function where() {
-  if (process.env.AMPLIFY_DATABASE_HOST?.trim() || (!process.env.DATABASE_URL?.trim() && process.env.AMPLIFY_BACKEND_URL?.trim())) return `Amplify, ${process.env.AMPLIFY_DATABASE_HOST?.trim() || process.env.AMPLIFY_BACKEND_URL?.trim()}`;
+  if (onAmplify()) return `Amplify, ${process.env.AMPLIFY_BACKEND_BRANCH_ARN?.trim() || process.env.AMPLIFY_DATABASE_HOST?.trim() || process.env.AMPLIFY_BACKEND_URL?.trim()}`;
+  // With only some of Amplify's values, the app would quietly fall back to the database on this computer.
+  if (Object.keys(process.env).some((k) => k.startsWith("AMPLIFY_") && process.env[k]?.trim())) {
+    throw new Stop("Some AMPLIFY_ values are set, but AMPLIFY_DATABASE_HOST is not. Without it this would go to the database on this computer instead of the live one. Nothing was done.");
+  }
   const url = process.env.DATABASE_URL?.trim();
   if (url) return `Postgres at ${URL.canParse(url) ? new URL(url).host : "DATABASE_URL"}`;
   return `the embedded one on this computer (${process.env.PGLITE_DATA_DIR ?? ".data/pglite"})`;
