@@ -46,6 +46,7 @@ const engagementEventColumns = {
   estimatedHours: events.estimatedHours,
   albumUrl: events.albumUrl,
   closedAt: events.closedAt,
+  createdAt: events.createdAt,
 };
 export type EngagementEvent = Pick<Event, keyof typeof engagementEventColumns>;
 
@@ -100,7 +101,8 @@ function byStart(dir: 1 | -1) {
   return (a: Engagement, b: Engagement) => {
     const x = a.event.startsAt?.getTime();
     const y = b.event.startsAt?.getTime();
-    if (x == null && y == null) return 0;
+    // Neither has a date: by when they were added, which for older events is when people first wrote of them.
+    if (x == null && y == null) return (a.event.createdAt.getTime() - b.event.createdAt.getTime()) * dir;
     if (x == null) return 1;
     if (y == null) return -1;
     return (x - y) * dir;

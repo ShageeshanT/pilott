@@ -9,6 +9,7 @@ import { Organisers } from "@/components/ui/chapter-logo";
 import { Notice } from "@/components/ui/notice";
 import { EmptyState, Section } from "@/components/ui/page-header";
 import { awardPeriod, DONE_EVENT_STATUSES, EVENT_STATUS_COLORS, EVENT_STATUS_LABELS } from "@/lib/constants";
+import { noDate } from "@/lib/event-places";
 import { formatDate, pluralize } from "@/lib/utils";
 
 /** Finished events shown before the older ones fold away. */
@@ -36,7 +37,7 @@ function EngagementCard({ e, base, letter = null }: { e: Engagement; base: strin
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-ink-muted">
         <span className="inline-flex items-center gap-1.5">
           <CalendarDays className="size-3.5" />
-          {event.startsAt ? formatDate(event.startsAt) : "Date to be decided"}
+          {event.startsAt ? formatDate(event.startsAt) : noDate(event.status)}
         </span>
         {!done && (event.isOnline || event.venue) ? (
           <span className="inline-flex min-w-0 items-center gap-1.5">

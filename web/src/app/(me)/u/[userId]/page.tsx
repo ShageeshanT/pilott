@@ -16,6 +16,7 @@ import { EmptyState } from "@/components/ui/page-header";
 import { GitHubIcon, GlobeIcon, InstagramIcon, LinkedInIcon, XIcon } from "@/components/ui/social-icons";
 import { requireUser } from "@/lib/auth";
 import { awardPeriod, DONE_EVENT_STATUSES, OPEN_EVENT_STATUSES } from "@/lib/constants";
+import { noDate } from "@/lib/event-places";
 import { branchIdsOf, branchRank, canManageBranch, isInBranch, RANK } from "@/lib/permissions";
 import { formatDate, fullName, pluralize } from "@/lib/utils";
 import { currentYear, STANDING_COLORS, STANDING_LABELS, standingOf } from "@/lib/year";
@@ -206,7 +207,7 @@ function EventRows({ events, branches, canOpen }: { events: Engagement[]; branch
           <>
             <span className="min-w-0 flex-1">
               <span className="line-clamp-2 break-words text-[14px] font-semibold">{e.event.title}</span>
-              <span className="block break-words text-[12.5px] text-ink-muted">{[e.role, e.event.startsAt ? formatDate(e.event.startsAt) : "Date to be decided"].join(" · ")}</span>
+              <span className="block break-words text-[12.5px] text-ink-muted">{[e.role, e.event.startsAt ? formatDate(e.event.startsAt) : noDate(e.event.status)].join(" · ")}</span>
             </span>
             <Badge color={hours != null ? "mint" : over ? "zinc" : "sky"} size="xs" className="shrink-0">
               {hours != null ? pluralize(hours, "hour") : over ? "Finished" : "Now"}

@@ -26,6 +26,7 @@ import { getBranchContext } from "@/lib/branch-context";
 import { chapterValues } from "@/lib/form-values";
 import { chapterLogo } from "@/lib/chapter-logos";
 import { DONE_EVENT_STATUSES, EVENT_STATUS_COLORS, EVENT_STATUS_LABELS, EVENT_TYPE_LABELS, type ChipColor } from "@/lib/constants";
+import { noDate } from "@/lib/event-places";
 import { canManageChapter } from "@/lib/permissions";
 import { cn, formatDate, fullName } from "@/lib/utils";
 import { currentYear } from "@/lib/year";
@@ -237,7 +238,7 @@ function EventRow({ event: e, href, canManage }: { event: ChapterEvent; href: st
           {e.title}
         </span>
         <span className="block text-xs text-ink-muted">
-          {EVENT_TYPE_LABELS[e.type]} · {e.startsAt ? formatDate(e.startsAt) : "No date yet"}
+          {EVENT_TYPE_LABELS[e.type]} · {e.startsAt ? formatDate(e.startsAt) : noDate(e.status)}
           {DONE_EVENT_STATUSES.includes(e.status) ? (
             <>
               {" · "}

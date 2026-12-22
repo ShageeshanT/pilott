@@ -98,7 +98,7 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/b
           event.status === "cancelled" ? null : past ? (
             <p className="flex items-center gap-1.5 text-[12.5px] tabular-nums text-ink-secondary">
               <Users className="size-3.5 shrink-0 text-ink-muted" />
-              {[event.attendeeCount != null ? `${event.attendeeCount + (event.guestCount ?? 0)} came` : null, `${pluralize(ocSize, "person", "people")} ran it`, event.closedAt ? null : "not closed yet"].filter(Boolean).join(" · ")}
+              {[event.attendeeCount != null ? `${event.attendeeCount + (event.guestCount ?? 0)} came` : null, ocSize ? `${pluralize(ocSize, "person", "people")} ran it` : "Nobody added yet", event.closedAt ? null : "not closed yet"].filter(Boolean).join(" · ")}
             </p>
           ) : (
             <JoinFacts places={places.get(event.id) ?? []} people={ocSize} estimatedHours={event.estimatedHours} joinBy={event.joinBy} />

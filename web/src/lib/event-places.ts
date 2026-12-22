@@ -1,4 +1,5 @@
-import type { RoleNeeded } from "@/db/schema";
+import type { EventStatus, RoleNeeded } from "@/db/schema";
+import { DONE_EVENT_STATUSES } from "./constants";
 import { dayKey, parseSriLanka } from "./time";
 import { formatDay } from "./utils";
 
@@ -39,6 +40,11 @@ export function joinDeadline(joinBy: string | null) {
   if (days < 0) return { passed: true, soon: false, text: `Joining closed ${formatDay(joinBy, "d MMM")}` };
   const text = days === 0 ? "Closes today" : days === 1 ? "Closes tomorrow" : days <= 14 ? `Closes in ${days} days` : `Join by ${formatDay(joinBy, "d MMM")}`;
   return { passed: false, soon: days <= 3, text };
+}
+
+/** What to write where the date goes when an event has none. One that is over has nothing left to decide. */
+export function noDate(status: EventStatus) {
+  return DONE_EVENT_STATUSES.includes(status) ? "Date not added yet" : "Date to be decided";
 }
 
 export type EventTiming = "now" | "ahead" | "passed" | "undated";
