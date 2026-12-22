@@ -295,7 +295,8 @@ five rows to confirm, then:
 
 1. upserts every member by member number,
 2. links accounts whose confirmed email (or saved member number with that email) now appears,
-3. refreshes paid / unpaid for everyone.
+3. refreshes paid / unpaid for everyone. If you say it is the full list, people who are not on it stay, and show
+   as unpaid until a list has them again.
 
 Members on the roster get the blue check. Paid members also get the brand ring on their
 profile photo.
@@ -319,7 +320,7 @@ npx tsx --env-file=.env scripts/import-past-volunteers.ts volunteers.xlsx       
 npx tsx --env-file=.env scripts/import-past-volunteers.ts volunteers.xlsx --write   # for real
 ```
 
-`--roster members.csv` loads IEEE's member list in the same go. Running it again only adds what is new.
+`--roster members.csv` loads IEEE's member list in the same go (`--partial` if it is only a part of it). Running it again only adds what is new.
 
 ---
 

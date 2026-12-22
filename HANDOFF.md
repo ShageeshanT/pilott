@@ -74,7 +74,8 @@ Run everything from `web/`, one step at a time. Deploy first: the new tables com
    | Line | Expected |
    |---|---|
    | Member list: Rows / New / Updated / Skipped | 393 / 52 / 341 / 0 |
-   | In Pilott but not in this file | 24 |
+   | In Pilott but not in this file | 24. They stay |
+   | Of those, paid until now and shown as unpaid | 24 |
    | Answers / Rows left out | 374 / none |
    | People | about 248. A few more is fine (see "Who is the same person") |
    | Places on events, plus answered again | together 374, about 335 + 39 |
@@ -93,7 +94,7 @@ Run everything from `web/`, one step at a time. Deploy first: the new tables com
 7. Delete `web/.data/live.env`. Look at the live site as a visitor. The owner signs in, not the assistant.
 
 The member list can also be uploaded on the site instead (Admin console → Imports), now that it works. Then
-leave out `--roster` above. Do that before step 5, because the list proves member numbers.
+leave out `--roster` above, and keep the box "This is the branch's full member list" ticked: it should say 24. Do that before step 5, because the list proves member numbers.
 
 ## What was built
 
@@ -113,8 +114,17 @@ leave out `--roster` above. Do that before step 5, because the list proves membe
 
 Facts about the real file: 393 rows, 43 columns, all "Active", renew year 2026 (288) or 2027 (105), no
 duplicate numbers, every row has an email. Compared with the 365 already loaded: 341 in both, 52 new,
-24 only in the old one. The import only adds and updates, so those 24 keep their old "Paid" status.
-Do not change that without asking the owner.
+24 only in the old one.
+
+**Decided by the owner on 23 December: the 24 stay, as non-paid members.** So whoever is not on the branch's full
+list keeps their row, their account and their record, and shows as "Unpaid" until a list has them again. That their
+membership ran out is the owner's guess, not something IEEE told us: IEEE's own last word (`status_raw`, renew year) is
+left as it was.
+
+- On the site, the review page has a box "This is the branch's full member list" with the number of people it leaves
+  out. It starts switched off when more than a quarter of the paid members are missing, because the file is then
+  probably only a part of the list.
+- In the script it is always so, unless you add `--partial`.
 
 ### 2. Past volunteering
 
@@ -183,12 +193,13 @@ An email or number that ends up under two people opens neither history. So "Peop
   `src/lib/past-volunteers-load.ts` is right
 - Whether "IEEE Day/Tessera" is one event or two
 - The profile photos, if they are wanted: the Drive folder has to be shared or downloaded
-- Whether the 24 people missing from the new roster should stop showing as paid
+
+Answered: the 24 people missing from the new roster stay, as non-paid members (see "The roster upload").
 
 ## Raw test output
 
-Node 24, 23 December 2026, made-up people only. The uploads, journeys and screens ran before the last commit, which
-only changed numbers in the tests and one comment.
+Node 24, 23 December 2026, made-up people only. Journey j4 (Google), the guards and the screens ran before the last change,
+the one about people who are not on a new list; everything else ran after it.
 A few checks failed on the way because the browser script itself was wrong (a wrong link, a page read before it had
 loaded). Those scripts were corrected; no check was dropped. One was worded wrongly: the profile page never shows the member
 number, so it now checks "Verified · paid 2026" there, and the number in the registry.
@@ -202,53 +213,57 @@ $ npm run build
 build: exit 0
 
 $ TEST_POSTGRES=… npm test        (Postgres 16)
-✔ by the address they signed up with, whatever name they use (1273.175841ms)
-✔ by the registration number inside a SLIIT address (65.852665ms)
-✔ by a member number the roster has under their address, and by an import that comes later (77.258227ms)
-✔ a number someone only typed opens nothing (56.581823ms)
-✔ addresses that only look like the right one (53.290279ms)
-✔ nothing for an address nobody confirmed, for the branch account, or for someone outside the branch (38.481514ms)
-✔ a wrong digit in the form does not give the events to whoever has that number (39.878955ms)
-✔ a form filled in for a friend stays the friend's (34.964518ms)
-✔ a number two people wrote down opens neither history, and each still gets their own (40.488925ms)
-✔ two accounts at the same moment: one gets it, once (73.131997ms)
-✔ two accounts and an officer, all held at the same point: still only one gets it (94.802083ms)
-✔ a second run changes nothing, and a longer file adds only what is new (152.049853ms)
-✔ the script hands events to people who already have an account (62.661996ms)
-✔ a dry run leaves nothing behind (33.72218ms)
-✔ events: the right chapter, finished, no date, and one that is there already stays as it was (41.75084ms)
-✔ a lead or a chairperson from the form can't run the event (76.427164ms)
-✔ the ExCom links someone by hand, once (53.188748ms)
-✔ deleting the account deletes the history, and removing someone from the branch keeps it (90.472554ms)
-✔ a seat they already have on the event stays as it is (53.679632ms)
-✔ something going wrong never stops a sign-in, and leaves no names in the log (26.08468ms)
-✔ UTF-16 LE with its mark (the IEEE export) (13.849548ms)
-✔ UTF-16 BE with its mark (4.357942ms)
-✔ UTF-16 LE without a mark (2.573373ms)
-✔ UTF-16 BE without a mark (0.498202ms)
-✔ UTF-8 (6.295355ms)
-✔ UTF-8 with its mark (0.600872ms)
-✔ Windows-1252 (0.557983ms)
-✔ a stray NUL is dropped, because the database refuses it (0.16666ms)
-✔ an empty file, and one that is cut off halfway through a letter (0.457697ms)
-✔ a picture is not text (0.332717ms)
-✔ member numbers as Excel leaves them, and everything that is not one (1.240907ms)
-✔ registration numbers and SLIIT addresses (0.491683ms)
-✔ roles in plain words, never one that means something to the app (1.347578ms)
-✔ names (0.964608ms)
-✔ answers of one person come together (1.433724ms)
-✔ two people stay apart when only a number, or an address someone else used, ties them (0.804314ms)
-✔ a row of the file as it comes out of Excel (1.653638ms)
-✔ a file that is not the form says what is missing (0.475045ms)
-ℹ tests 38
-ℹ pass 38
+✔ by the address they signed up with, whatever name they use (1656.047048ms)
+✔ by the registration number inside a SLIIT address (41.161713ms)
+✔ by a member number the roster has under their address, and by an import that comes later (99.134111ms)
+✔ a number someone only typed opens nothing (117.594268ms)
+✔ addresses that only look like the right one (150.544118ms)
+✔ nothing for an address nobody confirmed, for the branch account, or for someone outside the branch (73.834036ms)
+✔ a wrong digit in the form does not give the events to whoever has that number (75.120189ms)
+✔ a form filled in for a friend stays the friend's (56.9607ms)
+✔ a number two people wrote down opens neither history, and each still gets their own (69.796111ms)
+✔ two accounts at the same moment: one gets it, once (112.890926ms)
+✔ two accounts and an officer, all held at the same point: still only one gets it (155.06636ms)
+✔ a second run changes nothing, and a longer file adds only what is new (198.447707ms)
+✔ the script hands events to people who already have an account (74.540871ms)
+✔ a dry run leaves nothing behind (33.363521ms)
+✔ events: the right chapter, finished, no date, and one that is there already stays as it was (56.042732ms)
+✔ a lead or a chairperson from the form can't run the event (143.506358ms)
+✔ the ExCom links someone by hand, once (71.555118ms)
+✔ deleting the account deletes the history, and removing someone from the branch keeps it (101.063568ms)
+✔ a seat they already have on the event stays as it is (66.572833ms)
+✔ something going wrong never stops a sign-in, and leaves no names in the log (46.444756ms)
+✔ UTF-16 LE with its mark (the IEEE export) (9.431279ms)
+✔ UTF-16 BE with its mark (3.839195ms)
+✔ UTF-16 LE without a mark (4.361954ms)
+✔ UTF-16 BE without a mark (0.593095ms)
+✔ UTF-8 (4.096928ms)
+✔ UTF-8 with its mark (1.394859ms)
+✔ Windows-1252 (3.039886ms)
+✔ a stray NUL is dropped, because the database refuses it (0.178397ms)
+✔ an empty file, and one that is cut off halfway through a letter (1.610708ms)
+✔ a picture is not text (5.241455ms)
+✔ whoever is not on the full list stays, and shows as unpaid until a list has them again (2226.25294ms)
+✔ a part of the list, a list with no readable numbers, and a list for no branch change nobody else (76.976858ms)
+✔ another branch's members are not touched (36.497491ms)
+✔ the review page counts the same people before anything is saved (33.383222ms)
+✔ member numbers as Excel leaves them, and everything that is not one (3.600774ms)
+✔ registration numbers and SLIIT addresses (0.494845ms)
+✔ roles in plain words, never one that means something to the app (7.272603ms)
+✔ names (7.012134ms)
+✔ answers of one person come together (4.416501ms)
+✔ two people stay apart when only a number, or an address someone else used, ties them (0.522145ms)
+✔ a row of the file as it comes out of Excel (1.739705ms)
+✔ a file that is not the form says what is missing (7.343052ms)
+ℹ tests 42
+ℹ pass 42
 ℹ fail 0
 ℹ skipped 0
 
 $ npm test                        (in memory)
-﹣ two accounts and an officer, all held at the same point: still only one gets it (3.390459ms) # needs a real Postgres (TEST_POSTGRES)
-ℹ tests 38
-ℹ pass 37
+﹣ two accounts and an officer, all held at the same point: still only one gets it (3.927253ms) # needs a real Postgres (TEST_POSTGRES)
+ℹ tests 42
+ℹ pass 41
 ℹ fail 0
 ℹ skipped 1
 
@@ -371,6 +386,27 @@ PASS  asking is not enough
 PASS  let back in: the events are theirs
 console errors: []
 6 passed, 0 failed
+
+# who is not on a new member list, in the browser, on the production build
+== j5
+PASS  first list, nobody left out: no question asked
+PASS  a member signs up and shows as paid
+PASS  the review page says how many it leaves out, switched on
+PASS  review page, 375, dark: nothing sticks out
+PASS  review page, 1280, light: nothing sticks out
+PASS  review page, 1280, dark: nothing sticks out
+PASS  review page, 320, dark: nothing sticks out
+PASS  review page, 320, light: nothing sticks out
+PASS  review page, 375, light: nothing sticks out
+PASS  left out: still in the registry, as unpaid
+PASS  their own profile: still verified, unpaid
+PASS  someone who is on the list: still paid
+PASS  written in the activity log
+PASS  most people missing: switched off, with a warning
+PASS  so a part of the list changes nobody else
+PASS  on the next list again: paid again
+console errors: []
+16 passed, 0 failed
 
 # every changed screen, three widths, both looks
 PASS  excom, dark, 320 wide: event, past, home, chapter, reports
