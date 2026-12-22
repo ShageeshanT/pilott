@@ -51,7 +51,7 @@ export async function importRoster(
   db: Db,
   rows: Record<string, string>[],
   mapping: ColumnMapping,
-  opts: { importId?: string | null; branchId?: string | null; keepRaw?: boolean } = {},
+  opts: { importId?: string | null; branchId?: string | null } = {},
 ): Promise<ImportResult> {
   const branches = await db.select().from(studentBranches);
   const matchers = buildBranchMatchers(branches);
@@ -77,12 +77,6 @@ export async function importRoster(
     }
     seen.add(r.memberNumber);
     const branchId = resolveBranch(matchers, r) ?? opts.branchId ?? null;
-    let raw: Record<string, string> | null = null;
-    if (opts.keepRaw) {
-      raw = {};
-      for (const [k, v] of Object.entries(rows[i])) if (typeof v === "string" && v.trim()) raw[k] = v.trim();
-    }
-
     const values = {
       memberNumber: r.memberNumber,
       email: r.email,
@@ -103,7 +97,9 @@ export async function importRoster(
       fieldOfStudy: r.fieldOfStudy,
       studentType: r.studentType,
       societies: translateSocieties(r.societies),
-      raw,
+      // The export also has home addresses, phone numbers and gender. Only the columns above are kept,
+      // and what an earlier import kept is cleared.
+      raw: null,
       branchId,
       lastImportId: opts.importId ?? null,
       lastSeenAt: now,

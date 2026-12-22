@@ -60,7 +60,7 @@ export async function seedSliitRoster(db: Db, branchId: string) {
     return 0;
   }
   const { rows } = parseCsv(text);
-  const result = await importRoster(db, rows, ROSTER_MAPPING, { branchId, keepRaw: false });
+  const result = await importRoster(db, rows, ROSTER_MAPPING, { branchId });
   console.log(`[pilott] roster seeded: ${result.inserted} members (${result.skipped} skipped)`);
   return result.inserted;
 }

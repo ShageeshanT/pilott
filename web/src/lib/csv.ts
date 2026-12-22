@@ -101,6 +101,44 @@ export function autoMap(headers: string[]): ColumnMapping {
   return mapping;
 }
 
+/**
+ * The text of an uploaded file, whatever it was saved as. IEEE's "Detailed View" export is called .csv
+ * but is UTF-16 with tabs, and Excel on Windows saves its own old alphabet. The mark at the start of
+ * the file decides; without one, a zero in every second byte means UTF-16.
+ */
+export function decodeText(bytes: Uint8Array): string {
+  const read = (encoding: string) => new TextDecoder(encoding).decode(bytes);
+  let text: string;
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) text = read("utf-16le");
+  else if (bytes[0] === 0xfe && bytes[1] === 0xff) text = read("utf-16be");
+  else {
+    const start = bytes.subarray(0, 4096);
+    const pairs = Math.floor(start.length / 2);
+    let zeroFirst = 0;
+    let zeroSecond = 0;
+    for (let i = 0; i < pairs * 2; i += 2) {
+      if (start[i] === 0) zeroFirst++;
+      if (start[i + 1] === 0) zeroSecond++;
+    }
+    if (zeroSecond > pairs / 2 && zeroFirst < pairs / 10) text = read("utf-16le");
+    else if (zeroFirst > pairs / 2 && zeroSecond < pairs / 10) text = read("utf-16be");
+    else {
+      try {
+        text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      } catch {
+        text = read("windows-1252");
+      }
+    }
+  }
+  // Postgres refuses a NUL anywhere in a text.
+  return text.replace(/\0/g, "");
+}
+
+/** A picture, a PDF or an old .xls called .csv: read as text it is full of control characters. */
+export function looksBinary(text: string) {
+  return /[\u0001-\u0008\u000e-\u001a\u001c-\u001f]/.test(text.slice(0, 4096));
+}
+
 export function parseCsv(text: string) {
   const result = Papa.parse<Record<string, string>>(text.replace(/^﻿/, ""), {
     header: true,
