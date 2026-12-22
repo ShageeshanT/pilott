@@ -19,6 +19,7 @@ import { fail, fromZod, idOf, SIGNED_OUT, str, type ActionState } from "@/lib/ac
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { cleanMemberNumber } from "@/lib/csv";
 import { handleAvailable, handleProblem, releaseStaleHandle } from "@/lib/handle";
+import { claimPastVolunteering } from "@/lib/past-volunteering";
 import { applyRosterToUser, linkByMemberNumber } from "@/lib/roster";
 import { checkEmailCode, emailCodesEnabled, issueEmailCode } from "@/lib/email-code";
 
@@ -335,6 +336,7 @@ export async function reverifyMembership(_prev: ActionState, fd: FormData): Prom
     const [conflict] = await db.select({ id: users.id }).from(users).where(eq(users.ieeeMemberId, m.id)).limit(1);
     if (conflict && conflict.id !== me.id) return fail(linkMessages.taken);
     await applyRosterToUser(db, me.id, m);
+    await claimPastVolunteering(db, me.id);
   }
   revalidatePath("/", "layout");
   return { ok: true, message: "Verified as an IEEE member." };

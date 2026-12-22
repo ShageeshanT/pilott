@@ -16,6 +16,7 @@ import { eventIsClosed, setEventChair } from "@/lib/event-committee";
 import { isUuid, safeId } from "@/lib/ids";
 import { inBranch, keepPastPosition, personName } from "@/lib/membership";
 import { branchExcomIds, notify } from "@/lib/notify";
+import { claimPastVolunteering } from "@/lib/past-volunteering";
 import { takeSharedLink } from "@/lib/shared-link";
 import { parseSriLanka } from "@/lib/time";
 import { chapterShort, fullName } from "@/lib/utils";
@@ -264,6 +265,7 @@ export async function answerAskingBack(fd: FormData): Promise<ActionState> {
   if (yes) {
     await db.insert(roleAssignments).values({ userId, scopeType: "branch", scopeId: branchId, branchId, role: "volunteer", assignedById: me.id }).onConflictDoNothing();
     await notify(db, [userId], { branchId, kind: "role", title: "You are back in the branch", path: "" }, me.id);
+    await claimPastVolunteering(db, userId);
   }
   await logActivity(db, { branchId, actorUserId: me.id, action: yes ? "member.let_back" : "member.removed", entityType: "user", entityId: userId, summary: yes ? `${name} was let back into the branch` : `${name} asked to come back and was not let in`, meta: addressMark(person.email) });
   revalidatePath("/", "layout");
@@ -352,6 +354,7 @@ export async function joinBranch(_prev: ActionState, fd: FormData): Promise<Acti
     .onConflictDoNothing()
     .returning({ id: roleAssignments.id });
   if (joined) await logActivity(db, { branchId: branch.id, actorUserId: me.id, action: "user.joined", entityType: "user", entityId: me.id, summary: `${fullName(me)} joined the branch` });
+  await claimPastVolunteering(db, me.id);
   revalidatePath("/", "layout");
   return succeed(`Welcome to ${branch.name}.`, { path: (await takeSharedLink(`/b/${branch.slug}`)) ?? `/b/${branch.slug}` });
 }

@@ -3,6 +3,7 @@ import { getDb, type Db } from "@/db/client";
 import { ieeeMembers, studentBranches, users, type IeeeMember } from "@/db/schema";
 import { graduationYearOf, readRow, type ColumnMapping } from "./csv";
 import { translateSocieties } from "./constants";
+import { claimPastVolunteering } from "./past-volunteering";
 
 export type BranchMatcher = { branchId: string; code: string | null; needles: string[] };
 
@@ -189,6 +190,8 @@ export async function linkAccounts(dbArg?: Db) {
     done.add(c.userId);
     taken.add(c.member.id);
   }
+  // The member number is proven now, and the volunteer form may know them by it.
+  for (const userId of done) await claimPastVolunteering(db, userId);
   return done.size;
 }
 
@@ -202,8 +205,17 @@ export async function findByEmail(db: Db, email: string) {
     .limit(5);
 }
 
-/** Right after someone confirms their email: find them in the roster by that email. */
+/**
+ * Right after someone confirms their email: find them in the roster by that email, and put what they did
+ * before Pilott on their record. Every way of signing up ends here.
+ */
 export async function linkByConfirmedEmail(db: Db, user: { id: string; email: string }) {
+  const member = await matchConfirmedEmail(db, user);
+  await claimPastVolunteering(db, user.id);
+  return member;
+}
+
+async function matchConfirmedEmail(db: Db, user: { id: string; email: string }) {
   for (const m of await findByEmail(db, user.email)) {
     const [holder] = await db.select({ id: users.id }).from(users).where(eq(users.ieeeMemberId, m.id)).limit(1);
     if (holder && holder.id !== user.id) continue;
@@ -230,6 +242,7 @@ export async function linkByMemberNumber(db: Db, user: { id: string; email: stri
   const [holder] = await db.select({ id: users.id }).from(users).where(eq(users.ieeeMemberId, m.id)).limit(1);
   if (holder && holder.id !== user.id) return { status: "taken" };
   await applyRosterToUser(db, user.id, m);
+  await claimPastVolunteering(db, user.id);
   return { status: "linked", member: m };
 }
 
