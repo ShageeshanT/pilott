@@ -5,16 +5,16 @@ import { cleanEmail, cleanFormNumber, cleanStudentId, dropShared, groupPeople, n
 import { answer } from "./people";
 
 test("member numbers as Excel leaves them, and everything that is not one", () => {
-  for (const [typed, want] of [["91234567.0", "91234567"], ["9.1234567E7", "91234567"], [" 091234567 ", "91234567"], ["#912 345 67", "91234567"], ["N/A", null], ["I/A", null], ["n.a", null], ["-", null], ["", null], ["0", null], ["1234", null], ["not yet", null], ["12345678901234", null]] as const) {
+  for (const [typed, want] of [["990234567.0", "990234567"], ["9.90234567E8", "990234567"], [" 0990234567 ", "990234567"], ["#990 234 567", "990234567"], ["N/A", null], ["I/A", null], ["n.a", null], ["-", null], ["", null], ["0", null], ["1234", null], ["not yet", null], ["12345678901234", null]] as const) {
     assert.equal(cleanFormNumber(typed), want, typed);
   }
 });
 
 test("registration numbers and SLIIT addresses", () => {
-  for (const [typed, want] of [["it24100200", "IT24100200"], ["IT 24 1002 00", "IT24100200"], ["IT24100200@my.sliit.lk", "IT24100200"], ["24100200", null], ["N/A", null], ["", null]] as const) assert.equal(cleanStudentId(typed), want, typed);
-  assert.equal(studentIdOfEmail("IT24100200@my.sliit.lk"), "IT24100200");
+  for (const [typed, want] of [["it99000200", "IT99000200"], ["IT 99 0002 00", "IT99000200"], ["IT99000200@my.sliit.lk", "IT99000200"], ["99000200", null], ["N/A", null], ["", null]] as const) assert.equal(cleanStudentId(typed), want, typed);
+  assert.equal(studentIdOfEmail("IT99000200@my.sliit.lk"), "IT99000200");
   // Only SLIIT hands out these addresses. Anyone can make the others.
-  for (const e of ["it24100200@gmail.com", "it24100200@my.sliit.lk.example.com", "it24100200@sliit.lk", "x@it24100200@my.sliit.lk", "it24100200+x@my.sliit.lk.co"]) assert.equal(studentIdOfEmail(e), null, e);
+  for (const e of ["it99000200@gmail.com", "it99000200@my.sliit.lk.example.com", "it99000200@sliit.lk", "x@it99000200@my.sliit.lk", "it99000200+x@my.sliit.lk.co"]) assert.equal(studentIdOfEmail(e), null, e);
   assert.equal(cleanEmail(" Someone@Example.LK "), "someone@example.lk");
   assert.equal(cleanEmail("someone at example"), null);
 });
@@ -55,23 +55,23 @@ test("names", () => {
 
 test("answers of one person come together", () => {
   const people = groupPeople([
-    answer({ name: "Nimal Perera", email: "nimal@example.lk", id: "IT24100001", event: "Solace" }),
-    answer({ name: "W. Nimal Perera", email: "it24100001@my.sliit.lk", id: "it24100001", number: "91000001.0", event: "Techpulse", role: "Lead" }),
+    answer({ name: "Nimal Perera", email: "nimal@example.lk", id: "IT99000001", event: "Solace" }),
+    answer({ name: "W. Nimal Perera", email: "it99000001@my.sliit.lk", id: "it99000001", number: "990000001.0", event: "Techpulse", role: "Lead" }),
     answer({ name: "Nimal", email: "NIMAL@example.lk", event: "Solace", team: "Design" }),
   ]);
   assert.equal(people.length, 1);
   assert.equal(people[0].name, "W. Nimal Perera");
-  assert.deepEqual(people[0].emails, ["nimal@example.lk", "it24100001@my.sliit.lk"]);
+  assert.deepEqual(people[0].emails, ["nimal@example.lk", "it99000001@my.sliit.lk"]);
   assert.deepEqual(people[0].seats, [{ event: "Solace", role: "Finance team member, Design team member" }, { event: "Techpulse", role: "Finance team lead" }]);
 });
 
 test("two people stay apart when only a number, or an address someone else used, ties them", () => {
   // Kamal copied Nimal's member number. Amaya filled the form in for Dilini with her own address.
   const people = groupPeople([
-    answer({ name: "Nimal Perera", email: "nimal@example.lk", id: "IT24100001", number: "91000001" }),
-    answer({ name: "Kamal Perera", email: "kamal@example.lk", id: "IT24100002", number: "91000001" }),
-    answer({ name: "Amaya Silva", email: "amaya@example.lk", id: "IT24100003" }),
-    answer({ name: "Dilini Herath", email: "amaya@example.lk", id: "IT24100004" }),
+    answer({ name: "Nimal Perera", email: "nimal@example.lk", id: "IT99000001", number: "990000001" }),
+    answer({ name: "Kamal Perera", email: "kamal@example.lk", id: "IT99000002", number: "990000001" }),
+    answer({ name: "Amaya Silva", email: "amaya@example.lk", id: "IT99000003" }),
+    answer({ name: "Dilini Herath", email: "amaya@example.lk", id: "IT99000004" }),
   ]);
   assert.equal(people.length, 4);
   // The number and the address they share no longer say whose events they are.
@@ -83,9 +83,9 @@ test("two people stay apart when only a number, or an address someone else used,
 test("a row of the file as it comes out of Excel", () => {
   const headers = ["Timestamp", "Full Name", "SLIIT Registration No", "IEEE Membership Number", "Email Address", "Contact Number", "Enrolled Faculty", "Volunteer Opportunity", "Assigned Team", "Role in Project"];
   const read = (cells: string[]) => readAnswers(headers, [Object.fromEntries(headers.map((h, i) => [h, cells[i] ?? ""]))]);
-  const [a] = read(["45873.5", " w.a.  NIMAL PERERA ".toUpperCase(), "it24100001", "91000001.0", "Nimal@Example.lk ", "771234567.0", "Faulty of Computing", " Solace ", "Finance", "Member"]).answers;
-  assert.deepEqual([a.name, a.phone, a.faculty, a.event], ["W.A. Nimal Perera", "0771234567", "Faculty of Computing", "Solace"]);
-  assert.deepEqual([a.studentIds, a.memberNumbers, a.emails], [["IT24100001"], ["91000001"], ["nimal@example.lk"]]);
+  const [a] = read(["45873.5", " w.a.  NIMAL PERERA ".toUpperCase(), "it99000001", "990000001.0", "Nimal@Example.lk ", "770000000.0", "Faulty of Computing", " Solace ", "Finance", "Member"]).answers;
+  assert.deepEqual([a.name, a.phone, a.faculty, a.event], ["W.A. Nimal Perera", "0770000000", "Faculty of Computing", "Solace"]);
+  assert.deepEqual([a.studentIds, a.memberNumbers, a.emails], [["IT99000001"], ["990000001"], ["nimal@example.lk"]]);
   // Noon on 4 August 2025, on Sri Lanka's clock.
   assert.equal(a.at?.toISOString(), "2025-08-04T06:30:00.000Z");
   assert.equal(read(["", "Nimal de Silva", "", "", "", "", "", "Solace"]).answers[0].name, "Nimal de Silva");

@@ -52,43 +52,43 @@ test("by the address they signed up with, whatever name they use", async () => {
 });
 
 test("by the registration number inside a SLIIT address", async () => {
-  await load([answer({ name: "Kasun Silva", email: "kasun@example.lk", id: "it 24100005" })]);
-  const u = await account(db, { email: "it24100005@my.sliit.lk", name: "Kasun Silva" });
+  await load([answer({ name: "Kasun Silva", email: "kasun@example.lk", id: "it 99000005" })]);
+  const u = await account(db, { email: "it99000005@my.sliit.lk", name: "Kasun Silva" });
   assert.equal(await claimPastVolunteering(db, u.id), 1);
 });
 
 test("by a member number the roster has under their address, and by an import that comes later", async () => {
-  await load([answer({ name: "Dilini Herath", email: "old@example.lk", number: "091000007.0" }), answer({ name: "Amaya Fernando", email: "older@example.lk", number: "91000008" })]);
-  await onRoster(db, "91000007", "dilini@example.lk", "Dilini Herath");
+  await load([answer({ name: "Dilini Herath", email: "old@example.lk", number: "0990000007.0" }), answer({ name: "Amaya Fernando", email: "older@example.lk", number: "990000008" })]);
+  await onRoster(db, "990000007", "dilini@example.lk", "Dilini Herath");
   const u = await account(db, { email: "dilini@example.lk", name: "Dilini Herath" });
-  const linked = await linkByMemberNumber(db, u, "91000007");
+  const linked = await linkByMemberNumber(db, u, "990000007");
   assert.equal(linked.status, "linked");
   assert.equal((await recordOf(db, u.id)).length, 1);
 
   const later = await account(db, { email: "amaya@example.lk", name: "Amaya Fernando" });
   assert.equal(await claimPastVolunteering(db, later.id), 0);
-  await onRoster(db, "91000008", "amaya@example.lk", "Amaya Fernando");
+  await onRoster(db, "990000008", "amaya@example.lk", "Amaya Fernando");
   assert.equal(await linkAccounts(db), 1);
   assert.equal((await recordOf(db, later.id)).length, 1);
 });
 
 test("a number someone only typed opens nothing", async () => {
-  await load([answer({ name: "Nimal Perera", email: "nimal@example.lk", id: "IT24100001", number: "91000001" })]);
+  await load([answer({ name: "Nimal Perera", email: "nimal@example.lk", id: "IT99000001", number: "990000001" })]);
   // On nobody's roster: kept on the account, but it proves nothing.
-  const thief = await account(db, { email: "thief@example.lk", name: "Nimal Perera", typedNumber: "91000001" });
-  assert.equal((await linkByMemberNumber(db, thief, "91000001")).status, "not-found");
+  const thief = await account(db, { email: "thief@example.lk", name: "Nimal Perera", typedNumber: "990000001" });
+  assert.equal((await linkByMemberNumber(db, thief, "990000001")).status, "not-found");
   assert.equal(await claimPastVolunteering(db, thief.id), 0);
   // On the roster under its owner's address.
-  await onRoster(db, "91000001", "nimal@example.lk", "Nimal Perera");
-  assert.equal((await linkByMemberNumber(db, thief, "91000001")).status, "other-email");
+  await onRoster(db, "990000001", "nimal@example.lk", "Nimal Perera");
+  assert.equal((await linkByMemberNumber(db, thief, "990000001")).status, "other-email");
   await linkAccounts(db);
   assert.equal(await claimPastVolunteering(db, thief.id), 0);
   assert.deepEqual(await waiting(), ["Nimal Perera"]);
 });
 
 test("addresses that only look like the right one", async () => {
-  await load([answer({ name: "Nimal Perera", email: "nimal@example.lk", id: "IT24100001" })]);
-  for (const email of ["it24100001@gmail.com", "it24100001@my.sliit.lk.example.com", "it24100001@sliit.lk", "nimal@example.lk.example.com", "xnimal@example.lk", "%@example.lk", "{nimal@example.lk}"]) {
+  await load([answer({ name: "Nimal Perera", email: "nimal@example.lk", id: "IT99000001" })]);
+  for (const email of ["it99000001@gmail.com", "it99000001@my.sliit.lk.example.com", "it99000001@sliit.lk", "nimal@example.lk.example.com", "xnimal@example.lk", "%@example.lk", "{nimal@example.lk}"]) {
     const u = await account(db, { email, name: "Nimal Perera" });
     assert.equal(await claimPastVolunteering(db, u.id), 0, email);
   }
@@ -112,10 +112,10 @@ test("nothing for an address nobody confirmed, for the branch account, or for so
 
 test("a wrong digit in the form does not give the events to whoever has that number", async () => {
   // Nimal typed ...02 for ...01, and ...02 is Kasun's.
-  await load([answer({ name: "Nimal Perera", email: "nimal@example.lk", id: "IT24100002", number: "91000002" })]);
-  const kasun = await account(db, { email: "it24100002@my.sliit.lk", name: "Kasun Silva" });
+  await load([answer({ name: "Nimal Perera", email: "nimal@example.lk", id: "IT99000002", number: "990000002" })]);
+  const kasun = await account(db, { email: "it99000002@my.sliit.lk", name: "Kasun Silva" });
   assert.equal(await claimPastVolunteering(db, kasun.id), 0);
-  await onRoster(db, "91000002", "it24100002@my.sliit.lk", "Kasun Silva");
+  await onRoster(db, "990000002", "it99000002@my.sliit.lk", "Kasun Silva");
   assert.equal(await linkAccounts(db), 1);
   assert.deepEqual(await recordOf(db, kasun.id), []);
   const nimal = await account(db, { email: "nimal@example.lk", name: "Nimal Perera" });
@@ -124,21 +124,21 @@ test("a wrong digit in the form does not give the events to whoever has that num
 
 test("a form filled in for a friend stays the friend's", async () => {
   // Amaya used her own SLIIT address on Dilini's answer, and never sent one of her own.
-  await load([answer({ name: "Dilini Herath", email: "it24100003@my.sliit.lk", id: "IT24100004" })]);
-  const amaya = await account(db, { email: "it24100003@my.sliit.lk", name: "Amaya Silva" });
+  await load([answer({ name: "Dilini Herath", email: "it99000003@my.sliit.lk", id: "IT99000004" })]);
+  const amaya = await account(db, { email: "it99000003@my.sliit.lk", name: "Amaya Silva" });
   assert.equal(await claimPastVolunteering(db, amaya.id), 0);
-  const dilini = await account(db, { email: "it24100004@my.sliit.lk", name: "Dilini Herath" });
+  const dilini = await account(db, { email: "it99000004@my.sliit.lk", name: "Dilini Herath" });
   assert.equal(await claimPastVolunteering(db, dilini.id), 1);
 });
 
 test("a number two people wrote down opens neither history, and each still gets their own", async () => {
   const r = await load([
-    answer({ name: "Nimal Perera", email: "nimal@example.lk", number: "91000001", event: "Solace" }),
-    answer({ name: "Kamal Perera", email: "kamal@example.lk", number: "91000001", event: "Techpulse" }),
+    answer({ name: "Nimal Perera", email: "nimal@example.lk", number: "990000001", event: "Solace" }),
+    answer({ name: "Kamal Perera", email: "kamal@example.lk", number: "990000001", event: "Techpulse" }),
   ]);
   assert.equal(r.people.all, 2);
   assert.equal(r.sharedKeys, 1);
-  await onRoster(db, "91000001", "other@example.lk", "Nimal Perera");
+  await onRoster(db, "990000001", "other@example.lk", "Nimal Perera");
   const u = await account(db, { email: "other@example.lk", name: "Nimal Perera" });
   assert.equal(await linkAccounts(db), 1);
   assert.deepEqual(await recordOf(db, u.id), []);
@@ -148,9 +148,9 @@ test("a number two people wrote down opens neither history, and each still gets 
 });
 
 test("two accounts at the same moment: one gets it, once", async () => {
-  await load([answer({ name: "Nimal Perera", email: "nimal@example.lk", id: "IT24100001", event: "Solace" }), answer({ name: "Nimal Perera", email: "nimal@example.lk", id: "IT24100001", event: "Techpulse" })]);
+  await load([answer({ name: "Nimal Perera", email: "nimal@example.lk", id: "IT99000001", event: "Solace" }), answer({ name: "Nimal Perera", email: "nimal@example.lk", id: "IT99000001", event: "Techpulse" })]);
   const a = await account(db, { email: "nimal@example.lk", name: "Nimal Perera" });
-  const b = await account(db, { email: "it24100001@my.sliit.lk", name: "Nimal Perera" });
+  const b = await account(db, { email: "it99000001@my.sliit.lk", name: "Nimal Perera" });
   const got = await Promise.all([a, b, a, b, a, b].map((u) => claimPastVolunteering(db, u.id)));
   assert.equal(got.reduce((x, y) => x + y), 2, got.join());
   const [mine, theirs] = [await recordOf(db, a.id), await recordOf(db, b.id)];
@@ -162,9 +162,9 @@ test("two accounts at the same moment: one gets it, once", async () => {
 
 test("two accounts and an officer, all held at the same point: still only one gets it", async (t) => {
   if (!real) return t.skip("needs a real Postgres (TEST_POSTGRES)");
-  await load([answer({ name: "Nimal Perera", email: "nimal@example.lk", id: "IT24100001", event: "Solace" })]);
+  await load([answer({ name: "Nimal Perera", email: "nimal@example.lk", id: "IT99000001", event: "Solace" })]);
   const a = await account(db, { email: "nimal@example.lk", name: "Nimal Perera" });
-  const b = await account(db, { email: "it24100001@my.sliit.lk", name: "Nimal Perera" });
+  const b = await account(db, { email: "it99000001@my.sliit.lk", name: "Nimal Perera" });
   const c = await account(db, { email: "someone@example.lk", name: "Someone Else" });
   const [w] = await db.select().from(pastVolunteers);
   let all: Promise<(number | null)[]> | undefined;
@@ -188,9 +188,9 @@ test("two accounts and an officer, all held at the same point: still only one ge
 test("a second run changes nothing, and a longer file adds only what is new", async () => {
   const first = [
     answer({ name: "Nimal Perera", email: "nimal@example.lk", event: "Solace" }),
-    answer({ name: "Kasun Silva", email: "kasun@example.lk", number: "91000009", event: "Solace" }),
+    answer({ name: "Kasun Silva", email: "kasun@example.lk", number: "990000009", event: "Solace" }),
     // Shares its only number with Kasun, so it can only be recognised by name.
-    answer({ name: "Ruwan Bandara", number: "91000009", event: "Solace" }),
+    answer({ name: "Ruwan Bandara", number: "990000009", event: "Solace" }),
   ];
   const one = await load(first);
   assert.deepEqual([one.people.added, one.seats.added, one.events[0].state, one.withoutKeys], [3, 3, "new", 1]);

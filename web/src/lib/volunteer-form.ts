@@ -41,7 +41,7 @@ export function cleanFormNumber(v: string | null | undefined): string | null {
   return /^\d{6,10}$/.test(n) ? n : null;
 }
 
-/** "it 24 100 200", "IT24100200@my.sliit.lk" → "IT24100200". Null when it is not a registration number. */
+/** "it 99 000 200", "IT99000200@my.sliit.lk" → "IT99000200". Null when it is not a registration number. */
 export function cleanStudentId(v: string | null | undefined): string | null {
   const id = (v ?? "").replace(/@.*$/, "").replace(/[^0-9a-z]/gi, "").toUpperCase();
   return /^[A-Z]{2,4}\d{6,10}$/.test(id) ? id : null;
@@ -67,7 +67,7 @@ function cleanName(v: string) {
 
 function cleanPhone(v: string | null | undefined): string | null {
   let p = squash(digitsOfNumber(v ?? "")).replace(/[^\d+() -]/g, "");
-  // A number cell drops the first zero of 0771234567.
+  // A number cell drops the first zero of 0770000000.
   if (/^7\d{8}$/.test(p)) p = `0${p}`;
   return p.replace(/\D/g, "").length >= 7 && p.length <= 30 ? p : null;
 }
