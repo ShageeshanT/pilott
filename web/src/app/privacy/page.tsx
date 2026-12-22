@@ -10,7 +10,7 @@ export default async function PrivacyPage() {
   const google = googleSignIn();
   const aws = amplifyAuthEnabled();
   return (
-    <LegalPage title="Privacy" intro="What Pilott keeps about you, who can see it, and how to have it deleted." updated="22 December 2026">
+    <LegalPage title="Privacy" intro="What Pilott keeps about you, who can see it, and how to have it deleted." updated="23 December 2026">
       <Part title="What we keep">
         <ul>
           <li>
@@ -21,6 +21,9 @@ export default async function PrivacyPage() {
           </li>
           <li>
             <strong>What you do in the branch:</strong> events, tasks, teams, positions, volunteering hours, letters and awards.
+          </li>
+          <li>
+            <strong>The branch&apos;s volunteer form:</strong> if you filled it in before you had an account, your answers wait here until you sign up: name, email, phone, faculty, registration and member number, and the events you worked on. They then move to your account. Until then only the people running those events see your name and what you did, and the SB ExCom also your email and registration number.
           </li>
           <li>
             <strong>To keep accounts safe:</strong> when you signed in, and how often a wrong password was tried.
