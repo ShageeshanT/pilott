@@ -32,10 +32,13 @@ import { TaskDialog } from "@/components/features/task-dialog";
 import { TeamDialog } from "@/components/features/team-dialogs";
 import type { InvitePerson } from "@/components/features/volunteer/event-dialogs";
 import { FeedbackCard, SeatNotice, VolunteersCard, type Participant } from "@/components/features/volunteer/event-volunteers";
+import { WaitingCard } from "@/components/features/volunteer/waiting-card";
+import { getDb } from "@/db/client";
 import { getBranchContext } from "@/lib/branch-context";
 import { DONE_EVENT_STATUSES, EVENT_STATUS_COLORS, EVENT_STATUS_LABELS, EVENT_TYPE_COLORS, EVENT_TYPE_LABELS, OPEN_EVENT_STATUSES, type ChipColor } from "@/lib/constants";
-import { eventTiming, joinDeadline, placesOf, placeTotals, whyNotJoin } from "@/lib/event-places";
+import { eventTiming, joinDeadline, noDate, placesOf, placeTotals, whyNotJoin } from "@/lib/event-places";
 import { getCurrentUser } from "@/lib/auth";
+import { waitingOnEvent } from "@/lib/past-volunteering";
 import { branchIdsOf, canApproveEvent, canEditTask, canManageBranch, canManageEvent, isEventExcom, isMoneyTeam, isTeamMember } from "@/lib/permissions";
 import { chapterShort, cn, formatDateTime, formatDay, fullName, pluralize } from "@/lib/utils";
 
@@ -99,7 +102,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
   const open = OPEN_EVENT_STATUSES.includes(event.status);
   const done = DONE_EVENT_STATUSES.includes(event.status);
   const canCall = canManage && open && eventTiming(event) !== "passed";
-  const [tasks, options, seatRows, myFeedback, feedbackRows, activeNow, banner] = await Promise.all([
+  const [tasks, options, seatRows, myFeedback, feedbackRows, activeNow, banner, waiting] = await Promise.all([
     listTasks(branch.id, { eventId: event.id, status: "all" }),
     branchOptions(branch.id),
     getEventVolunteers(event.id),
@@ -107,6 +110,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
     runsIt && done ? getEventFeedback(event.id) : Promise.resolve([]),
     open && !user.isOwner ? activeEventsByPerson(branch.id, user.id) : null,
     canCall ? bannerOf(event.id) : null,
+    runsIt ? getDb().then((db) => waitingOnEvent(db, event.id)) : [],
   ]);
   const places = placesOf(event.rolesNeeded, seatRows.filter((r) => r.seat.status === "registered").map((r) => r.seat.role));
   const blocked = whyNotJoin(event, places, { count: activeNow?.get(user.id)?.size ?? 0, max: branch.maxActiveEvents });
@@ -208,11 +212,11 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
           <CardContent className="pt-0">
             <dl className="grid gap-4 sm:grid-cols-2">
               <Detail icon={<CalendarDays />} label="When">
-                {event.startsAt ? formatDateTime(event.startsAt) : "To be decided"}
+                {event.startsAt ? formatDateTime(event.startsAt) : noDate(event.status)}
                 {event.endsAt ? <span className="block text-xs font-normal text-ink-muted">until {formatDateTime(event.endsAt)}</span> : null}
               </Detail>
               <Detail icon={event.isOnline ? <Video /> : <MapPin />} label="Where">
-                {event.isOnline ? "Online" : event.venue ? <LinkedText text={event.venue} /> : "To be decided"}
+                {event.isOnline ? "Online" : event.venue ? <LinkedText text={event.venue} /> : done ? "Place not added yet" : "To be decided"}
                 {event.isOnline && event.venue ? <LinkedText text={event.venue} className="block text-xs font-normal text-ink-muted" /> : null}
               </Detail>
               {showMoney ? (
@@ -227,7 +231,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
                     <Avatar user={lead} size="xs" /> {fullName(lead)}
                   </Link>
                 ) : (
-                  "Not appointed yet"
+                  done ? "Not added yet" : "Not appointed yet"
                 )}
               </Detail>
               {event.estimatedHours ? (
@@ -385,6 +389,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
 
       <div className="mt-6 space-y-4">
         <VolunteersCard eventId={event.id} rows={seatRows} canManage={canManage} canInvite={canManage && event.status !== "cancelled" && event.status !== "proposed"} people={invitable} places={places} over={done} />
+        <WaitingCard waiting={waiting} people={ctx.isAdmin ? everyone : null} />
         {runsIt && done ? <FeedbackCard participants={[...participants.values()]} rows={feedbackRows.map((r) => ({ ...r, feedback: { ...r.feedback, ...(maySeeRating(r.user.id, r.feedback.verifiedById) ? {} : { performanceRating: null, leadershipPoll: null }) } }))} viewerId={user.id} /> : null}
       </div>
 
