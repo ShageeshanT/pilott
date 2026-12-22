@@ -1,13 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Figtree } from "next/font/google";
-import { ClerkRoot } from "@/components/auth/clerk-root";
+import { Onest } from "next/font/google";
+import { OfflineBanner } from "@/components/layout/offline-banner";
 import { ThemedToaster, ThemeScript } from "@/components/ui/theme";
-import { clerkEnabled } from "@/lib/auth-mode";
 import { THEME_COLOR } from "@/lib/theme";
 import "./globals.css";
 
 // One friendly sans for the whole product; headings are simply heavier.
-const sans = Figtree({
+const sans = Onest({
   variable: "--font-sans-face",
   subsets: ["latin"],
   display: "swap",
@@ -40,10 +39,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ThemeScript />
       </head>
       <body className="min-h-full flex flex-col">
-        <ClerkRoot enabled={clerkEnabled()}>
-          {children}
-          <ThemedToaster />
-        </ClerkRoot>
+        {children}
+        <ThemedToaster />
+        <OfflineBanner />
       </body>
     </html>
   );

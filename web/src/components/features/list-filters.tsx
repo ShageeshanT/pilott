@@ -22,17 +22,34 @@ export function ListFilters({ q, placeholder, selects = [], className }: { q: st
 
   React.useEffect(() => () => clearTimeout(timer.current), []);
 
+  const going = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!pending) going.current = null;
+  }, [pending]);
+
+  // The list can also change from outside, such as tapping Events in the menu to start over. Then
+  // the box follows it, but never while someone is still typing.
+  const sent = React.useRef(q);
+  React.useEffect(() => {
+    if (pending || q === sent.current) return;
+    sent.current = q;
+    clearTimeout(timer.current);
+    setText(q);
+  }, [q, pending]);
+
   const apply = (patch: Record<string, string>) => {
     clearTimeout(timer.current);
-    // Start from the live URL rather than a render-time snapshot, so a search that fires late
-    // never undoes a select that changed in the meantime.
-    const params = new URLSearchParams(window.location.search);
+    if (patch.q !== undefined) sent.current = patch.q;
+    // Start from the live URL, or from the change still on its way there, rather than a render-time
+    // snapshot. So two quick changes add up, and a search that fires late never undoes a select.
+    const params = new URLSearchParams(going.current ?? window.location.search);
     for (const [key, value] of Object.entries(patch)) {
       if (value) params.set(key, value);
       else params.delete(key);
     }
     params.delete("page");
     const qs = params.toString();
+    going.current = qs;
     startTransition(() => router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false }));
   };
 
@@ -74,7 +91,7 @@ export function ListFilters({ q, placeholder, selects = [], className }: { q: st
               setText("");
               apply({ q: "" });
             }}
-            className="absolute right-2 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-ink-muted hover:bg-raised hover:text-ink"
+            className="absolute right-2 top-1/2 flex size-7 touch:right-0.5 touch:size-10 -translate-y-1/2 items-center justify-center rounded-full text-ink-muted hover:bg-raised hover:text-ink"
             aria-label="Clear search"
           >
             <X className="size-3.5" />
@@ -82,16 +99,40 @@ export function ListFilters({ q, placeholder, selects = [], className }: { q: st
         ) : null}
       </div>
       {selects.map((s) => (
-        <div key={s.name} className="w-auto">
-          <Select aria-label={s.label} defaultValue={s.value} onChange={(e) => apply({ [s.name]: e.target.value })} className="rounded-full bg-surface pl-4 text-[13px]">
-            {s.options.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
+        <div key={s.name} className="w-auto max-sm:min-w-[8.5rem] max-sm:flex-1">
+          <FilterSelect filter={s} busy={pending} onPick={(value) => apply({ [s.name]: value })} />
         </div>
       ))}
     </form>
+  );
+}
+
+/** One drop-down. Like the search box, it follows the address when that changes some other way, such as Back. */
+function FilterSelect({ filter, busy, onPick }: { filter: SelectFilter; busy: boolean; onPick: (value: string) => void }) {
+  const [value, setValue] = React.useState(filter.value);
+  const sent = React.useRef(filter.value);
+  React.useEffect(() => {
+    if (busy || filter.value === sent.current) return;
+    sent.current = filter.value;
+    setValue(filter.value);
+  }, [filter.value, busy]);
+
+  return (
+    <Select
+      aria-label={filter.label}
+      value={value}
+      onChange={(e) => {
+        sent.current = e.target.value;
+        setValue(e.target.value);
+        onPick(e.target.value);
+      }}
+      className="rounded-full bg-surface pl-4 text-[13px]"
+    >
+      {filter.options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </Select>
   );
 }

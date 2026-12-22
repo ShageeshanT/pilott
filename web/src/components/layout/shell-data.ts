@@ -7,10 +7,16 @@ import type { CurrentUser } from "@/lib/auth";
 import { branchRank, canManageBranch, RANK } from "@/lib/permissions";
 import { listBranches } from "@/data/branches";
 import { volunteerNavCounts } from "@/data/volunteering";
+import { unreadCount } from "@/data/notifications";
 import { SIDEBAR_COOKIE } from "@/lib/sidebar";
 import type { NavGroup, ShellUser } from "./app-shell";
 
-export function toShellUser(u: CurrentUser): ShellUser {
+/** What every page's frame needs besides its links: who is signed in and how many notifications wait. */
+export async function shellUser(u: CurrentUser): Promise<ShellUser> {
+  return { ...toShellUser(u), unread: await unreadCount(u.id) };
+}
+
+function toShellUser(u: CurrentUser): Omit<ShellUser, "unread"> {
   return {
     id: u.id,
     firstName: u.firstName,
@@ -35,9 +41,10 @@ export function branchShortName(name: string) {
 }
 
 /**
- * Sidebar for a branch, trimmed to what the person can actually use:
- * everyone gets Home / Events / Tasks / Teams / People and their own volunteering pages; SB and
- * chapter ExCom also get Manage; the Student Branch account also gets a link to the admin console.
+ * Sidebar for a branch, trimmed to what the person can actually use. Everyone gets the four places
+ * the branch shares (Home, Events, Tasks, People) and their own record; running the branch is one
+ * group of its own: what waits for a decision, the reports and the settings. Pages that belong
+ * together share a link and show tabs, so the list stays short enough to know by heart.
  */
 export async function branchNav(user: CurrentUser, branch: { id: string; slug: string }): Promise<NavGroup[]> {
   const base = `/b/${branch.slug}`;
@@ -56,38 +63,77 @@ export async function branchNav(user: CurrentUser, branch: { id: string; slug: s
     volunteerNavCounts(branch.id, user),
   ]);
   const proposed = proposedRow?.n ?? 0;
+  const sum = (...n: number[]) => n.reduce((a, b) => a + b, 0) || undefined;
 
-  const groups: NavGroup[] = [
-    {
-      items: [
-        { href: base, label: "Home", icon: "home", exact: true },
-        { href: `${base}/events`, label: "Events", icon: "calendar", badge: proposed || undefined },
-        { href: `${base}/board`, label: "Tasks", icon: "board" },
-        { href: `${base}/teams`, label: "Teams", icon: "teams" },
-        { href: `${base}/members`, label: "People", icon: "users" },
-      ],
-    },
-  ];
+  const main: NavGroup = {
+    items: [
+      { href: base, label: "Home", icon: "home", exact: true, phone: true },
+      {
+        href: `${base}/events`,
+        label: "Events",
+        icon: "calendar",
+        phone: true,
+        badge: sum(proposed, waiting.registry),
+        tabs: [
+          { href: `${base}/events`, label: "All events", badge: proposed || undefined },
+          { href: `${base}/registry`, label: "Join an event", badge: waiting.registry || undefined },
+        ],
+      },
+      { href: `${base}/board`, label: "Tasks", icon: "board" },
+      {
+        href: `${base}/members`,
+        label: "People",
+        icon: "users",
+        tabs: [
+          { href: `${base}/members`, label: "People" },
+          { href: `${base}/teams`, label: "Teams" },
+          ...(isManager ? [{ href: `${base}/chapters`, label: "Chapters" }] : []),
+        ],
+      },
+    ],
+  };
+
   // The branch account is the branch itself: it has no record of its own and asks for no letters.
-  const volunteering: NavGroup = { label: "Volunteering", items: [] };
-  if (!user.isOwner) volunteering.items.push({ href: `${base}/volunteer`, label: "My volunteering", icon: "heart", badge: waiting.feedbackDue || undefined });
-  volunteering.items.push({ href: `${base}/registry`, label: "Open events", icon: "folder", badge: waiting.registry || undefined });
-  if (!user.isOwner) volunteering.items.push({ href: `${base}/service-letter`, label: "My letters", icon: "letter" });
-  volunteering.items.push({ href: `${base}/awards`, label: "Awards", icon: "trophy" });
-  groups.push(volunteering);
+  const mine: NavGroup = { label: "You", items: [] };
+  if (!user.isOwner) {
+    mine.items.push({
+      href: `${base}/volunteer`,
+      label: "My volunteering",
+      short: "My hours",
+      icon: "heart",
+      phone: !isManager,
+      badge: waiting.feedbackDue || undefined,
+      tabs: [
+        { href: `${base}/volunteer`, label: "My record", badge: waiting.feedbackDue || undefined },
+        { href: `${base}/service-letter`, label: "My letters" },
+      ],
+    });
+  }
+  mine.items.push({ href: `${base}/awards`, label: "Awards", icon: "trophy" });
 
-  if (isManager) {
-    const manage: NavGroup = { label: "Manage", items: [{ href: `${base}/chapters`, label: "Chapters", icon: "layers" }] };
-    if (isAdmin) {
-      manage.items.push({ href: `${base}/service-letters`, label: "Letters", icon: "inbox", badge: waiting.letters || undefined });
-      manage.items.push({ href: `${base}/settings`, label: "Settings", icon: "settings" });
-    }
-    groups.push(manage);
+  const run: NavGroup = { label: "Run the branch", items: [] };
+  if (isManager || waiting.hours) {
+    // Someone who only runs an event sees the queue while there is something in it.
+    run.items.push({
+      href: `${base}/hours`,
+      label: isAdmin ? "Hours and letters" : "Hours to verify",
+      short: "Hours",
+      icon: "check",
+      phone: isManager,
+      badge: sum(waiting.hours, isAdmin ? waiting.letters : 0),
+      tabs: isAdmin
+        ? [
+            { href: `${base}/hours`, label: "Hours", badge: waiting.hours || undefined },
+            { href: `${base}/service-letters`, label: "Letters", badge: waiting.letters || undefined },
+          ]
+        : undefined,
+    });
   }
-  if (user.isOwner) {
-    groups.push({ label: "Student Branch", items: [{ href: "/owner", label: "Admin console", icon: "shield" }] });
-  }
-  return groups;
+  if (isManager) run.items.push({ href: `${base}/reports`, label: "Reports", icon: "chart" });
+  if (isAdmin) run.items.push({ href: `${base}/settings`, label: "Settings", icon: "settings" });
+  if (user.isOwner) run.items.push({ href: "/owner", label: "Admin console", icon: "shield" });
+
+  return [main, mine, run].filter((g) => g.items.length);
 }
 
 /** Sidebar for the admin console, with a way back into each branch workspace. */

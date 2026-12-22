@@ -7,6 +7,8 @@ export function safeNext(value: string | null | undefined, fallback = "/") {
   } catch {
     return fallback;
   }
+  // Browsers drop tabs and line breaks inside an address, so "/<tab>/evil.com" would become "//evil.com".
+  if (/[\u0000-\u001f\u007f]/.test(decoded)) return fallback;
   if (!decoded.startsWith("/") || decoded.startsWith("//") || decoded.startsWith("/\\") || decoded.includes("\\") || decoded.includes("://")) {
     return fallback;
   }

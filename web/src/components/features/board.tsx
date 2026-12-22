@@ -7,10 +7,10 @@ import { createTask, moveTask } from "@/actions/tasks";
 import type { TaskRow } from "@/data/tasks";
 import type { TaskStatus } from "@/db/schema";
 import { ActionForm } from "@/components/ui/action-form";
-import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { TASK_STATUS_LABELS, TASK_STATUS_ORDER } from "@/lib/constants";
+import { safely } from "@/lib/safely";
 import { cn, fullName } from "@/lib/utils";
 import { TaskCard } from "./task-card";
 import { TaskDialog, type TaskOptions } from "./task-dialog";
@@ -66,7 +66,7 @@ export function Board({
     const fd = new FormData();
     fd.set("taskId", id);
     fd.set("status", status);
-    const res = await moveTask(fd);
+    const res = await safely(() => moveTask(fd));
     if (res?.ok) toast.success(res.message);
     else {
       setStatus(id, before);
@@ -107,11 +107,7 @@ export function Board({
                   branchId={branchId}
                   options={options}
                   defaults={{ ...defaults, status }}
-                  trigger={
-                    <Button variant="ghost" size="icon-xs" className="ml-auto" aria-label={`Add task to ${TASK_STATUS_LABELS[status]}`}>
-                      <Plus />
-                    </Button>
-                  }
+                  trigger={{ variant: "ghost", size: "icon-xs", className: "ml-auto", "aria-label": `Add task to ${TASK_STATUS_LABELS[status]}`, label: <Plus /> }}
                 />
               ) : null}
             </header>
@@ -167,7 +163,7 @@ function ColumnComposer({
       <ActionForm
         action={createTask}
         resetOnSuccess
-        className="flex items-center gap-1.5"
+        className="flex flex-wrap items-center gap-1.5"
         onSuccess={() => box.current?.querySelector<HTMLInputElement>("input[name=title]")?.focus()}
       >
         <input type="hidden" name="branchId" value={branchId} />
@@ -175,9 +171,9 @@ function ColumnComposer({
         <input type="hidden" name="priority" value="medium" />
         {defaults?.eventId ? <input type="hidden" name="eventId" value={defaults.eventId} /> : null}
         {defaults?.teamId ? <input type="hidden" name="teamId" value={defaults.teamId} /> : null}
-        <Input name="title" required minLength={2} maxLength={200} placeholder="Add a task" aria-label={`Add a task to ${TASK_STATUS_LABELS[status]}`} className="h-8 min-w-0 flex-1" />
+        <Input name="title" required minLength={2} maxLength={200} placeholder="Add a task" aria-label={`Add a task to ${TASK_STATUS_LABELS[status]}`} className="h-8 min-w-36 flex-1" />
         {people.length ? (
-          <div className="w-28 shrink-0">
+          <div className="min-w-28 flex-[1_1_7rem]">
             <Select name="assigneeUserId" defaultValue="" aria-label="Assign to" className="h-8 text-[12px]">
               <option value="">Anyone</option>
               {people.map((p) => (

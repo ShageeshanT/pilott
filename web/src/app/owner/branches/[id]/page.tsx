@@ -6,7 +6,7 @@ import { addBranchAdmin, deleteBranch, removeBranchAdmin } from "@/actions/owner
 import { getDb } from "@/db/client";
 import { roleAssignments, users } from "@/db/schema";
 import { branchStats, getBranchById } from "@/data/branches";
-import { publicUserColumns } from "@/data/people";
+import { userColumnsWithEmail } from "@/data/people";
 import { ActionForm, FormError } from "@/components/ui/action-form";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +17,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Select } from "@/components/ui/input";
 import { PageHeader, StatCard } from "@/components/ui/page-header";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { amplifyAuthEnabled } from "@/lib/auth-mode";
 import { BRANCH_POSITIONS } from "@/lib/constants";
 import { fullName } from "@/lib/utils";
 import { requireOwner } from "@/lib/auth";
@@ -27,10 +28,11 @@ export default async function OwnerBranchPage(props: PageProps<"/owner/branches/
   const branch = await getBranchById(id);
   if (!branch) notFound();
   const db = await getDb();
+  const byLink = amplifyAuthEnabled();
   const [stats, admins] = await Promise.all([
     branchStats(branch.id),
     db
-      .select({ role: roleAssignments, user: publicUserColumns })
+      .select({ role: roleAssignments, user: userColumnsWithEmail })
       .from(roleAssignments)
       .innerJoin(users, eq(users.id, roleAssignments.userId))
       .where(and(eq(roleAssignments.scopeType, "branch"), eq(roleAssignments.scopeId, branch.id), eq(roleAssignments.role, "excom"))),
@@ -41,7 +43,7 @@ export default async function OwnerBranchPage(props: PageProps<"/owner/branches/
       <PageHeader
         eyebrow="Branch"
         title={branch.name}
-        description={[branch.university, branch.ieeeCode].filter(Boolean).join("·") || "No university or IEEE code set yet."}
+        description={[branch.university, branch.ieeeCode].filter(Boolean).join(" · ") || "No university or IEEE code set yet."}
         actions={
           <>
             <ButtonLink href={`/b/${branch.slug}/settings`} variant="outline">
@@ -70,7 +72,7 @@ export default async function OwnerBranchPage(props: PageProps<"/owner/branches/
                 <div key={role.id} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-hover">
                   <Avatar user={user} size="sm" />
                   <div className="min-w-0 flex-1">
-                    <Link href={`/u/${user.handle ?? user.id}`} className="block truncate text-sm font-semibold hover:text-primary-text">
+                    <Link href={`/u/${user.handle ?? user.id}`} className="block truncate py-1 text-sm font-semibold hover:text-primary-text touch:py-2.5">
                       {fullName(user)}
                     </Link>
                     <div className="truncate text-xs text-ink-muted">{user.email}</div>
@@ -88,7 +90,7 @@ export default async function OwnerBranchPage(props: PageProps<"/owner/branches/
         </Card>
 
         <Card className="lg:col-span-2">
-          <CardHeader title="Add to the SB ExCom" description="An existing account by email, or a new one with a temporary password." />
+          <CardHeader title="Add to the SB ExCom" description={byLink ? "An existing account by email, or a new one: we email them a link to choose a password." : "An existing account by email, or a new one with a temporary password."} />
           <ActionForm action={addBranchAdmin} resetOnSuccess>
             <input type="hidden" name="branchId" value={branch.id} />
             <CardContent className="space-y-4 pt-0">
@@ -104,9 +106,11 @@ export default async function OwnerBranchPage(props: PageProps<"/owner/branches/
                   <Input />
                 </Field>
               </div>
-              <Field name="adminPassword" label="Temporary password" hint="Only for new accounts.">
-                <Input type="text" autoComplete="off" />
-              </Field>
+              {byLink ? null : (
+                <Field name="adminPassword" label="Temporary password" hint="Only for new accounts.">
+                  <Input type="text" autoComplete="off" />
+                </Field>
+              )}
               <Field name="positionTitle" label="Position" optional>
                 <Select defaultValue="">
                   <option value="">No title</option>

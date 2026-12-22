@@ -6,9 +6,14 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { events, taskPriorityEnum, tasks, taskStatusEnum, teams } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
-import { fail, fromZod, str, succeed, type ActionState } from "@/lib/action-state";
+import { fail, fromZod, idOf, SIGNED_OUT, str, succeed, type ActionState } from "@/lib/action-state";
 import { TASK_STATUS_LABELS } from "@/lib/constants";
+import { keepOthers, mergeNote, taskValues } from "@/lib/form-values";
+import { inBranch } from "@/lib/membership";
+import { notify } from "@/lib/notify";
 import { canContribute, canEditTask, canManageBranch } from "@/lib/permissions";
+import { parseSriLanka } from "@/lib/time";
+import { formatDay } from "@/lib/utils";
 
 const taskSchema = z.object({
   title: z.string().min(2, "Give the task a title").max(200),
@@ -16,7 +21,7 @@ const taskSchema = z.object({
   eventId: z.string().uuid().optional().or(z.literal("")),
   teamId: z.string().uuid().optional().or(z.literal("")),
   assigneeUserId: z.string().uuid().optional().or(z.literal("")),
-  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date").optional().or(z.literal("")),
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date").refine((v) => !!parseSriLanka(v), "Not a real date").optional().or(z.literal("")),
   priority: z.enum(taskPriorityEnum.enumValues),
   status: z.enum(taskStatusEnum.enumValues).optional(),
 });
@@ -25,16 +30,20 @@ function readTask(fd: FormData) {
   return taskSchema.safeParse({
     title: str(fd, "title"),
     description: str(fd, "description"),
-    eventId: str(fd, "eventId"),
-    teamId: str(fd, "teamId"),
-    assigneeUserId: str(fd, "assigneeUserId"),
+    eventId: idOf(fd, "eventId"),
+    teamId: idOf(fd, "teamId"),
+    assigneeUserId: idOf(fd, "assigneeUserId"),
     dueDate: str(fd, "dueDate"),
     priority: str(fd, "priority") || "medium",
     status: str(fd, "status") || undefined,
   });
 }
 
-async function validateLinks(branchId: string, eventId: string | null, teamId: string | null) {
+function taskNote(branchId: string, title: string, dueDate: string | null) {
+  return { branchId, kind: "task" as const, title: `New task: ${title}`, body: dueDate ? `Due ${formatDay(dueDate, "d MMM")}` : null, path: "/board?mine=1" };
+}
+
+async function validateLinks(branchId: string, eventId: string | null, teamId: string | null, assigneeId: string | null) {
   const db = await getDb();
   if (eventId) {
     const [ev] = await db.select({ id: events.id }).from(events).where(and(eq(events.id, eventId), eq(events.branchId, branchId))).limit(1);
@@ -44,20 +53,21 @@ async function validateLinks(branchId: string, eventId: string | null, teamId: s
     const [t] = await db.select({ id: teams.id }).from(teams).where(and(eq(teams.id, teamId), eq(teams.branchId, branchId))).limit(1);
     if (!t) return "Team not found.";
   }
+  if (assigneeId && !(await inBranch(db, assigneeId, branchId))) return "That person is not part of this branch.";
   return null;
 }
 
 export async function createTask(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const me = await getCurrentUser();
-  if (!me) return fail("Sign in first.");
-  const branchId = str(fd, "branchId");
+  if (!me) return fail(SIGNED_OUT);
+  const branchId = idOf(fd, "branchId");
   if (!canContribute(me, branchId) && !canManageBranch(me, branchId)) return fail("Join a team first to add tasks.");
   const parsed = readTask(fd);
   if (!parsed.success) return fromZod(parsed.error);
   const t = parsed.data;
   const eventId = t.eventId || null;
   const teamId = t.teamId || null;
-  const linkError = await validateLinks(branchId, eventId, teamId);
+  const linkError = await validateLinks(branchId, eventId, teamId, t.assigneeUserId || null);
   if (linkError) return fail(linkError);
 
   const db = await getDb();
@@ -76,14 +86,15 @@ export async function createTask(_prev: ActionState, fd: FormData): Promise<Acti
       createdById: me.id,
     })
     .returning({ id: tasks.id });
+  await notify(db, [t.assigneeUserId], taskNote(branchId, t.title, t.dueDate || null), me.id);
   revalidatePath("/", "layout");
   return succeed("Task added.", { taskId: task.id });
 }
 
 export async function updateTask(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const me = await getCurrentUser();
-  if (!me) return fail("Sign in first.");
-  const taskId = str(fd, "taskId");
+  if (!me) return fail(SIGNED_OUT);
+  const taskId = idOf(fd, "taskId");
   const db = await getDb();
   const [row] = await db
     .select({ task: tasks, eventLeadId: events.leadUserId })
@@ -93,12 +104,13 @@ export async function updateTask(_prev: ActionState, fd: FormData): Promise<Acti
     .limit(1);
   if (!row) return fail("Task not found.");
   if (!canEditTask(me, row.task, row.eventLeadId)) return fail("Not allowed.");
+  const merged = keepOthers(fd, taskValues(row.task));
   const parsed = readTask(fd);
   if (!parsed.success) return fromZod(parsed.error);
   const t = parsed.data;
   const eventId = t.eventId || null;
   const teamId = t.teamId || null;
-  const linkError = await validateLinks(row.task.branchId, eventId, teamId);
+  const linkError = await validateLinks(row.task.branchId, eventId, teamId, t.assigneeUserId && t.assigneeUserId !== row.task.assigneeUserId ? t.assigneeUserId : null);
   if (linkError) return fail(linkError);
   const status = t.status ?? row.task.status;
   await db
@@ -116,14 +128,15 @@ export async function updateTask(_prev: ActionState, fd: FormData): Promise<Acti
       updatedAt: new Date(),
     })
     .where(eq(tasks.id, taskId));
+  if (t.assigneeUserId && t.assigneeUserId !== row.task.assigneeUserId) await notify(db, [t.assigneeUserId], taskNote(row.task.branchId, t.title, t.dueDate || null), me.id);
   revalidatePath("/", "layout");
-  return succeed("Task updated.");
+  return succeed(["Task updated.", mergeNote(merged, { status: "column", dueDate: "due date", assigneeUserId: "person", eventId: "event", teamId: "team", description: "details" })].filter(Boolean).join(" "));
 }
 
 export async function moveTask(fd: FormData): Promise<ActionState> {
   const me = await getCurrentUser();
-  if (!me) return fail("Sign in first.");
-  const taskId = str(fd, "taskId");
+  if (!me) return fail(SIGNED_OUT);
+  const taskId = idOf(fd, "taskId");
   const status = str(fd, "status");
   if (!(taskStatusEnum.enumValues as string[]).includes(status)) return fail("Unknown status.");
   const next = status as (typeof taskStatusEnum.enumValues)[number];
@@ -146,8 +159,8 @@ export async function moveTask(fd: FormData): Promise<ActionState> {
 
 export async function deleteTask(fd: FormData): Promise<ActionState> {
   const me = await getCurrentUser();
-  if (!me) return fail("Sign in first.");
-  const taskId = str(fd, "taskId");
+  if (!me) return fail(SIGNED_OUT);
+  const taskId = idOf(fd, "taskId");
   const db = await getDb();
   const [row] = await db
     .select({ task: tasks, eventLeadId: events.leadUserId })

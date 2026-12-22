@@ -5,13 +5,15 @@ import { Trash2 } from "lucide-react";
 import { createTask, deleteTask, updateTask } from "@/actions/tasks";
 import type { Task } from "@/db/schema";
 import { ActionForm, FormError } from "@/components/ui/action-form";
+import { AsOpened } from "@/components/ui/as-opened";
 import { Button } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/ui/confirm-button";
-import { Dialog, DialogContent, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogOpener, type Opener } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { TASK_PRIORITY_LABELS, TASK_STATUS_LABELS, TASK_STATUS_ORDER } from "@/lib/constants";
+import { taskValues } from "@/lib/form-values";
 import { fullName } from "@/lib/utils";
 
 export type TaskOptions = {
@@ -20,11 +22,20 @@ export type TaskOptions = {
   people: { id: string; firstName: string; lastName: string }[];
 };
 
+/**
+ * The value a list no longer offers: an event that has been reported, someone who left the branch. Without
+ * it the box would show "None", and saving anything else would quietly take the task off that event.
+ */
+function StillSet({ id, offered, name }: { id?: string | null; offered: { id: string }[]; name: string }) {
+  return id && !offered.some((o) => o.id === id) ? <option value={id}>{name}</option> : null;
+}
+
 export function TaskDialog({
   branchId,
   options,
   defaults,
   task,
+  names,
   trigger,
   canDelete,
 }: {
@@ -32,18 +43,21 @@ export function TaskDialog({
   options: TaskOptions;
   defaults?: { eventId?: string | null; teamId?: string | null; assigneeUserId?: string | null; status?: Task["status"] };
   task?: Task;
-  trigger: React.ReactNode;
+  /** What the task is set to now, for a value its list no longer has. */
+  names?: { event?: string | null; team?: string | null; person?: string | null };
+  trigger: Opener;
   canDelete?: boolean;
 }) {
   const [open, setOpen] = React.useState(false);
   const t = task;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogOpener {...trigger} />
       <DialogContent title={t ? "Edit task" : "New task"} description={t ? undefined : "Keep it small enough to finish in a sitting."} size="lg">
         <ActionForm key={String(open)} action={t ? updateTask : createTask} className="space-y-4" onSuccess={() => setOpen(false)}>
           <input type="hidden" name="branchId" value={branchId} />
           {t ? <input type="hidden" name="taskId" value={t.id} /> : null}
+          {t ? <AsOpened values={taskValues(t)} /> : null}
           <FormError />
           <Field name="title" label="What needs to happen?">
             <Input defaultValue={t?.title ?? ""} required autoFocus placeholder="Book the bus, print certificates, email the speaker…" />
@@ -78,6 +92,7 @@ export function TaskDialog({
             <Field name="assigneeUserId" label="Who" optional>
               <Select defaultValue={t?.assigneeUserId ?? defaults?.assigneeUserId ?? ""}>
                 <option value="">Unassigned</option>
+                <StillSet id={t?.assigneeUserId} offered={options.people} name={`${names?.person ?? "Someone"} (left the branch)`} />
                 {options.people.map((p) => (
                   <option key={p.id} value={p.id}>
                     {fullName(p)}
@@ -88,6 +103,7 @@ export function TaskDialog({
             <Field name="eventId" label="Event" optional>
               <Select defaultValue={t?.eventId ?? defaults?.eventId ?? ""}>
                 <option value="">None</option>
+                <StillSet id={t?.eventId} offered={options.events} name={names?.event ?? "The event it is on"} />
                 {options.events.map((e) => (
                   <option key={e.id} value={e.id}>
                     {e.title}
@@ -98,6 +114,7 @@ export function TaskDialog({
             <Field name="teamId" label="Team" optional>
               <Select defaultValue={t?.teamId ?? defaults?.teamId ?? ""}>
                 <option value="">None</option>
+                <StillSet id={t?.teamId} offered={options.teams} name={names?.team ?? "The team it is on"} />
                 {options.teams.map((tm) => (
                   <option key={tm.id} value={tm.id}>
                     {tm.name}

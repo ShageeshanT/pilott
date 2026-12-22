@@ -2,7 +2,9 @@
 import Link from "next/link";
 import { Layers } from "lucide-react";
 import { saveBranchChapters } from "@/actions/chapters";
-import { listBranchChapters, listCatalog } from "@/data/chapters";
+import { chapterNumbers } from "@/data/chapter-overview";
+import { listBranchChapters, listCatalog, listChapterOfficers } from "@/data/chapters";
+import { ChapterMark } from "@/components/ui/chapter-logo";
 import { ActionForm, FormError } from "@/components/ui/action-form";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/input";
@@ -11,40 +13,46 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { getBranchContext } from "@/lib/branch-context";
 import { chapterLogo } from "@/lib/chapter-logos";
 import { chapterDisplayName } from "@/db/seed/catalog";
-import { cn, pluralize } from "@/lib/utils";
+import { cn, fullName, pluralize } from "@/lib/utils";
+import { currentYear } from "@/lib/year";
 
 export default async function ChaptersPage({ params }: PageProps<"/b/[slug]/chapters">) {
   const { slug } = await params;
   const ctx = await getBranchContext(slug);
   const { branch, base } = ctx;
-  const [chapters, catalog] = await Promise.all([listBranchChapters(branch.id), ctx.isAdmin ? listCatalog() : Promise.resolve([])]);
+  const year = currentYear(branch.yearStartMonth);
+  const [chapters, officers, catalog] = await Promise.all([listBranchChapters(branch.id), listChapterOfficers(branch.id), ctx.isAdmin ? listCatalog() : []]);
+  const numbers = await chapterNumbers(
+    branch.id,
+    chapters.map((c) => ({ id: c.chapter.id, society: c.catalog.name })),
+    year,
+  );
+  const holding = (chapterId: string, seat: string) => officers.filter((o) => o.role.scopeId === chapterId && o.role.positionTitle === seat).map((o) => fullName(o.user));
   const active = new Set(chapters.map((c) => c.catalog.id));
   const common = catalog.filter((c) => c.commonInLk);
   const others = catalog.filter((c) => !c.commonInLk);
 
   return (
     <>
-      <PageHeader title="Chapters" />
+      <PageHeader title="Chapters" description={chapters.length ? `Events and verified hours are for ${year.label}. A joint event counts for each chapter.` : undefined} />
 
       {chapters.length ? (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {chapters.map((c) => {
             const logo = chapterLogo(c.catalog.code);
-            const counts = [
-              c.officerCount ? pluralize(c.officerCount, "ExCom seat") : null,
-              c.teamCount ? pluralize(c.teamCount, "team") : null,
-              c.eventCount ? pluralize(c.eventCount, "event") : null,
-            ].filter(Boolean);
+            const n = numbers.get(c.chapter.id)!;
+            const chair = holding(c.chapter.id, "Chair");
+            const secretary = holding(c.chapter.id, "Secretary");
             return (
               <Link
                 key={c.chapter.id}
                 href={`${base}/chapters/${c.chapter.slug}`}
                 title={c.catalog.name}
-                className="card-hover flex flex-col justify-between gap-3 card bg-surface p-3"
+                className="card-hover flex min-w-0 flex-col gap-3 card bg-surface p-3"
               >
                 <div className={cn("flex h-[4.5rem] items-center rounded-2xl px-4", logo ? "bg-plate" : "bg-raised/60")}>
                   {logo ? (
-                    <img src={logo.src} alt={logo.alt} className="max-h-12 max-w-full object-contain object-left" loading="lazy" />
+                    <img src={logo.full.src} width={logo.full.width} height={logo.full.height} alt={logo.alt} className="h-auto max-h-12 w-auto max-w-full object-contain object-left" loading="lazy" />
                   ) : (
                     <span className="flex items-center gap-2.5">
                       <span className="flex h-9 min-w-9 items-center justify-center rounded-2xl bg-primary-soft px-2 text-[12px] font-medium text-primary-text">{c.catalog.code}</span>
@@ -52,7 +60,33 @@ export default async function ChaptersPage({ params }: PageProps<"/b/[slug]/chap
                     </span>
                   )}
                 </div>
-                <p className="px-1 text-[12px] text-ink-muted">{counts.length ? counts.join("·") : "Nothing yet"}</p>
+                <div className="space-y-0.5 px-1 text-[13px]">
+                  <p className={cn("truncate", chair.length ? "font-semibold" : "text-ink-muted")} title={chair.join(", ") || undefined}>
+                    {chair.length ? (
+                      <>
+                        {chair.join(", ")} <span className="font-normal text-ink-muted">· Chair</span>
+                      </>
+                    ) : (
+                      "No Chair yet"
+                    )}
+                  </p>
+                  {secretary.length ? (
+                    <p className="truncate text-ink-secondary" title={secretary.join(", ")}>
+                      {secretary.join(", ")} <span className="text-ink-muted">· Secretary</span>
+                    </p>
+                  ) : null}
+                </div>
+                <dl className="mt-auto flex gap-5 border-t border-line px-1 pt-3">
+                  {n.members === null ? null : <Figure value={n.members} label={n.members === 1 ? "member" : "members"} />}
+                  <Figure value={n.events} label={n.events === 1 ? "event" : "events"} />
+                  <Figure value={n.hours} label={n.hours === 1 ? "hour" : "hours"} />
+                </dl>
+                {n.finished ? (
+                  <p className="px-1 text-[12.5px] text-ink-secondary">
+                    vTools: {n.onVtools} of {pluralize(n.finished, "finished event")} reported
+                    {n.finished > n.onVtools ? <span className="text-warning-dark">, {n.finished - n.onVtools} to go</span> : null}
+                  </p>
+                ) : null}
               </Link>
             );
           })}
@@ -79,7 +113,7 @@ export default async function ChaptersPage({ params }: PageProps<"/b/[slug]/chap
                 </div>
               </fieldset>
               <details className="group">
-                <summary className="cursor-pointer select-none text-[13px] font-semibold text-primary-text">Other IEEE societies and councils ({others.length})</summary>
+                <summary className="min-h-7 cursor-pointer select-none py-1 text-[13px] font-semibold text-primary-text touch:min-h-10 touch:py-2.5">Other IEEE societies and councils ({others.length})</summary>
                 <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                   {others.map((c) => (
                     <CatalogRow key={c.id} entry={c} checked={active.has(c.id)} university={branch.university} />
@@ -94,6 +128,15 @@ export default async function ChaptersPage({ params }: PageProps<"/b/[slug]/chap
         </Card>
       ) : null}
     </>
+  );
+}
+
+function Figure({ value, label }: { value: number; label: string }) {
+  return (
+    <div className="flex flex-col-reverse">
+      <dt className="text-[12px] text-ink-muted">{label}</dt>
+      <dd className="text-[18px] font-semibold leading-tight tabular-nums">{value}</dd>
+    </div>
   );
 }
 
@@ -117,6 +160,11 @@ function CatalogRow({
           {entry.description ?? chapterDisplayName(entry, university)}
         </span>
       </span>
+      {chapterLogo(entry.code) ? (
+        <span className="ml-auto self-center">
+          <ChapterMark name={entry.code} />
+        </span>
+      ) : null}
     </label>
   );
 }

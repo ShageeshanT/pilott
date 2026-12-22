@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { Camera, Loader2 } from "lucide-react";
 import { removeAvatar, uploadAvatar } from "@/actions/profile";
 import { Avatar, type AvatarUser } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { safely } from "@/lib/safely";
 import { cn } from "@/lib/utils";
 
 const SIZE = 320;
@@ -65,7 +67,7 @@ export function AvatarUpload({ user, size = "2xl", className }: { user: AvatarUs
     start(async () => {
       const fd = new FormData();
       fd.set("avatar", new File([blob], blob.type === "image/webp" ? "avatar.webp" : "avatar.jpg", { type: blob.type }));
-      const res = await uploadAvatar(fd);
+      const res = await safely(() => uploadAvatar(fd));
       if (res?.ok) {
         toast.success(res.message ?? "Photo updated.");
         router.refresh();
@@ -78,7 +80,7 @@ export function AvatarUpload({ user, size = "2xl", className }: { user: AvatarUs
 
   function onRemove() {
     start(async () => {
-      const res = await removeAvatar();
+      const res = await safely(() => removeAvatar());
       if (res?.ok) {
         setPreview(null);
         toast.success(res.message ?? "Photo removed.");
@@ -109,15 +111,16 @@ export function AvatarUpload({ user, size = "2xl", className }: { user: AvatarUs
           <Camera className="size-3.5" />
         </span>
       </button>
-      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/*" className="sr-only" onChange={onPick} tabIndex={-1} />
-      <div className="flex items-center gap-3 text-[12px] font-medium">
-        <button type="button" onClick={() => input.current?.click()} disabled={pending} className="text-primary-text underline-offset-4 hover:underline">
+      {/* The two buttons open this. Hidden, so a screen reader does not also find an unnamed "Choose file". */}
+      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/*" hidden onChange={onPick} />
+      <div className="flex items-center gap-1">
+        <Button variant="ghost" size="xs" onClick={() => input.current?.click()} disabled={pending} className="text-primary-text">
           {shown.avatarUrl ? "Change photo" : "Add a photo"}
-        </button>
+        </Button>
         {shown.avatarUrl && !pending ? (
-          <button type="button" onClick={onRemove} className="text-ink-muted transition-colors hover:text-danger-dark">
+          <Button variant="ghost" size="xs" onClick={onRemove} aria-label="Remove photo">
             Remove
-          </button>
+          </Button>
         ) : null}
       </div>
     </div>

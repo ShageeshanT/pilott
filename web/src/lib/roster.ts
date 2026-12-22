@@ -196,15 +196,19 @@ export async function linkAccounts(dbArg?: Db) {
   return done.size;
 }
 
-/** Right after someone confirms their email: find them in the roster by that email. */
-export async function linkByConfirmedEmail(db: Db, user: { id: string; email: string }) {
-  const rows = await db
+/** The roster rows under an address, paid ones first. Only for addresses their owner has proven. */
+export async function findByEmail(db: Db, email: string) {
+  return db
     .select()
     .from(ieeeMembers)
-    .where(sql`lower(${ieeeMembers.email}) = ${user.email.toLowerCase()}`)
+    .where(sql`lower(${ieeeMembers.email}) = ${email.toLowerCase()}`)
     .orderBy(sql`(${ieeeMembers.status} = 'active') desc`)
     .limit(5);
-  for (const m of rows) {
+}
+
+/** Right after someone confirms their email: find them in the roster by that email. */
+export async function linkByConfirmedEmail(db: Db, user: { id: string; email: string }) {
+  for (const m of await findByEmail(db, user.email)) {
     const [holder] = await db.select({ id: users.id }).from(users).where(eq(users.ieeeMemberId, m.id)).limit(1);
     if (holder && holder.id !== user.id) continue;
     await applyRosterToUser(db, user.id, m);

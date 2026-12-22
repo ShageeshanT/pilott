@@ -42,12 +42,18 @@ export default async function VerifyEmailPage(props: PageProps<"/verify-email">)
 
       <VerifyForm serverNow={status.now} resendAt={status.resendAt} cooldownSeconds={RESEND_COOLDOWN_SECONDS} notice={notice} />
 
-      <form action={startOver} className="mt-6 text-center text-[13px] text-ink-secondary">
-        Wrong email?{" "}
-        <button type="submit" className="font-semibold text-primary-text hover:underline">
-          Start over
-        </button>
-      </form>
+      <StartOver />
     </div>
+  );
+}
+
+function StartOver() {
+  return (
+    <form action={startOver} className="mt-6 text-center text-[13px] text-ink-secondary">
+      Wrong email?{" "}
+      <button type="submit" className="font-semibold text-primary-text hover:underline touch:min-h-11 touch:px-1">
+        Start over
+      </button>
+    </form>
   );
 }

@@ -7,7 +7,10 @@ import { getDb } from "@/db/client";
 import { chapterCatalog, chapters, roleAssignments, studentBranches } from "@/db/schema";
 import { chapterDisplayName } from "@/db/seed/catalog";
 import { getCurrentUser } from "@/lib/auth";
-import { fail, fromZod, str, strList, succeed, type ActionState } from "@/lib/action-state";
+import { fail, fromZod, idOf, SIGNED_OUT, str, strList, succeed, type ActionState } from "@/lib/action-state";
+import { chapterValues, keepOthers, mergeNote } from "@/lib/form-values";
+import { isUuid } from "@/lib/ids";
+import { keepPastPosition } from "@/lib/membership";
 import { canManageBranch, canManageChapter } from "@/lib/permissions";
 import { slugify } from "@/lib/utils";
 import { logActivity } from "@/lib/activity";
@@ -15,10 +18,10 @@ import { logActivity } from "@/lib/activity";
 /** Owner/admin ticks which chapters the branch has. Unticked chapters are removed with their officer roles. */
 export async function saveBranchChapters(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const me = await getCurrentUser();
-  if (!me) return fail("Sign in first.");
-  const branchId = str(fd, "branchId");
+  if (!me) return fail(SIGNED_OUT);
+  const branchId = idOf(fd, "branchId");
   if (!canManageBranch(me, branchId)) return fail("Only branch admins can change chapters.");
-  const wanted = new Set(strList(fd, "catalogId"));
+  const wanted = new Set(strList(fd, "catalogId").filter(isUuid));
 
   const db = await getDb();
   const [branch] = await db.select().from(studentBranches).where(eq(studentBranches.id, branchId)).limit(1);
@@ -31,7 +34,7 @@ export async function saveBranchChapters(_prev: ActionState, fd: FormData): Prom
 
   if (toAdd.length) {
     const entries = await db.select().from(chapterCatalog).where(inArray(chapterCatalog.id, toAdd));
-    await db.insert(chapters).values(
+    if (entries.length) await db.insert(chapters).values(
       entries.map((e) => ({
         branchId,
         catalogId: e.id,
@@ -42,6 +45,8 @@ export async function saveBranchChapters(_prev: ActionState, fd: FormData): Prom
   }
   if (toRemove.length) {
     const ids = toRemove.map((c) => c.id);
+    const seats = await db.select().from(roleAssignments).where(and(eq(roleAssignments.scopeType, "chapter"), inArray(roleAssignments.scopeId, ids)));
+    for (const seat of seats) await keepPastPosition(db, seat);
     await db.delete(roleAssignments).where(and(eq(roleAssignments.scopeType, "chapter"), inArray(roleAssignments.scopeId, ids)));
     await db.delete(chapters).where(inArray(chapters.id, ids));
   }
@@ -62,12 +67,13 @@ const chapterSchema = z.object({
 
 export async function updateChapter(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const me = await getCurrentUser();
-  if (!me) return fail("Sign in first.");
-  const chapterId = str(fd, "chapterId");
+  if (!me) return fail(SIGNED_OUT);
+  const chapterId = idOf(fd, "chapterId");
   const db = await getDb();
   const [ch] = await db.select().from(chapters).where(eq(chapters.id, chapterId)).limit(1);
   if (!ch) return fail("Chapter not found.");
   if (!canManageChapter(me, ch.branchId, ch.id)) return fail("Not allowed.");
+  const merged = keepOthers(fd, chapterValues(ch));
   const parsed = chapterSchema.safeParse({ name: str(fd, "name"), description: str(fd, "description") });
   if (!parsed.success) return fromZod(parsed.error);
   await db
@@ -75,5 +81,5 @@ export async function updateChapter(_prev: ActionState, fd: FormData): Promise<A
     .set({ name: parsed.data.name, description: parsed.data.description || null, updatedAt: new Date() })
     .where(eq(chapters.id, chapterId));
   revalidatePath("/", "layout");
-  return succeed("Chapter updated.");
+  return succeed(["Chapter updated.", mergeNote(merged, {})].filter(Boolean).join(" "));
 }

@@ -1,11 +1,12 @@
 import { cache } from "react";
-import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import {
   awards,
   chapters,
   events,
   eventVolunteers,
+  pastPositions,
   roleAssignments,
   serviceLetterRequests,
   teams,
@@ -18,9 +19,11 @@ import {
 } from "@/db/schema";
 import type { CurrentUser } from "@/lib/auth";
 import { DONE_EVENT_STATUSES, OPEN_EVENT_STATUSES } from "@/lib/constants";
+import { isUuid } from "@/lib/ids";
 import { canManageBranch, canManageEvent } from "@/lib/permissions";
+import { dayKey } from "@/lib/time";
 import { chapterIds, chapterNames, ocSize } from "./events";
-import { publicUserColumns } from "./people";
+import { publicUserColumns, userColumnsWithEmail } from "./people";
 
 /**
  * A volunteer's record is not stored in one place. It is read from the seats the person already
@@ -38,6 +41,11 @@ const engagementEventColumns = {
   endsAt: events.endsAt,
   venue: events.venue,
   isOnline: events.isOnline,
+  rolesNeeded: events.rolesNeeded,
+  joinBy: events.joinBy,
+  estimatedHours: events.estimatedHours,
+  albumUrl: events.albumUrl,
+  closedAt: events.closedAt,
 };
 export type EngagementEvent = Pick<Event, keyof typeof engagementEventColumns>;
 
@@ -78,7 +86,15 @@ export type Engagement = {
 };
 
 /** A seat that runs all year rather than for one event: SB ExCom, a chapter ExCom, a standing team. */
-export type StandingSeat = { id: string; title: string; where: string; kind: "branch" | "chapter" | "team"; termStart: string | null; termEnd: string | null };
+export type StandingSeat = {
+  id: string;
+  title: string;
+  where: string;
+  kind: "branch" | "chapter" | "team";
+  /** The start of the term, or the day they got the seat. The same date a past position keeps. */
+  since: string;
+  termEnd: string | null;
+};
 
 function byStart(dir: 1 | -1) {
   return (a: Engagement, b: Engagement) => {
@@ -137,7 +153,7 @@ export const getVolunteerRecord = cache(async (userId: string, branchId?: string
   const standing: StandingSeat[] = [];
   for (const r of roles) {
     if (!r.scopeId) continue;
-    const term = { termStart: r.termStart, termEnd: r.termEnd };
+    const term = { since: r.termStart ?? dayKey(r.createdAt), termEnd: r.termEnd };
     if (r.scopeType === "event") {
       put(r.scopeId, r.positionTitle ?? "Committee member", r.positionTitle === "Chair" ? 5 : 4);
     } else if (r.scopeType === "team") {
@@ -182,8 +198,8 @@ export const getVolunteerRecord = cache(async (userId: string, branchId?: string
     active,
     /** Events that are over, most recent first. */
     past,
-    /** Past events still waiting for this person's feedback. */
-    feedbackDue: past.filter((e) => !e.feedback),
+    /** Past events still waiting for this person's feedback. A closed event no longer takes any. */
+    feedbackDue: past.filter((e) => !e.feedback && !e.event.closedAt),
     awards: awardRows as Award[],
     insights: {
       totalHours: verified.reduce((sum, e) => sum + (e.feedback?.hours ?? 0), 0),
@@ -197,6 +213,16 @@ export const getVolunteerRecord = cache(async (userId: string, branchId?: string
 });
 
 export type VolunteerRecord = Awaited<ReturnType<typeof getVolunteerRecord>>;
+
+/** Seats this person held before and gave up, most recent first. Kept when a term ends or a title changes. */
+export const listPastPositions = cache(async (userId: string, branchId?: string | null) => {
+  const db = await getDb();
+  return db
+    .select()
+    .from(pastPositions)
+    .where(and(eq(pastPositions.userId, userId), ...(branchId ? [eq(pastPositions.branchId, branchId)] : [])))
+    .orderBy(desc(pastPositions.endedOn), desc(pastPositions.createdAt));
+});
 
 /** The seat a person holds on one event, from any source, or null when they are not on it. */
 export async function findSeat(eventId: string, userId: string): Promise<{ role: string; source: "committee" | "team" | "registry" } | null> {
@@ -296,7 +322,8 @@ export async function getFeedbackToVerify(branchId: string, user: CurrentUser) {
     .from(volunteerFeedback)
     .innerJoin(events, eq(events.id, volunteerFeedback.eventId))
     .innerJoin(users, eq(users.id, volunteerFeedback.userId))
-    .where(and(eq(volunteerFeedback.branchId, branchId), eq(volunteerFeedback.status, "submitted")))
+    // A closed event is final: nobody can verify anything on it any more.
+    .where(and(eq(volunteerFeedback.branchId, branchId), eq(volunteerFeedback.status, "submitted"), isNull(events.closedAt)))
     .orderBy(asc(volunteerFeedback.submittedAt));
   return rows.filter((r) => r.feedback.userId !== user.id && canManageEvent(user, { ...r.event, chapterIds: r.chapterIds }));
 }
@@ -306,17 +333,18 @@ export const volunteerNavCounts = cache(async (branchId: string, user: CurrentUs
   const db = await getDb();
   // The branch account has no personal volunteering record. Skip rebuilding it on every page.
   if (user.isOwner) {
-    const [[letters], requests] = await Promise.all([
+    const [[letters], requests, toVerify] = await Promise.all([
       db
         .select({ n: count() })
         .from(serviceLetterRequests)
         .where(and(eq(serviceLetterRequests.branchId, branchId), inArray(serviceLetterRequests.status, ["pending", "in_progress"]))),
       getJoinRequests(branchId, user),
+      getFeedbackToVerify(branchId, user),
     ]);
-    return { feedbackDue: 0, registry: requests.length, letters: letters?.n ?? 0 };
+    return { feedbackDue: 0, registry: requests.length, letters: letters?.n ?? 0, hours: toVerify.length };
   }
   const canRunEvents = user.roles.some((r) => r.branchId === branchId && (r.role === "excom" || r.role === "owner")) || user.isOwner;
-  const [record, [invites], requests, [letters]] = await Promise.all([
+  const [record, [invites], requests, toVerify, [letters]] = await Promise.all([
     getVolunteerRecord(user.id, branchId),
     db
       .select({ n: count() })
@@ -324,6 +352,7 @@ export const volunteerNavCounts = cache(async (branchId: string, user: CurrentUs
       .innerJoin(events, eq(events.id, eventVolunteers.eventId))
       .where(and(eq(eventVolunteers.userId, user.id), eq(eventVolunteers.branchId, branchId), eq(eventVolunteers.status, "invited"), inArray(events.status, OPEN_EVENT_STATUSES))),
     canRunEvents ? getJoinRequests(branchId, user) : [],
+    canRunEvents ? getFeedbackToVerify(branchId, user) : [],
     canManageBranch(user, branchId)
       ? db
           .select({ n: count() })
@@ -331,7 +360,7 @@ export const volunteerNavCounts = cache(async (branchId: string, user: CurrentUs
           .where(and(eq(serviceLetterRequests.branchId, branchId), inArray(serviceLetterRequests.status, ["pending", "in_progress"])))
       : [{ n: 0 }],
   ]);
-  return { feedbackDue: record.feedbackDue.length, registry: (invites?.n ?? 0) + requests.length, letters: letters?.n ?? 0 };
+  return { feedbackDue: record.feedbackDue.length, registry: (invites?.n ?? 0) + requests.length, letters: letters?.n ?? 0, hours: toVerify.length };
 });
 
 /** The registry seats on one event (invited, asked, registered), oldest first. */
@@ -368,14 +397,32 @@ export async function getMyFeedback(eventId: string, userId: string): Promise<Pu
 
 export type AppreciationLetter = {
   id: string;
+  /** The events it covers, in the order they took place. An event deleted since is left out. */
+  events: LetterEvent[];
   eventId: string | null;
   status: ServiceLetterStatus;
   eventIds: string[];
   adminNote: string | null;
   note: string | null;
+  purpose: string | null;
   createdAt: Date;
   eventTitle: string | null;
 };
+
+function coveredIds(l: { eventId: string | null; eventIds: string[] }) {
+  return l.eventId ? [l.eventId] : l.eventIds;
+}
+
+export type LetterEvent = { id: string; title: string; startsAt: Date | null };
+
+/** Titles and dates of the events named on a set of letters. */
+async function letterEvents(ids: string[]): Promise<(on: string[]) => LetterEvent[]> {
+  const wanted = [...new Set(ids)].filter(isUuid);
+  if (!wanted.length) return () => [];
+  const db = await getDb();
+  const rows = await db.select({ id: events.id, title: events.title, startsAt: events.startsAt }).from(events).where(inArray(events.id, wanted)).orderBy(sql`${events.startsAt} asc nulls last`);
+  return (on: string[]): LetterEvent[] => rows.filter((e) => on.includes(e.id));
+}
 
 /** The letter that already covers this event: the per-event request, or an older yearly one that listed it. */
 export function letterCovering<T extends { eventId: string | null; eventIds: string[] }>(letters: T[], eventId: string) {
@@ -393,6 +440,7 @@ export async function listMyLetters(branchId: string, userId: string): Promise<A
       eventIds: serviceLetterRequests.eventIds,
       adminNote: serviceLetterRequests.adminNote,
       note: serviceLetterRequests.note,
+      purpose: serviceLetterRequests.purpose,
       createdAt: serviceLetterRequests.createdAt,
       eventTitle: events.title,
     })
@@ -400,13 +448,10 @@ export async function listMyLetters(branchId: string, userId: string): Promise<A
     .leftJoin(events, eq(events.id, serviceLetterRequests.eventId))
     .where(and(eq(serviceLetterRequests.branchId, branchId), eq(serviceLetterRequests.userId, userId)))
     .orderBy(desc(serviceLetterRequests.createdAt));
-  const missing = [...new Set(rows.filter((r) => !r.eventTitle).flatMap((r) => r.eventIds))];
-  const names = missing.length ? await db.select({ id: events.id, title: events.title }).from(events).where(inArray(events.id, missing)) : [];
-  const titleOf = new Map(names.map((n) => [n.id, n.title]));
+  const covered = await letterEvents(rows.flatMap((r) => coveredIds(r)));
   return rows.map((r) => {
-    if (r.eventTitle) return r;
-    if (r.eventIds.length === 1) return { ...r, eventTitle: titleOf.get(r.eventIds[0]) ?? null };
-    return r;
+    const on = covered(coveredIds(r));
+    return { ...r, events: on, eventTitle: r.eventTitle ?? (on.length === 1 ? on[0].title : null) };
   });
 }
 
@@ -419,27 +464,33 @@ export async function openLetterCount(branchId: string) {
   return row?.n ?? 0;
 }
 
-/** The ExCom's queue: open requests first, then by when the letter is needed. */
+/** The ExCom's queue: open requests first, then by when the letter is needed. Each comes with its events and their verified hours. */
 export async function listServiceLetters(branchId: string) {
   const db = await getDb();
   const rows = await db
     .select({
       request: serviceLetterRequests,
-      user: { ...publicUserColumns, ieeeMemberNumber: users.ieeeMemberNumber },
-      eventTitle: events.title,
+      user: { ...userColumnsWithEmail, ieeeMemberId: users.ieeeMemberId },
     })
     .from(serviceLetterRequests)
     .innerJoin(users, eq(users.id, serviceLetterRequests.userId))
-    .leftJoin(events, eq(events.id, serviceLetterRequests.eventId))
     .where(eq(serviceLetterRequests.branchId, branchId))
     .orderBy(sql`case when ${serviceLetterRequests.status} in ('pending', 'in_progress') then 0 else 1 end`, asc(serviceLetterRequests.neededBy));
-  const missing = [...new Set(rows.filter((r) => !r.eventTitle).flatMap((r) => r.request.eventIds))];
-  const names = missing.length ? await db.select({ id: events.id, title: events.title }).from(events).where(inArray(events.id, missing)) : [];
-  const titleOf = new Map(names.map((n) => [n.id, n.title]));
-  return rows.map((r) => {
-    if (r.eventTitle || r.request.eventIds.length !== 1) return r;
-    return { ...r, eventTitle: titleOf.get(r.request.eventIds[0]) ?? null };
-  });
+  const [covered, worked] = await Promise.all([
+    letterEvents(rows.flatMap((r) => coveredIds(r.request))),
+    rows.length
+      ? db
+          .select({ eventId: volunteerFeedback.eventId, userId: volunteerFeedback.userId, hours: volunteerFeedback.hours })
+          .from(volunteerFeedback)
+          .where(and(eq(volunteerFeedback.branchId, branchId), eq(volunteerFeedback.status, "verified"), inArray(volunteerFeedback.userId, [...new Set(rows.map((r) => r.user.id))])))
+      : [],
+  ]);
+  const hours = new Map(worked.map((w) => [`${w.userId}:${w.eventId}`, w.hours]));
+  return rows.map((r) => ({
+    ...r,
+    /** Hours are null while nobody has verified them, and then the letter leaves them out. */
+    events: covered(coveredIds(r.request)).map((e) => ({ ...e, hours: hours.get(`${r.user.id}:${e.id}`) ?? null })),
+  }));
 }
 
 export async function listAwards(branchId: string) {

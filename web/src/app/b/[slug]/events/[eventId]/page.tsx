@@ -1,24 +1,31 @@
 import { Fragment } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Award, Banknote, CalendarDays, ClipboardCheck, MapPin, Pencil, Plus, Trash2, UserPlus, Users, UsersRound, Video } from "lucide-react";
+import { Award, Banknote, CalendarClock, CalendarDays, ClipboardCheck, Clock, HandHeart, Images, Lock, MapPin, Pencil, Plus, Trash2, UserPlus, Users, UsersRound, Video } from "lucide-react";
 import { deleteEvent } from "@/actions/events";
+import { bannerOf, choiceOf } from "@/data/banners";
 import { getBranchBySlug } from "@/data/branches";
 import { listBranchChapters } from "@/data/chapters";
 import { getEvent } from "@/data/events";
 import { branchOptions } from "@/data/options";
+import { activeEventsByPerson } from "@/data/stats";
 import { listTasks } from "@/data/tasks";
 import { getEventFeedback, getEventVolunteers, getMyFeedback } from "@/data/volunteering";
 import { Avatar, AvatarStack } from "@/components/ui/avatar";
 import { Badge, chipClass } from "@/components/ui/badge";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
+import { ChapterMark, Organisers } from "@/components/ui/chapter-logo";
+import { LinkedText } from "@/components/ui/linked-text";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { PageHeader, Section } from "@/components/ui/page-header";
 import { AppointDialog } from "@/components/features/appoint-dialog";
 import { Board } from "@/components/features/board";
 import { EventForm } from "@/components/features/event-form";
+import { CloseoutCard } from "@/components/features/events/closeout-card";
+import { PlacesList } from "@/components/features/events/event-facts";
 import { EventStatusBar } from "@/components/features/event-status-bar";
+import { BannerDialog } from "@/components/features/home/banner-dialog";
 import { ReportEventDialog } from "@/components/features/report-event-dialog";
 import { RemoveRoleButton } from "@/components/features/role-buttons";
 import { TaskDialog } from "@/components/features/task-dialog";
@@ -27,19 +34,23 @@ import type { InvitePerson } from "@/components/features/volunteer/event-dialogs
 import { FeedbackCard, SeatNotice, VolunteersCard, type Participant } from "@/components/features/volunteer/event-volunteers";
 import { getBranchContext } from "@/lib/branch-context";
 import { DONE_EVENT_STATUSES, EVENT_STATUS_COLORS, EVENT_STATUS_LABELS, EVENT_TYPE_COLORS, EVENT_TYPE_LABELS, OPEN_EVENT_STATUSES, type ChipColor } from "@/lib/constants";
-import { canApproveEvent, canEditTask, canManageEvent, isEventExcom, isTeamMember } from "@/lib/permissions";
-import { chapterShort, cn, formatDateTime, fullName, pluralize } from "@/lib/utils";
+import { eventTiming, joinDeadline, placesOf, placeTotals, whyNotJoin } from "@/lib/event-places";
+import { getCurrentUser } from "@/lib/auth";
+import { branchIdsOf, canApproveEvent, canEditTask, canManageBranch, canManageEvent, isEventExcom, isMoneyTeam, isTeamMember } from "@/lib/permissions";
+import { chapterShort, cn, formatDateTime, formatDay, fullName, pluralize } from "@/lib/utils";
 
 export async function generateMetadata({ params }: PageProps<"/b/[slug]/events/[eventId]">) {
   const { slug, eventId } = await params;
   const branch = await getBranchBySlug(slug);
-  if (!branch) return { title: "Event" };
+  // The tab's title goes out with every answer, also with the one that sends an outsider away.
+  const me = await getCurrentUser();
+  if (!branch || !me || !(me.isOwner || branchIdsOf(me).includes(branch.id))) return { title: "Event" };
   const data = await getEvent(branch.id, eventId);
   return { title: data?.event.title ?? "Event" };
 }
 
 function money(v: string | null) {
-  if (!v) return "—";
+  if (!v) return "Not given";
   return `LKR ${Number(v).toLocaleString("en-LK", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 }
 
@@ -50,10 +61,13 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
   const { branch, base, user } = ctx;
   const data = await getEvent(branch.id, eventId);
   if (!data) notFound();
-  const { event, lead, chapters: organisers, committee, teams } = data;
+  const { event, lead, closedBy, chapters: organisers, committee, teams } = data;
   const scope = { ...event, chapterIds: organisers.map((c) => c.id) };
-  const canManage = canManageEvent(user, scope);
+  const runsIt = canManageEvent(user, scope);
   const canApprove = canApproveEvent(user, scope);
+  // Closing makes the event final, so every button that changes it goes away until it is reopened.
+  const closed = !!event.closedAt;
+  const canManage = runsIt && !closed;
   const editing = sp.edit === "1" && canManage;
 
   if (editing) {
@@ -62,7 +76,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
       <>
         <PageHeader
           eyebrow={
-            <Link href={`${base}/events/${event.id}`} className="hover:underline">
+            <Link href={`${base}/events/${event.id}`} className="inline-flex min-h-7 max-w-full items-center hover:underline touch:min-h-10">
               {event.title}
             </Link>
           }
@@ -84,13 +98,19 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
 
   const open = OPEN_EVENT_STATUSES.includes(event.status);
   const done = DONE_EVENT_STATUSES.includes(event.status);
-  const [tasks, options, seatRows, myFeedback, feedbackRows] = await Promise.all([
+  const canCall = canManage && open && eventTiming(event) !== "passed";
+  const [tasks, options, seatRows, myFeedback, feedbackRows, activeNow, banner] = await Promise.all([
     listTasks(branch.id, { eventId: event.id, status: "all" }),
     branchOptions(branch.id),
     getEventVolunteers(event.id),
     getMyFeedback(event.id, user.id),
-    canManage && done ? getEventFeedback(event.id) : Promise.resolve([]),
+    runsIt && done ? getEventFeedback(event.id) : Promise.resolve([]),
+    open && !user.isOwner ? activeEventsByPerson(branch.id, user.id) : null,
+    canCall ? bannerOf(event.id) : null,
   ]);
+  const places = placesOf(event.rolesNeeded, seatRows.filter((r) => r.seat.status === "registered").map((r) => r.seat.role));
+  const blocked = whyNotJoin(event, places, { count: activeNow?.get(user.id)?.size ?? 0, max: branch.maxActiveEvents });
+  const deadline = joinDeadline(event.joinBy);
   // Everyone on the OC, once each, under their most senior seat: committee, then teams, then registry volunteers.
   const participants = new Map<string, Participant>();
   for (const s of committee) participants.set(s.user.id, { user: s.user, role: s.positionTitle ?? "Committee member" });
@@ -102,44 +122,58 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
   const pending = new Set(seatRows.map((r) => r.user.id));
   const everyone: InvitePerson[] = options.people;
   const invitable = everyone.filter((p) => !participants.has(p.id) && !pending.has(p.id));
+  const feedbackBy = new Set(feedbackRows.map((r) => r.user.id));
+  const hours = {
+    verified: feedbackRows.filter((r) => r.feedback.status === "verified").length,
+    waiting: feedbackRows.filter((r) => r.feedback.status === "submitted").length,
+    missing: [...participants.keys()].filter((id) => !feedbackBy.has(id)).length,
+  };
+  // Ratings are for the ExCom above this event and for whoever wrote them, and never about yourself.
+  const maySeeRating = (about: string, by: string | null) => about !== user.id && (canApprove || by === user.id);
   const onCommittee = isEventExcom(user, event.id);
   const onATeam = teams.some((t) => isTeamMember(user, t.team.id));
-  const onFinance = teams.some((t) => /finance|treasur/i.test(t.team.name) && isTeamMember(user, t.team.id));
+  const onFinance = teams.some((t) => isMoneyTeam(t.team.name) && isTeamMember(user, t.team.id));
   const eventTreasurer = committee.some((s) => s.user.id === user.id && /treasur/i.test(s.positionTitle ?? ""));
-  const showMoney = canManage || onFinance || eventTreasurer;
-  const canAddTasks = canManage || onCommittee || onATeam || ctx.canContribute;
-  const showReport = event.status === "completed" || event.status === "reported";
+  const showMoney = runsIt || onFinance || eventTreasurer;
+  const canAddTasks = !closed && (canManage || onCommittee || onATeam || ctx.canContribute);
   const boardRows = tasks.map((r) => ({ ...r, editable: canEditTask(user, r.task, event.leadUserId) }));
-  const hasChair = committee.some((s) => s.positionTitle === "Chair");
+  const chairSeat = committee.find((s) => s.positionTitle === "Chair");
 
   return (
     <>
       <PageHeader
         eyebrow={
-          <Link href={`${base}/events`} className="hover:underline">
+          <Link href={`${base}/events`} className="inline-flex min-h-7 max-w-full items-center hover:underline touch:min-h-10">
             Events
           </Link>
         }
         title={event.title}
         description={
           <span className="inline-flex flex-wrap items-center gap-2">
-            <Badge color={EVENT_STATUS_COLORS[event.status]} dot>
-              {EVENT_STATUS_LABELS[event.status]}
-            </Badge>
+            {closed ? (
+              <Badge color="zinc">
+                <Lock /> Closed
+              </Badge>
+            ) : (
+              <Badge color={EVENT_STATUS_COLORS[event.status]} dot>
+                {EVENT_STATUS_LABELS[event.status]}
+              </Badge>
+            )}
             <Badge color={EVENT_TYPE_COLORS[event.type]}>{EVENT_TYPE_LABELS[event.type]}</Badge>
             {organisers.length ? (
               <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                 {organisers.map((c, i) => (
                   <Fragment key={c.id}>
                     {i > 0 ? <span className="text-ink-muted">×</span> : null}
-                    <Link href={`${base}/chapters/${c.slug}`} title={c.name} className="underline-offset-4 hover:underline">
+                    <Link href={`${base}/chapters/${c.slug}`} title={c.name} className="inline-flex min-h-7 items-center gap-2 underline-offset-4 hover:underline touch:min-h-10">
+                      <ChapterMark name={c.name} />
                       {organisers.length > 1 ? chapterShort(c.name) : c.name}
                     </Link>
                   </Fragment>
                 ))}
               </span>
             ) : (
-              <span className="text-sm text-ink-muted">Student Branch event</span>
+              <Organisers chapters={[]} branch="Student Branch event" className="text-sm text-ink-muted" />
             )}
           </span>
         }
@@ -150,7 +184,8 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
                 <Pencil /> Edit
               </ButtonLink>
             ) : null}
-            {canApprove ? (
+            {canCall ? <BannerDialog branchId={branch.id} choices={[choiceOf(event)]} admin={ctx.isAdmin} eventId={event.id} banner={banner ?? undefined} /> : null}
+            {canApprove && !closed ? (
               <ConfirmButton action={deleteEvent} payload={{ eventId: event.id, branchSlug: branch.slug }} confirm={`Delete "${event.title}" with its committee, teams and tasks?`} variant="ghost" size="icon" aria-label="Delete event" className="text-danger-dark hover:bg-danger-soft">
                 <Trash2 />
               </ConfirmButton>
@@ -162,8 +197,10 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
       <EventStatusBar event={event} canApprove={canApprove} canManage={canManage} />
 
       {user.isOwner ? null : (
-        <SeatNotice event={event} base={base} open={open} done={done} mySeat={mySeat} onEvent={participants.has(user.id)} myFeedback={myFeedback} />
+        <SeatNotice event={event} base={base} open={open} done={done} mySeat={mySeat} onEvent={participants.has(user.id)} myFeedback={myFeedback} places={places} blocked={blocked} />
       )}
+
+      {runsIt && done ? <CloseoutCard event={event} hours={hours} closedBy={closedBy} canClose={canApprove} canReopen={canManageBranch(user, branch.id)} /> : null}
 
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
@@ -175,26 +212,76 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
                 {event.endsAt ? <span className="block text-xs font-normal text-ink-muted">until {formatDateTime(event.endsAt)}</span> : null}
               </Detail>
               <Detail icon={event.isOnline ? <Video /> : <MapPin />} label="Where">
-                {event.isOnline ? "Online" : (event.venue ?? "To be decided")}
-                {event.isOnline && event.venue ? <span className="block text-xs font-normal text-ink-muted">{event.venue}</span> : null}
+                {event.isOnline ? "Online" : event.venue ? <LinkedText text={event.venue} /> : "To be decided"}
+                {event.isOnline && event.venue ? <LinkedText text={event.venue} className="block text-xs font-normal text-ink-muted" /> : null}
               </Detail>
               {showMoney ? (
                 <Detail icon={<Banknote />} label="Budget">
-                  {money(event.budgetEstimate)} <span className="text-xs font-normal text-ink-muted">estimated</span>
+                  {money(event.budgetEstimate)} {event.budgetEstimate ? <span className="text-xs font-normal text-ink-muted">estimated</span> : null}
                   {event.budgetActual ? <span className="block text-xs font-normal text-ink-muted">{money(event.budgetActual)} actual</span> : null}
                 </Detail>
               ) : null}
               <Detail icon={<Award />} label="Chair">
                 {lead ? (
-                  <Link href={`/u/${lead.handle ?? lead.id}`} className="inline-flex items-center gap-2 hover:text-primary-text">
+                  <Link href={`/u/${lead.handle ?? lead.id}`} className="inline-flex min-h-7 items-center gap-2 hover:text-primary-text touch:min-h-10">
                     <Avatar user={lead} size="xs" /> {fullName(lead)}
                   </Link>
                 ) : (
                   "Not appointed yet"
                 )}
               </Detail>
+              {event.estimatedHours ? (
+                <Detail icon={<Clock />} label="Time needed">
+                  About {pluralize(event.estimatedHours, "hour")} each
+                </Detail>
+              ) : null}
+              {deadline && !done && event.status !== "cancelled" ? (
+                <Detail icon={<CalendarClock />} label="Last day to join">
+                  {formatDay(event.joinBy, "EEE d MMM yyyy")}
+                  <span className={cn("block text-xs font-normal", deadline.soon ? "text-warning-dark" : "text-ink-muted")}>{deadline.passed ? "Closed to new volunteers" : deadline.text}</span>
+                </Detail>
+              ) : null}
+              {event.albumUrl || (canManage && done) ? (
+                <Detail icon={<Images />} label="Photos">
+                  {event.albumUrl ? (
+                    <a href={event.albumUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-7 items-center text-primary-text underline-offset-4 hover:underline touch:min-h-10">
+                      Open the album
+                    </a>
+                  ) : (
+                    <Link href={`${base}/events/${event.id}?edit=1#f-albumUrl`} className="inline-flex min-h-7 items-center text-primary-text underline-offset-4 hover:underline touch:min-h-10">
+                      Add a link to the album
+                    </Link>
+                  )}
+                </Detail>
+              ) : null}
             </dl>
-            {event.description ? <p className="mt-4 whitespace-pre-line text-[13.5px] leading-relaxed text-ink">{event.description}</p> : null}
+            {event.description ? (
+              <p className="mt-4 whitespace-pre-line text-[13.5px] leading-relaxed text-ink">
+                <LinkedText text={event.description} />
+              </p>
+            ) : null}
+            {(open || event.status === "proposed") && (places.length || canManage) ? (
+              <div className="mt-5 border-t border-line pt-4">
+                <h4 className="flex flex-wrap items-center gap-x-2 text-[13.5px]">
+                  <HandHeart className="size-4 text-ink-muted" /> Volunteers needed
+                  {places.length ? (
+                    <span className="font-normal text-ink-muted">
+                      {placeTotals(places).filled} of {pluralize(placeTotals(places).needed, "place")} filled
+                    </span>
+                  ) : null}
+                </h4>
+                {places.length ? (
+                  <PlacesList places={places} className="mt-1" />
+                ) : (
+                  <p className="mt-1 text-[13px] text-ink-secondary">
+                    Say which jobs need people, and volunteers can pick one.{" "}
+                    <Link href={`${base}/events/${event.id}?edit=1#roles-needed`} className="font-semibold text-primary-text underline-offset-4 hover:underline touch:inline-flex touch:min-h-10 touch:items-center">
+                      Add jobs
+                    </Link>
+                  </p>
+                )}
+              </div>
+            ) : null}
           </CardContent>
         </Card>
 
@@ -209,12 +296,9 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
                   branchId={branch.id}
                   eventId={event.id}
                   people={options.people}
-                  defaultPosition={hasChair ? "Vice Chair" : "Chair"}
-                  trigger={
-                    <Button variant="secondary" size="sm">
-                      <UserPlus /> Appoint
-                    </Button>
-                  }
+                  defaultPosition={chairSeat ? "Vice Chair" : "Chair"}
+                  chair={chairSeat ? { id: chairSeat.user.id, name: fullName(chairSeat.user) } : undefined}
+                  trigger={{ variant: "secondary", size: "sm", label: <><UserPlus /> Appoint</> }}
                 />
               ) : null
             }
@@ -225,10 +309,10 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
                 <div key={s.assignmentId} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-hover">
                   <Avatar user={s.user} size="sm" />
                   <div className="min-w-0 flex-1">
-                    <Link href={`/u/${s.user.handle ?? s.user.id}`} className="block truncate text-sm font-semibold hover:text-primary-text">
-                      {fullName(s.user)}
+                    <Link href={`/u/${s.user.handle ?? s.user.id}`} className="flex min-h-7 w-fit max-w-full items-center text-sm font-semibold hover:text-primary-text touch:min-h-10">
+                      <span className="truncate">{fullName(s.user)}</span>
                     </Link>
-                    <div className="truncate text-xs text-ink-muted">{s.user.headline ?? s.user.email}</div>
+                    <div className="truncate text-xs text-ink-muted">{s.user.headline ?? (s.user.handle ? `@${s.user.handle}` : "")}</div>
                   </div>
                   <Badge color={s.positionTitle === "Chair" ? "orange" : s.positionTitle === "Vice Chair" ? "peach" : "zinc"} size="xs">
                     {s.positionTitle ?? "Committee"}
@@ -237,7 +321,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
                 </div>
               ))
             ) : (
-              <p className="px-2 py-4 text-sm text-ink-secondary">No committee yet.{canManage ? "Appoint a Chair to start." : ""}</p>
+              <p className="px-2 py-4 text-sm text-ink-secondary">No committee yet.{canManage ? " Appoint a Chair to start." : ""}</p>
             )}
           </CardContent>
         </Card>
@@ -246,7 +330,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
       <div className="mt-6">
         <Section
           title="Teams"
-          description="Publicity, finance, logistics, program. Add a team when that work needs its own people, then put volunteers on it."
+          description={canManage ? "Publicity, finance, logistics, program. Add a team when that work needs its own people, then put volunteers on it." : "Who looks after which part of the event."}
           actions={
             canManage ? (
               <TeamDialog
@@ -255,11 +339,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
                 eventId={event.id}
                 chapters={[]}
                 people={options.people}
-                trigger={
-                  <Button size="sm" variant="secondary">
-                    <Plus /> New team
-                  </Button>
-                }
+                trigger={{ size: "sm", variant: "secondary", label: <><Plus /> New team</> }}
               />
             ) : null
           }
@@ -278,7 +358,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
                       <div className="min-w-0 flex-1">
                         <h3 className="truncate text-[17px] leading-snug">{team.name}</h3>
                         <div className="mt-0.5 truncate text-xs text-ink-muted">
-                          {leads.length ? `Led by ${leads.map((l) => l.user.firstName).join("&")}` : "No lead yet"}
+                          {leads.length ? `Led by ${leads.map((l) => l.user.firstName).join(" & ")}` : "No lead yet"}
                           {rest.length ? ` · ${pluralize(rest.length, "member")}` : ""}
                         </div>
                       </div>
@@ -304,8 +384,8 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
       </div>
 
       <div className="mt-6 space-y-4">
-        <VolunteersCard eventId={event.id} rows={seatRows} canManage={canManage} canInvite={canManage && event.status !== "cancelled" && event.status !== "proposed"} people={invitable} />
-        {canManage && done ? <FeedbackCard participants={[...participants.values()]} rows={feedbackRows} viewerId={user.id} /> : null}
+        <VolunteersCard eventId={event.id} rows={seatRows} canManage={canManage} canInvite={canManage && event.status !== "cancelled" && event.status !== "proposed"} people={invitable} places={places} over={done} />
+        {runsIt && done ? <FeedbackCard participants={[...participants.values()]} rows={feedbackRows.map((r) => ({ ...r, feedback: { ...r.feedback, ...(maySeeRating(r.user.id, r.feedback.verifiedById) ? {} : { performanceRating: null, leadershipPoll: null }) } }))} viewerId={user.id} /> : null}
       </div>
 
       <div className="mt-6">
@@ -318,11 +398,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
                 branchId={branch.id}
                 options={options}
                 defaults={{ eventId: event.id, teamId: null }}
-                trigger={
-                  <Button size="sm">
-                    <Plus /> Add task
-                  </Button>
-                }
+                trigger={{ size: "sm", label: <><Plus /> Add task</> }}
               />
             ) : null
           }
@@ -331,36 +407,32 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
         </Section>
       </div>
 
-      {showReport ? (
+      {done && event.reportSubmittedAt ? (
         <Card className="mt-6">
           <CardHeader
-            title="Post-event report"
+            title="Event report"
             icon={<ClipboardCheck />}
-            description={event.reportSubmittedAt ? `Submitted ${formatDateTime(event.reportSubmittedAt)}` : "Not filed yet."}
+            description={`Filed ${formatDateTime(event.reportSubmittedAt)}`}
             actions={canManage ? <ReportEventDialog event={event} /> : null}
           />
           <CardContent className="pt-0 text-sm">
-            {event.reportSubmittedAt ? (
-              <dl className="grid gap-4 sm:grid-cols-3">
+            <dl className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <dt className="text-xs text-ink-muted">IEEE members who came</dt>
+                <dd className="font-semibold">{event.attendeeCount ?? "Not given"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-ink-muted">Guests</dt>
+                <dd className="font-semibold">{event.guestCount ?? "Not given"}</dd>
+              </div>
+              {showMoney ? (
                 <div>
-                  <dt className="text-xs text-ink-muted">Attendees</dt>
-                  <dd className="font-semibold">{event.attendeeCount ?? "—"}</dd>
+                  <dt className="text-xs text-ink-muted">Actual spend</dt>
+                  <dd className="font-semibold">{money(event.budgetActual)}</dd>
                 </div>
-                <div>
-                  <dt className="text-xs text-ink-muted">Guests</dt>
-                  <dd className="font-semibold">{event.guestCount ?? "—"}</dd>
-                </div>
-                {showMoney ? (
-                  <div>
-                    <dt className="text-xs text-ink-muted">Actual spend</dt>
-                    <dd className="font-semibold">{money(event.budgetActual)}</dd>
-                  </div>
-                ) : null}
-                {event.reportNotes ? <p className="whitespace-pre-line sm:col-span-3">{event.reportNotes}</p> : null}
-              </dl>
-            ) : (
-              <p className="text-ink-secondary">{canManage ? "File it from the button above. Attendees are the only required field." : "The people running this event have not filed the report yet."}</p>
-            )}
+              ) : null}
+              {event.reportNotes ? <p className="whitespace-pre-line break-words sm:col-span-3">{event.reportNotes}</p> : null}
+            </dl>
           </CardContent>
         </Card>
       ) : null}

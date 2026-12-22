@@ -2,6 +2,7 @@ import { cache } from "react";
 import { asc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { chapters, events, ieeeMembers, roleAssignments, studentBranches, tasks, users } from "@/db/schema";
+import { isUuid } from "@/lib/ids";
 
 export async function listBranches() {
   const db = await getDb();
@@ -16,6 +17,7 @@ export const getBranchBySlug = cache(async (slug: string) => {
 });
 
 export async function getBranchById(id: string) {
+  if (!isUuid(id)) return null;
   const db = await getDb();
   const [row] = await db.select().from(studentBranches).where(eq(studentBranches.id, id)).limit(1);
   return row ?? null;

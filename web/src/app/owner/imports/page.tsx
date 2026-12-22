@@ -74,7 +74,7 @@ export default async function ImportsPage() {
                 {imports.map(({ imp, uploader }) => (
                   <TR key={imp.id}>
                     <TD>
-                      <Link href={`/owner/imports/${imp.id}`} className="font-semibold hover:text-primary-text">
+                      <Link href={`/owner/imports/${imp.id}`} className="inline-flex min-h-7 items-center font-semibold hover:text-primary-text touch:min-h-10">
                         {imp.fileName}
                       </Link>
                       <div className="text-xs text-ink-muted">{imp.totalRows} rows</div>

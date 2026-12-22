@@ -3,8 +3,21 @@
 /* `light:` styles apply only under <html data-theme="light"> (see the light theme further down). */
 @custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
 
+/* A phone, or a laptop with the browser bars taking their share: sign-in must still fit without scrolling. */
+@custom-variant short (@media (max-height: 740px));
+
+/* `low:` styles apply on a phone held sideways: wide, but hardly any height. */
+@custom-variant low (@media (max-height: 500px) and (min-width: 600px));
+
+/* `touch:` styles apply on phones and on anything used with a finger: controls grow to a size you can hit. */
+@custom-variant touch {
+  @media (max-width: 767px), (pointer: coarse) {
+    @slot;
+  }
+}
+
 @theme {
-  /* Typography: one friendly sans (Figtree) for everything; headings are just heavier. */
+  /* Typography: one friendly sans (Onest) for everything. Size and colour make the order, not heavy type. */
   --font-sans: var(--font-sans-face), ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   --font-display: var(--font-sans-face), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
@@ -18,71 +31,90 @@
   --color-brand-sky: #2bb4ff;
   --color-brand-cyan: #1fe0d3;
 
-  /* Primary: one clear blue, the only saturated colour on most screens. */
-  --color-primary: #1a6dff;
-  --color-primary-hover: #3b82ff;
-  --color-primary-accent: #1a6dff;
-  --color-primary-text: #5b9bff;
-  --color-primary-bg: #1c2c45;
-  --color-primary-soft: #1b2230;
-  --color-primary-ring: #2c4a78;
-
-  /* Warm accent (brand orange) */
-  --color-accent: #ff8a2a;
-  --color-accent-text: #ffb070;
-  --color-accent-bg: #3b2a1e;
-  --color-accent-soft: #2a221c;
-
-  /* Charcoal neutrals, no tint: canvas is the page, surface a panel, raised a card inside a panel. */
-  --color-ink: #f2f3f5;
-  --color-ink-secondary: #b3b6bc;
-  --color-ink-muted: #8b8f96;
-  --color-canvas: #161617;
-  --color-surface: #222325;
-  --color-raised: #2e2f32;
-  --color-hover: #2a2b2e;
-  --color-line: #2c2d30;
-  --color-line-strong: #3c3d41;
-  --color-scrim: #000000;
-  /* Light plate for artwork drawn for white paper (chapter logos). */
-  --color-plate: #f4f5f7;
-
-  /* Status. The "-dark" names are kept from the light theme: they are the text colour on the tint. */
-  --color-success: #3ccf87;
-  --color-success-dark: #7fe0ae;
-  --color-success-bg: #1d3328;
-  --color-success-soft: #1b2621;
-  --color-warning: #f5b63d;
-  --color-warning-dark: #f8cf7a;
-  --color-warning-bg: #3a3020;
-  --color-warning-soft: #29251d;
-  --color-danger: #ff6b6b;
-  --color-danger-dark: #ffa3a3;
-  --color-danger-bg: #3d2224;
-  --color-danger-soft: #2c1e20;
-  --color-purple: #a78bfa;
-  --color-purple-dark: #cbbcff;
-  --color-purple-bg: #2e2840;
-
-  /* Label chips: a soft tint of the colour with a light text in it. */
-  --color-chip-sky-bg: #1e3050;     --color-chip-sky-text: #8fb8ff;
-  --color-chip-cyan-bg: #173537;    --color-chip-cyan-text: #6fe3da;
-  --color-chip-orange-bg: #3b2a1e;  --color-chip-orange-text: #ffb27a;
-  --color-chip-yellow-bg: #3a341c;  --color-chip-yellow-text: #ffe27a;
-  --color-chip-seafoam-bg: #1c3431; --color-chip-seafoam-text: #8adccd;
-  --color-chip-sand-bg: #3a301f;    --color-chip-sand-text: #f2c879;
-  --color-chip-lemon-bg: #34351d;   --color-chip-lemon-text: #e6e67a;
-  --color-chip-slate-bg: #2d3138;   --color-chip-slate-text: #c3c9d3;
-  --color-chip-peach-bg: #3d2a22;   --color-chip-peach-text: #ffb999;
-  --color-chip-mint-bg: #1c3529;    --color-chip-mint-text: #7de8b5;
-  --color-chip-aqua-bg: #1a3434;    --color-chip-aqua-text: #6cebd8;
-  --color-chip-indigo-bg: #262a4a;  --color-chip-indigo-text: #b0b9ff;
-  --color-chip-magenta-bg: #3a2342; --color-chip-magenta-text: #f1b3fb;
-  --color-chip-purple-bg: #2e2846;  --color-chip-purple-text: #c9bcfd;
-  --color-chip-rose-bg: #3f2229;    --color-chip-rose-text: #fdaab4;
-  --color-chip-lime-bg: #2a3420;    --color-chip-lime-text: #c3ef72;
-  --color-chip-amber-bg: #3a301c;   --color-chip-amber-text: #fcd55a;
-  --color-chip-zinc-bg: #303135;    --color-chip-zinc-text: #b8bbc1;
+  /*
+   * Colours, dark theme: ash grey cloth, never black. "shell" is the frame round the page, "canvas"
+   * the page, "surface" a card on it, "raised" something inside a card. The main button is plain
+   * ink on the page ("action"); blue ("primary") is for links, progress and what is switched on.
+   * Text on every fill it is used on was checked at 4.5:1 or better.
+   */
+  --color-primary: #7fb2ff;
+  --color-primary-hover: #9bc4ff;
+  --color-primary-accent: #7fb2ff;
+  --color-primary-text: #9cc3ff;
+  --color-primary-bg: #3c4c66;
+  --color-primary-soft: #414954;
+  --color-primary-ring: #4d6488;
+  --color-on-primary: #0f2038;
+  --color-action: #f6f3f0;
+  --color-action-hover: #ffffff;
+  --color-on-action: #211f1e;
+  --color-accent: #ff9a4d;
+  --color-accent-text: #ffbf8f;
+  --color-accent-bg: #58412f;
+  --color-accent-soft: #4e4339;
+  --color-ink: #f5f4f3;
+  --color-ink-secondary: #dddad8;
+  --color-ink-muted: #cbc8c5;
+  --color-shell: #303031;
+  --color-canvas: #3a3a3b;
+  --color-surface: #444445;
+  --color-raised: #4f4f50;
+  --color-hover: #4a4a4b;
+  --color-line: #525253;
+  --color-line-strong: #69696b;
+  --color-scrim: #141414;
+  --color-plate: #f6f4f2;
+  --color-success: #5bd49a;
+  --color-success-dark: #8fe5ba;
+  --color-success-bg: #2f4a3c;
+  --color-success-soft: #36423b;
+  --color-warning: #f2bd55;
+  --color-warning-dark: #f8d48b;
+  --color-warning-bg: #544529;
+  --color-warning-soft: #453f33;
+  --color-danger: #ff8078;
+  --color-danger-dark: #ffc1bc;
+  --color-danger-bg: #5a3734;
+  --color-danger-soft: #4a3937;
+  --color-purple: #b79cff;
+  --color-purple-dark: #d2c3ff;
+  --color-purple-bg: #453d5c;
+  --color-chip-sky-bg: #374a63;
+  --color-chip-sky-text: #b8dcff;
+  --color-chip-cyan-bg: #275059;
+  --color-chip-cyan-text: #9fe6f8;
+  --color-chip-orange-bg: #5d4230;
+  --color-chip-orange-text: #ffcdaa;
+  --color-chip-yellow-bg: #51492a;
+  --color-chip-yellow-text: #e8d9a1;
+  --color-chip-seafoam-bg: #2d514a;
+  --color-chip-seafoam-text: #a8e8db;
+  --color-chip-sand-bg: #544731;
+  --color-chip-sand-text: #eed5ad;
+  --color-chip-lemon-bg: #4a4b2c;
+  --color-chip-lemon-text: #dcdea5;
+  --color-chip-slate-bg: #454950;
+  --color-chip-slate-text: #d1dae6;
+  --color-chip-peach-bg: #5e4137;
+  --color-chip-peach-text: #ffcbb8;
+  --color-chip-mint-bg: #315140;
+  --color-chip-mint-text: #aee9c8;
+  --color-chip-aqua-bg: #27514f;
+  --color-chip-aqua-text: #9eeae4;
+  --color-chip-indigo-bg: #414763;
+  --color-chip-indigo-text: #cad6ff;
+  --color-chip-magenta-bg: #564057;
+  --color-chip-magenta-text: #f3c9f5;
+  --color-chip-purple-bg: #4d435f;
+  --color-chip-purple-text: #e0cfff;
+  --color-chip-rose-bg: #603e42;
+  --color-chip-rose-text: #ffc5cc;
+  --color-chip-lime-bg: #414e32;
+  --color-chip-lime-text: #cbe3ae;
+  --color-chip-amber-bg: #564726;
+  --color-chip-amber-text: #f2d69a;
+  --color-chip-zinc-bg: #4b4946;
+  --color-chip-zinc-text: #dcd8d4;
 
   /* Text sizes are pinned in px so the compact root scale below never makes copy too small. */
   --text-xs: 11.5px;
@@ -92,22 +124,22 @@
   --text-base: 14px;
   --text-base--line-height: 1.55;
 
-  /* Soft, generous corners: panels and dialogs are very round, controls are pills. */
+  /* Soft, generous corners: the page and cards are very round, controls are pills. */
   --radius-xs: 6px;
   --radius-sm: 8px;
   --radius-md: 10px;
   --radius-lg: 12px;
-  --radius-xl: 16px;
-  --radius-2xl: 20px;
-  --radius-3xl: 28px;
+  --radius-xl: 14px;
+  --radius-2xl: 16px;
+  --radius-3xl: 24px;
   --radius-card: 20px;
-  --radius-control: 12px;
+  --radius-control: 14px;
   --radius-pill: 999px;
 
-  /* Depth comes from lighter fills, not lines. Only floating layers cast a shadow. */
+  /* Cards are drawn with a hairline. Only floating layers cast a real shadow. */
   --shadow-card: 0 0 0 0 transparent;
-  --shadow-lift: 0 12px 30px -18px rgb(0 0 0 / 0.7);
-  --shadow-pop: 0 30px 80px -24px rgb(0 0 0 / 0.8);
+  --shadow-lift: 0 14px 34px -20px rgb(0 0 0 / 0.55);
+  --shadow-pop: 0 0 0 1px var(--color-line-strong), 0 24px 60px -18px rgb(0 0 0 / 0.55);
   --shadow-glow: 0 0 0 0 transparent;
 
   --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
@@ -160,81 +192,92 @@
   }
 }
 
-/*
- * Light theme, switched on with <html data-theme="light"> (the toggle in the sidebar). It follows
- * the IEEE SLIIT volunteer network look: a pale blue-grey page, white cards with a hairline and a
- * soft shadow, IEEE blue as the one accent, dark slate text. Everything is a token, so the dark
- * theme above stays the default and nothing else has to know which one is on.
- */
+/* Light theme, switched on with <html data-theme="light">: white pages in a warm off-white frame. */
 html[data-theme="light"] {
   color-scheme: light;
 
-  --color-primary: #00629b;
-  --color-primary-hover: #00517f;
-  --color-primary-accent: #00629b;
-  --color-primary-text: #00629b;
-  --color-primary-bg: #deedf6;
-  --color-primary-soft: #f0f7fb;
-  --color-primary-ring: #b5d5e8;
-
-  --color-accent: #e07a1f;
-  --color-accent-text: #b45309;
-  --color-accent-bg: #fdecd3;
-  --color-accent-soft: #fff7ec;
-
-  --color-ink: #0b1b27;
-  --color-ink-secondary: #405563;
-  --color-ink-muted: #687b87;
-  --color-canvas: #f4f7f9;
+  --color-primary: #1560e6;
+  --color-primary-hover: #0f4fc4;
+  --color-primary-accent: #1560e6;
+  --color-primary-text: #0b57d0;
+  --color-primary-bg: #e3edff;
+  --color-primary-soft: #f0f5ff;
+  --color-primary-ring: #b9d1ff;
+  --color-on-primary: #ffffff;
+  --color-action: #1b1a19;
+  --color-action-hover: #3a3735;
+  --color-on-action: #ffffff;
+  --color-accent: #d9620f;
+  --color-accent-text: #a8480a;
+  --color-accent-bg: #ffe9d6;
+  --color-accent-soft: #fff6ed;
+  --color-ink: #1b1a19;
+  --color-ink-secondary: #514c48;
+  --color-ink-muted: #6b645f;
+  --color-shell: #f6f4f2;
+  --color-canvas: #ffffff;
   --color-surface: #ffffff;
-  --color-raised: #f1f5f8;
-  --color-hover: #f3f7f9;
-  --color-line: #e0e8ed;
-  --color-line-strong: #cbd8df;
-  --color-scrim: #0b1b27;
-  --color-plate: #f4f7f9;
+  --color-raised: #f4f1ee;
+  --color-hover: #f8f6f4;
+  --color-line: #ebe6e2;
+  --color-line-strong: #d8d1cc;
+  --color-scrim: #1b1a19;
+  --color-plate: #f8f6f4;
+  --color-success: #0f9a68;
+  --color-success-dark: #0b6b4b;
+  --color-success-bg: #d9f5e8;
+  --color-success-soft: #effbf5;
+  --color-warning: #bd7004;
+  --color-warning-dark: #854a05;
+  --color-warning-bg: #ffedc9;
+  --color-warning-soft: #fff8ea;
+  --color-danger: #dd3a30;
+  --color-danger-dark: #b3231b;
+  --color-danger-bg: #ffe2df;
+  --color-danger-soft: #fff3f1;
+  --color-purple: #7a4fe0;
+  --color-purple-dark: #5b32bd;
+  --color-purple-bg: #eee8ff;
+  --color-chip-sky-bg: #e1f2ff;
+  --color-chip-sky-text: #2d588d;
+  --color-chip-cyan-bg: #d8f7ff;
+  --color-chip-cyan-text: #006479;
+  --color-chip-orange-bg: #ffebdb;
+  --color-chip-orange-text: #804515;
+  --color-chip-yellow-bg: #f7f0d7;
+  --color-chip-yellow-text: #685500;
+  --color-chip-seafoam-bg: #dbf7f1;
+  --color-chip-seafoam-text: #006658;
+  --color-chip-sand-bg: #faefdc;
+  --color-chip-sand-text: #6e511a;
+  --color-chip-lemon-bg: #f1f3d9;
+  --color-chip-lemon-text: #5a5b00;
+  --color-chip-slate-bg: #ecf0f6;
+  --color-chip-slate-text: #4d5865;
+  --color-chip-peach-bg: #ffeae1;
+  --color-chip-peach-text: #80432e;
+  --color-chip-mint-bg: #def8e8;
+  --color-chip-mint-text: #086743;
+  --color-chip-aqua-bg: #d7f8f5;
+  --color-chip-aqua-text: #006763;
+  --color-chip-indigo-bg: #e9efff;
+  --color-chip-indigo-text: #47518e;
+  --color-chip-magenta-bg: #fce9fd;
+  --color-chip-magenta-text: #724175;
+  --color-chip-purple-bg: #f3ecff;
+  --color-chip-purple-text: #604886;
+  --color-chip-rose-bg: #ffe7ea;
+  --color-chip-rose-text: #853c48;
+  --color-chip-lime-bg: #e9f5dd;
+  --color-chip-lime-text: #46611c;
+  --color-chip-amber-bg: #fcefd4;
+  --color-chip-amber-text: #725000;
+  --color-chip-zinc-bg: #f2f0ee;
+  --color-chip-zinc-text: #5a5651;
 
-  /* The "-dark" names are the text colour on the tint, so here they really are the dark shade. */
-  --color-success: #0e9f6e;
-  --color-success-dark: #046c4e;
-  --color-success-bg: #d3f4e4;
-  --color-success-soft: #ecfbf4;
-  --color-warning: #d97706;
-  --color-warning-dark: #92400e;
-  --color-warning-bg: #fde9c2;
-  --color-warning-soft: #fff8e6;
-  --color-danger: #dc2626;
-  --color-danger-dark: #b91c1c;
-  --color-danger-bg: #fddede;
-  --color-danger-soft: #fef1f1;
-  --color-purple: #7c3aed;
-  --color-purple-dark: #5b21b6;
-  --color-purple-bg: #ede9fe;
-
-  --color-chip-sky-bg: #e0f0fb;     --color-chip-sky-text: #075985;
-  --color-chip-cyan-bg: #d3f4f8;    --color-chip-cyan-text: #0e7490;
-  --color-chip-orange-bg: #ffe8d1;  --color-chip-orange-text: #c2410c;
-  --color-chip-yellow-bg: #fdf3c0;  --color-chip-yellow-text: #92610a;
-  --color-chip-seafoam-bg: #d2f5ee; --color-chip-seafoam-text: #0f766e;
-  --color-chip-sand-bg: #fbeed2;    --color-chip-sand-text: #92400e;
-  --color-chip-lemon-bg: #f3f6c4;   --color-chip-lemon-text: #636b0b;
-  --color-chip-slate-bg: #e7edf2;   --color-chip-slate-text: #44566a;
-  --color-chip-peach-bg: #ffe3d6;   --color-chip-peach-text: #b3471c;
-  --color-chip-mint-bg: #d5f6e5;    --color-chip-mint-text: #047857;
-  --color-chip-aqua-bg: #d0f5f0;    --color-chip-aqua-text: #0d7468;
-  --color-chip-indigo-bg: #e3e8ff;  --color-chip-indigo-text: #4338ca;
-  --color-chip-magenta-bg: #f9e6fd; --color-chip-magenta-text: #a21caf;
-  --color-chip-purple-bg: #ece8fe;  --color-chip-purple-text: #6d28d9;
-  --color-chip-rose-bg: #ffe3e6;    --color-chip-rose-text: #be123c;
-  --color-chip-lime-bg: #e7f8c9;    --color-chip-lime-text: #4d7c0f;
-  --color-chip-amber-bg: #fdefc4;   --color-chip-amber-text: #a35a07;
-  --color-chip-zinc-bg: #edf1f4;    --color-chip-zinc-text: #52626e;
-
-  /* Cards are a little tighter here, and they sit on the page with a hairline and a soft shadow. */
-  --radius-card: 16px;
-  --shadow-card: 0 0 0 1px var(--color-line), 0 1px 2px rgb(6 31 46 / 0.04), 0 8px 30px -24px rgb(6 31 46 / 0.25);
-  --shadow-lift: 0 18px 44px -28px rgb(6 31 46 / 0.35), 0 4px 12px rgb(6 31 46 / 0.05);
-  --shadow-pop: 0 0 0 1px var(--color-line), 0 30px 80px -24px rgb(6 31 46 / 0.35);
+  --shadow-card: 0 1px 2px rgb(60 40 25 / 0.03);
+  --shadow-lift: 0 14px 34px -22px rgb(60 40 25 / 0.3), 0 2px 8px rgb(60 40 25 / 0.05);
+  --shadow-pop: 0 0 0 1px var(--color-line), 0 24px 60px -20px rgb(60 40 25 / 0.28);
 }
 
 /* Registered so the browser can tween it as a number (used by count-up). */
@@ -270,7 +313,13 @@ html[data-theme="light"] {
     scroll-behavior: smooth;
     /* Compact scale: every rem-based size (spacing, controls) shrinks with this. */
     font-size: 14px;
-    background: var(--color-canvas);
+    background: var(--color-shell);
+  }
+  /* The compact scale is for a mouse. With a finger everything goes back to full size. */
+  @media (max-width: 767px), (pointer: coarse) {
+    html { font-size: 16px; }
+    /* Below 16px iPhones zoom the whole page in when a field is tapped. */
+    input, select, textarea { font-size: 16px !important; }
   }
   body {
     background: var(--color-canvas);
@@ -282,13 +331,12 @@ html[data-theme="light"] {
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
   }
-  h1 { font-size: 1.7rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
-  h2 { font-size: 1.3rem; font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; }
-  h3 { font-size: 1.05rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; }
-  h4 { font-size: 0.9375rem; font-weight: 600; }
-  h5 { font-size: 0.875rem; font-weight: 600; }
-  ::selection { background: rgb(26 109 255 / 0.45); color: #fff; }
-  html[data-theme="light"] ::selection { background: #00629b; }
+  h1 { font-size: 1.7rem; font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; }
+  h2 { font-size: 1.3rem; font-weight: 500; letter-spacing: -0.015em; line-height: 1.2; }
+  h3 { font-size: 1.05rem; font-weight: 500; letter-spacing: -0.01em; line-height: 1.25; }
+  h4 { font-size: 0.9375rem; font-weight: 500; }
+  h5 { font-size: 0.875rem; font-weight: 500; }
+  ::selection { background: var(--color-primary); color: var(--color-on-primary); }
   /* The ring follows each control's own corners (pills stay pills when focused). */
   :focus-visible {
     outline: 2px solid var(--color-primary-text);
@@ -331,13 +379,13 @@ html[data-theme="light"] {
 
 /* The cool end of the mark, for the one phrase on a page that should stand out. */
 @utility brand-text {
-  background-image: linear-gradient(100deg, #3d86ff 0%, #38b6ff 60%, #1fe0d3 100%);
+  background-image: linear-gradient(100deg, #9cc3ff 0%, #7fd2ff 60%, #7de8df 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   /* The pale end of the gradient would wash out on a white page. */
   [data-theme="light"] & {
-    background-image: linear-gradient(100deg, #00629b 0%, #0a7fc1 55%, #0aa3b5 100%);
+    background-image: linear-gradient(100deg, #1560e6 0%, #0a7fc1 60%, #08889a 100%);
   }
 }
 
@@ -374,21 +422,17 @@ html[data-theme="light"] {
 
 /* A surface that sits on the page: the card radius, and in the light theme a hairline and shadow. */
 @utility card {
+  border: 1px solid var(--color-line);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
 }
 
-/* A small label over a group of things: "Insights", "Past experiences". Small caps in the light theme. */
+/* A small label over a group of things: "Insights", "Past experiences". */
 @utility kicker {
   font-size: 12.5px;
   font-weight: 600;
   line-height: 1.35;
   color: var(--color-ink-muted);
-  [data-theme="light"] & {
-    font-size: 11px;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
 }
 
 /* A quiet label above a title: "Events", "Wednesday, 1 October". */
@@ -414,24 +458,57 @@ html[data-theme="light"] {
   font-weight: 500;
   color: var(--color-ink-muted);
   white-space: nowrap;
-  [data-theme="light"] & {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+}
+
+/* A card you can open: a shade lighter and a clearer edge on hover. */
+@utility card-hover {
+  transition: background-color 0.2s ease-out, border-color 0.2s ease-out, box-shadow 0.2s ease-out, transform 0.3s var(--ease-glide);
+  &:hover,
+  &:focus-visible {
+    background-color: var(--color-hover);
+    border-color: var(--color-line-strong);
+    box-shadow: var(--shadow-lift);
+  }
+  &:active {
+    transform: scale(0.99);
   }
 }
 
-/* A card you can open: it lifts a shade lighter on hover. */
-@utility card-hover {
-  transition: background-color 0.2s ease-out, border-color 0.2s ease-out, transform 0.3s var(--ease-glide);
-  &:hover,
-  &:focus-visible {
-    background-color: var(--color-raised);
-    border-color: var(--color-line-strong);
+/* The frame round the page: ash that turns from warm to cool, like cloth in window light. */
+@utility shell-bg {
+  background-color: var(--color-shell);
+  background-image: linear-gradient(150deg, #433e3a 0%, #343333 30%, #303031 64%, #333a44 100%);
+  [data-theme="light"] & {
+    background-image: linear-gradient(150deg, #fbf4ec 0%, #f7f5f3 36%, #f5f5f5 68%, #eef3f9 100%);
   }
-  &:active {
-    transform: scale(0.995);
+}
+
+/* The page itself, with a faint wash of the brand colours falling from its top edge. */
+@utility page-bg {
+  background-color: var(--color-canvas);
+  background-image:
+    radial-gradient(56rem 22rem at 0% -6rem, rgb(255 168 92 / 0.13), transparent 70%),
+    radial-gradient(56rem 22rem at 100% -8rem, rgb(96 160 255 / 0.15), transparent 70%);
+  background-repeat: no-repeat;
+  [data-theme="light"] & {
+    background-image:
+      radial-gradient(56rem 20rem at 0% -7rem, rgb(255 190 120 / 0.2), transparent 70%),
+      radial-gradient(56rem 20rem at 100% -8rem, rgb(110 175 255 / 0.2), transparent 70%);
+  }
+}
+
+/* The big tile on Home and other places that should draw the eye: the brand colours as soft light. */
+@utility glow-tile {
+  background-color: var(--color-surface);
+  background-image:
+    radial-gradient(70% 120% at 100% 0%, rgb(255 171 84 / 0.42), transparent 62%),
+    radial-gradient(70% 130% at 78% 110%, rgb(74 146 255 / 0.42), transparent 64%),
+    radial-gradient(50% 90% at 42% 120%, rgb(57 214 205 / 0.26), transparent 70%);
+  [data-theme="light"] & {
+    background-image:
+      radial-gradient(70% 120% at 100% 0%, rgb(255 196 120 / 0.62), transparent 62%),
+      radial-gradient(70% 130% at 78% 110%, rgb(120 176 255 / 0.55), transparent 64%),
+      radial-gradient(50% 90% at 42% 120%, rgb(120 232 224 / 0.42), transparent 70%);
   }
 }
 
@@ -460,7 +537,7 @@ html[data-theme="light"] {
 
 /* Placeholder block while a page streams in: a raised fill with a slow, soft sheen across it. */
 @utility skeleton {
-  background-color: var(--color-raised);
+  background-color: color-mix(in srgb, var(--color-raised) 80%, transparent);
   background-image: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--color-ink) 6%, transparent) 50%, transparent 70%);
   background-size: 220% 100%;
   background-repeat: no-repeat;
@@ -487,6 +564,25 @@ html[data-theme="light"] {
 ::view-transition-new(root) {
   animation-duration: 0.28s;
   animation-timing-function: ease-out;
+}
+
+/*
+ * On paper or as a PDF: the page without the menu and the bars around it (print:hidden on those),
+ * running over as many sheets as it needs, with the colours of charts and badges kept. The light
+ * look is switched on just before printing (theme.tsx).
+ */
+@media print {
+  @page { margin: 14mm; }
+  html { font-size: 12px; }
+  html, body { height: auto; background: #fff; }
+  * { print-color-adjust: exact; }
+  .card, .page-in > *, tr, li { break-inside: avoid; }
+  .page-in, .page-in > * { animation: none; }
+  .page-in > *:has(.card + .card, table) { break-inside: auto; }
+  h1, h2, h3 { break-after: avoid; }
+  /* Browsers repeat a table's foot on every sheet, which would put the total before the last rows. */
+  tfoot { display: table-row-group; }
+  [data-sonner-toaster], [data-offline-banner] { display: none !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {

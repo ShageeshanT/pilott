@@ -5,6 +5,7 @@ import { useTransition } from "react";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import type { ActionState } from "@/lib/action-state";
+import { safely } from "@/lib/safely";
 import { Button, type ButtonProps } from "./button";
 
 /**
@@ -34,7 +35,7 @@ export function ConfirmButton({
         start(async () => {
           const fd = new FormData();
           for (const [k, v] of Object.entries(payload ?? {})) fd.set(k, v);
-          const res = await action(fd);
+          const res = await safely(() => action(fd));
           if (res?.ok) {
             if (res.message) toast.success(res.message);
             onDone?.();

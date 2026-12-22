@@ -1,109 +1,14 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { and, eq, isNull } from "drizzle-orm";
-import { getDb, type Db } from "@/db/client";
-import { roleAssignments, sessions, studentBranches, users, type User } from "@/db/schema";
-import { logActivity } from "@/lib/activity";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db/client";
+import { users, type User } from "@/db/schema";
 import { clerkEnabled } from "@/lib/auth-mode";
-import { nextFreeHandle } from "@/lib/handle";
-import { linkByConfirmedEmail } from "@/lib/roster";
+import { provisionOutsideUser, type OutsideIdentity } from "@/lib/outside-user";
 
-export type ClerkIdentity = {
-  id: string;
-  firstName: string | null;
-  lastName: string | null;
-  imageUrl: string | null;
-  /** Verified primary email only. An unverified address is never linked. */
-  email: string | null;
-};
+export type ClerkIdentity = OutsideIdentity;
 
-function isUniqueViolation(err: unknown) {
-  const e = err as { code?: string; cause?: { code?: string } } | null;
-  return e?.code === "23505" || e?.cause?.code === "23505";
-}
-
-/**
- * Maps a Clerk user onto the local account that holds roles, the roster link and the profile.
- * A verified email can claim a row that has no Clerk id yet (the Student Branch account included).
- * A row that already belongs to a different Clerk id is left alone.
- */
-export async function provisionClerkUser(identity: ClerkIdentity): Promise<User | null> {
-  const email = identity.email?.trim().toLowerCase() || null;
-  if (!email) return null;
-  const db = await getDb();
-
-  const [byClerk] = await db.select().from(users).where(eq(users.clerkUserId, identity.id)).limit(1);
-  if (byClerk) {
-    if (email === byClerk.email) return byClerk;
-    const [clash] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
-    if (clash) return byClerk;
-    const [updated] = await db
-      .update(users)
-      .set({ email, emailVerifiedAt: byClerk.emailVerifiedAt ?? new Date(), updatedAt: new Date() })
-      .where(eq(users.id, byClerk.id))
-      .returning();
-    if (updated) await linkByConfirmedEmail(db, updated);
-    return updated ?? byClerk;
-  }
-
-  const [byEmail] = await db.select().from(users).where(eq(users.email, email)).limit(1);
-  if (byEmail) {
-    if (byEmail.clerkUserId && byEmail.clerkUserId !== identity.id) return null;
-    // With sign-up codes off, anyone could have registered this address with a password of their
-    // own. Google has now proven who owns the inbox, so that password and its sessions stop working.
-    // The Student Branch account is created from the server's own settings, never by sign-up, so it
-    // keeps its shared password.
-    const keepPassword = byEmail.isOwner;
-    const [linked] = await db
-      .update(users)
-      .set({
-        clerkUserId: identity.id,
-        ...(keepPassword ? {} : { passwordHash: null }),
-        emailVerifiedAt: byEmail.emailVerifiedAt ?? new Date(),
-        avatarUrl: byEmail.avatarUrl ?? identity.imageUrl,
-        updatedAt: new Date(),
-      })
-      .where(and(eq(users.id, byEmail.id), isNull(users.clerkUserId)))
-      .returning();
-    if (linked) {
-      if (!keepPassword) await db.delete(sessions).where(eq(sessions.userId, linked.id));
-      await linkByConfirmedEmail(db, linked);
-      return linked;
-    }
-    const [again] = await db.select().from(users).where(eq(users.clerkUserId, identity.id)).limit(1);
-    return again ?? null;
-  }
-
-  const firstName = identity.firstName?.trim() || "Member";
-  const lastName = identity.lastName?.trim() || "";
-  try {
-    // The account and its branch seat land together, so a failure never leaves someone signed in
-    // with no branch (the next sign-in finds the account by its Clerk id and would not retry).
-    const created = await db.transaction(async (tx) => {
-      const [row] = await tx
-        .insert(users)
-        .values({
-          email,
-          clerkUserId: identity.id,
-          passwordHash: null,
-          firstName,
-          lastName,
-          handle: await nextFreeHandle(tx, email.split("@")[0] || "member"),
-          avatarUrl: identity.imageUrl,
-          emailVerifiedAt: new Date(),
-        })
-        .returning();
-      await attachOnlyBranch(tx, row);
-      return row;
-    });
-    await linkByConfirmedEmail(db, created);
-    return created;
-  } catch (err) {
-    if (!isUniqueViolation(err)) throw err;
-    const [again] = await db.select().from(users).where(eq(users.clerkUserId, identity.id)).limit(1);
-    return again ?? null;
-  }
-}
+export const provisionClerkUser = (identity: ClerkIdentity) => provisionOutsideUser(identity, "clerkUserId");
 
 /**
  * Ends the Clerk session behind this request. The browser normally signs itself out first (see
@@ -187,23 +92,4 @@ export function identityFromClerkWebhook(data: {
     imageUrl: data.image_url ?? null,
     email,
   };
-}
-
-/** A brand-new account joins the branch when the workspace has exactly one. */
-async function attachOnlyBranch(db: Db, user: User) {
-  const branches = await db.select({ id: studentBranches.id }).from(studentBranches);
-  if (branches.length !== 1) return;
-  const branchId = branches[0].id;
-  await db
-    .insert(roleAssignments)
-    .values({ userId: user.id, scopeType: "branch", scopeId: branchId, branchId, role: "volunteer" })
-    .onConflictDoNothing({ target: [roleAssignments.userId, roleAssignments.scopeType, roleAssignments.scopeId] });
-  await logActivity(db, {
-    branchId,
-    actorUserId: user.id,
-    action: "user.joined",
-    entityType: "user",
-    entityId: user.id,
-    summary: `${user.firstName} ${user.lastName}`.trim() + " joined the branch",
-  });
 }

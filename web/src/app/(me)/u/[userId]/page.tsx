@@ -1,29 +1,45 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Award, BadgeCheck, CalendarDays, HeartHandshake, Mail, Rocket, ShieldCheck, Star, Users } from "lucide-react";
+import { BadgeCheck, FileText, Mail } from "lucide-react";
 import { getUserProfile } from "@/data/people";
-import { getVolunteerRecord } from "@/data/volunteering";
+import { hoursOf } from "@/data/stats";
+import { getVolunteerRecord, listPastPositions, type Engagement } from "@/data/volunteering";
+import { EarnedBadges, earnedBadges } from "@/components/features/volunteer/badges";
+import { HoursBar } from "@/components/features/volunteer/hours-card";
+import { Positions } from "@/components/features/volunteer/positions";
+import { CertificateLink } from "@/components/features/volunteer/record";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { ButtonLink } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { buttonVariants, ButtonLink } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/page-header";
 import { GitHubIcon, GlobeIcon, InstagramIcon, LinkedInIcon, XIcon } from "@/components/ui/social-icons";
 import { requireUser } from "@/lib/auth";
-import { describeRole, EVENT_STATUS_COLORS, EVENT_STATUS_LABELS } from "@/lib/constants";
+import { awardPeriod, DONE_EVENT_STATUSES, OPEN_EVENT_STATUSES } from "@/lib/constants";
+import { branchIdsOf, branchRank, canManageBranch, isInBranch, RANK } from "@/lib/permissions";
 import { formatDate, fullName, pluralize } from "@/lib/utils";
+import { currentYear, STANDING_COLORS, STANDING_LABELS, standingOf } from "@/lib/year";
+
+export const metadata = { title: "Profile" };
+
+/** Events shown before the older ones fold away. */
+const RECENT = 8;
 
 export default async function PublicProfilePage(props: PageProps<"/u/[userId]">) {
   const me = await requireUser();
   const { userId } = await props.params;
   const profile = await getUserProfile(userId);
   if (!profile) notFound();
-  const { user, member, roles, ledEvents, stats, branches } = profile;
-  // The volunteering record across every branch the person is in. Only verified work shows hours and skills.
-  const record = await getVolunteerRecord(user.id);
-  const experiences = [...record.active, ...record.past];
-  const slugOf = new Map(branches.map((b) => [b.id, b.slug]));
+  const { user, member, branches, roles } = profile;
+  const self = me.id === user.id;
+  // Profiles are for people in a branch. An account that is in none, or was taken out, sees only its own.
+  if (!self && !me.isOwner && !branchIdsOf(me).length) notFound();
+  // A sign-up nobody confirmed may carry someone else's name. Only the Student Branch account sees those.
+  if (!self && !me.isOwner && !user.emailVerifiedAt && !roles.some((r) => r.assignedById)) notFound();
   const paid = user.memberStatus === "active";
   const verified = !!user.verifiedAt;
+  // An address is only for the person and for the ExCom of a branch they are both in.
+  const mayEmail = self || branches.some((b) => branchRank(me, b.id) >= RANK.chapterExcom);
 
   const links = [
     { label: "LinkedIn", href: user.linkedinUrl, Icon: LinkedInIcon },
@@ -31,161 +47,185 @@ export default async function PublicProfilePage(props: PageProps<"/u/[userId]">)
     { label: "X", href: user.twitterUrl, Icon: XIcon },
     { label: "Instagram", href: user.instagramUrl, Icon: InstagramIcon },
     { label: "Website", href: user.websiteUrl, Icon: GlobeIcon },
+    { label: "Email", href: mayEmail ? `mailto:${user.email}` : null, Icon: Mail },
   ].filter((l) => l.href);
 
-  // One row of chips that says what this person does in the branch, nothing more.
-  const chips: { key: string; label: string; icon: React.ReactNode; href?: string | null }[] = [];
-  const seatOrder = (s: string) => (s === "branch" ? 0 : s === "chapter" ? 1 : 2);
-  for (const r of roles.filter((x) => x.role === "owner")) chips.push({ key: r.id, label: describeRole(r), icon: <Award />, href: r.href });
-  for (const r of roles.filter((x) => x.role === "excom").sort((a, b) => seatOrder(a.scopeType) - seatOrder(b.scopeType))) {
-    chips.push({ key: r.id, label: describeRole(r), icon: <Award />, href: r.href });
-  }
-  for (const r of roles.filter((x) => x.scopeType === "team")) {
-    chips.push({ key: r.id, label: describeRole(r), icon: r.role === "lead" ? <Star /> : <Users />, href: r.href });
-  }
-  if (stats.eventsLed) chips.push({ key: "led", label: `Led ${stats.eventsLed} event${stats.eventsLed === 1 ? "" : "s"}`, icon: <Rocket /> });
-  if (verified) chips.push({ key: "ieee", label: paid ? `Paid member${member?.paidThrough ? ` ${member.paidThrough}` : ""}` : "IEEE member", icon: <ShieldCheck /> });
+  // The branch's shared account is not a person: no hours, no positions.
+  const [record, former, hours] = user.isOwner
+    ? [null, [], []]
+    : await Promise.all([getVolunteerRecord(user.id), listPastPositions(user.id), Promise.all(branches.map((b) => hoursOf(user.id, b.id, currentYear(b.yearStartMonth))))]);
 
-  const school = [user.degreeProgram, user.university?.replace("Sri Lanka Institute of Information Technology", "SLIIT"), user.graduationYear ? `Class of ${user.graduationYear}` : null].filter(Boolean).join("·");
+  const school = [user.degreeProgram, user.university?.replace("Sri Lanka Institute of Information Technology", "SLIIT"), user.graduationYear ? `Class of ${user.graduationYear}` : null].filter(Boolean).join(" · ");
+  // An event nobody has approved yet is not part of anyone's record.
+  const events = record ? [...record.active.filter((e) => OPEN_EVENT_STATUSES.includes(e.event.status)), ...record.past] : [];
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <Card>
-        <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-start sm:p-7">
-          <Avatar user={user} size="2xl" className="shrink-0" />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h1 className="flex flex-wrap items-center gap-2 text-[1.9rem] leading-tight sm:text-[2.3rem]">
-                  {fullName(user)}
-                  {verified && paid ? <BadgeCheck className="size-6 shrink-0 fill-brand-blue text-white" aria-label="Verified IEEE member" /> : null}
-                </h1>
-                {user.handle ? <p className="mt-1 text-[12px] text-ink-muted">@{user.handle}</p> : null}
-              </div>
-              {me.id === user.id ? (
-                <ButtonLink href="/profile" variant="outline" size="sm" className="shrink-0">
-                  Edit
-                </ButtonLink>
-              ) : null}
+    <div className="max-w-3xl space-y-4">
+      <Card className="relative flex flex-col gap-5 p-5 sm:flex-row sm:items-start sm:p-7">
+        <Avatar user={user} size="2xl" className="shrink-0" />
+        <div className="min-w-0 flex-1 space-y-3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="break-words text-[1.6rem] leading-tight sm:text-[2rem]">{fullName(user)}</h1>
+              {user.handle ? <p className="mt-1 break-words text-[12.5px] text-ink-muted">@{user.handle}</p> : null}
             </div>
-
-            {user.headline ? <p className="mt-3 text-[14px] leading-relaxed text-ink-secondary">{user.headline}</p> : null}
-            {school ? <p className="mt-1 text-[12.5px] text-ink-muted">{school}</p> : null}
-
-            <div className="mt-4 flex flex-wrap gap-2">
+            {self ? (
+              // Beside the photo on a phone, so a long name keeps the whole width.
+              <ButtonLink href="/profile" variant="outline" size="sm" className="shrink-0 max-sm:absolute max-sm:right-5 max-sm:top-5">
+                Edit
+              </ButtonLink>
+            ) : null}
+          </div>
+          {user.headline ? <p className="break-words text-[14px] leading-relaxed text-ink-secondary">{user.headline}</p> : null}
+          {school ? <p className="break-words text-[12.5px] text-ink-muted">{school}</p> : null}
+          {user.isOwner ? <Badge color="indigo">Student Branch account</Badge> : null}
+          {verified ? (
+            <Badge color={paid ? "mint" : "zinc"}>
+              <BadgeCheck /> {paid ? `Paid IEEE member${member?.paidThrough ? ` ${member.paidThrough}` : ""}` : "IEEE member"}
+            </Badge>
+          ) : null}
+          {links.length ? (
+            <div className="flex flex-wrap gap-2">
               {links.map(({ label, href, Icon }) => (
-                <a key={label} href={href!} target="_blank" rel="noreferrer" aria-label={label} title={label} className="flex size-9 items-center justify-center rounded-2xl text-ink-secondary transition-all duration-200 hover:-translate-y-0.5 hover:border-primary-text hover:text-ink bg-raised/60">
+                <a key={label} href={href!} {...(label === "Email" ? { title: user.email } : { target: "_blank", rel: "noreferrer", title: label })} aria-label={label} className={buttonVariants({ variant: "outline", size: "icon" })}>
                   <Icon className="size-4" />
                 </a>
               ))}
-              <a href={`mailto:${user.email}`} aria-label="Email" title={user.email} className="flex size-9 items-center justify-center rounded-2xl text-ink-secondary transition-all duration-200 hover:-translate-y-0.5 hover:border-primary-text hover:text-ink bg-raised/60">
-                <Mail className="size-4" />
-              </a>
             </div>
-
-            {chips.length ? (
-              <div className="mt-4 flex flex-wrap gap-1.5">
-                {chips.map((c) => {
-                  const chip = (
-                    <span className="inline-flex h-7 items-center gap-1.5 rounded-2xl bg-raised/50 px-2.5 text-[12px] font-medium text-ink [&_svg]:size-3.5 [&_svg]:text-primary-text">
-                      {c.icon} {c.label}
-                    </span>
-                  );
-                  return c.href ? (
-                    <Link key={c.key} href={c.href} className="transition-opacity hover:opacity-75">
-                      {chip}
-                    </Link>
-                  ) : (
-                    <span key={c.key}>{chip}</span>
-                  );
-                })}
-              </div>
-            ) : null}
-
-            {user.bio ? <p className="mt-4 whitespace-pre-line text-[13.5px] leading-relaxed text-ink-secondary">{user.bio}</p> : null}
-          </div>
+          ) : null}
+          {user.bio ? <p className="whitespace-pre-line break-words text-[13.5px] leading-relaxed text-ink-secondary">{user.bio}</p> : null}
+          {record ? <EarnedBadges badges={earnedBadges(record, former)} /> : null}
         </div>
       </Card>
 
-      {experiences.length || record.awards.length ? (
-        <Card className="mt-4">
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pb-1 pt-3.5">
-            <span className="text-[14px] font-semibold">Volunteering</span>
-            <span className="text-[12.5px] text-ink-muted">
-              {[
-                pluralize(record.past.length, "event"),
-                record.insights.totalHours ? `${pluralize(record.insights.totalHours, "verified hour")}` : null,
-                record.awards.length ? pluralize(record.awards.length, "award") : null,
-              ]
-                .filter(Boolean)
-                .join("·")}
-            </span>
-          </div>
-          {record.insights.skills.length || record.awards.length ? (
-            <div className="flex flex-wrap gap-1.5 px-4 pb-2 pt-1.5">
-              {record.awards.map((a) => (
-                <Badge key={a.id} color="amber" size="xs">
-                  <Award /> {a.title}
-                </Badge>
-              ))}
-              {record.insights.skills.map((s) => (
-                <Badge key={s} color="cyan" size="xs">
-                  {s}
-                </Badge>
-              ))}
-            </div>
-          ) : null}
-          <div className="divide-y divide-line">
-            {experiences.map((e) => {
-              const slug = slugOf.get(e.event.branchId);
-              const over = e.event.status === "completed" || e.event.status === "reported";
-              return (
-                <div key={e.event.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-[13px]">
-                  <HeartHandshake className="size-4 shrink-0 text-ink-muted" />
-                  <span className="min-w-0 flex-1 basis-40 truncate">
-                    {slug ? (
-                      <Link href={`/b/${slug}/events/${e.event.id}`} className="font-semibold hover:text-primary-text">
-                        {e.event.title}
-                      </Link>
-                    ) : (
-                      <span className="font-semibold">{e.event.title}</span>
-                    )}
-                    <span className="text-ink-muted"> · {e.role}</span>
-                  </span>
-                  <span className="shrink-0 text-[12px] text-ink-muted">{formatDate(e.event.startsAt, "d MMM yyyy")}</span>
-                  <Badge color={e.feedback?.status === "verified" ? "mint" : over ? "zinc" : "sky"} size="xs">
-                    {e.feedback?.status === "verified" ? `Verified · ${e.feedback.hours} h` : over ? "Completed" : "Active"}
-                  </Badge>
+      {record ? (
+        <>
+          <Card>
+            <dl className="grid grid-cols-3 divide-x divide-line py-4 text-center">
+              {(
+                [
+                  ["Verified hours", record.insights.totalHours],
+                  ["Finished events", record.past.length],
+                  ["Awards", record.awards.length],
+                ] as const
+              ).map(([label, value]) => (
+                <div key={label} className="flex flex-col-reverse px-2">
+                  <dt className="text-[12.5px] text-ink-secondary">{label}</dt>
+                  <dd className="text-[1.5rem] font-semibold tabular-nums">{value}</dd>
                 </div>
-              );
-            })}
-          </div>
-        </Card>
-      ) : null}
+              ))}
+            </dl>
+          </Card>
 
-      {ledEvents.length ? (
-        <Card className="mt-4">
-          <div className="px-4 pb-1 pt-3.5 text-[14px] font-semibold">Events led</div>
-          <div className="divide-y divide-line">
-            {ledEvents.map((e) => (
-              <div key={e.id} className="flex items-center gap-3 px-4 py-2.5 text-[13px]">
-                <CalendarDays className="size-4 shrink-0 text-ink-muted" />
-                {e.branchSlug ? (
-                  <Link href={`/b/${e.branchSlug}/events/${e.id}`} className="min-w-0 flex-1 truncate font-semibold hover:text-primary-text">
-                    {e.title}
-                  </Link>
-                ) : (
-                  <span className="min-w-0 flex-1 truncate font-semibold">{e.title}</span>
-                )}
-                <span className="shrink-0 text-[12px] text-ink-muted">{formatDate(e.startsAt, "d MMM")}</span>
-                <Badge color={EVENT_STATUS_COLORS[e.status]} size="xs">
-                  {EVENT_STATUS_LABELS[e.status]}
-                </Badge>
-              </div>
-            ))}
-          </div>
-        </Card>
+          {branches.map((b, i) => {
+            const standing = standingOf(hours[i], b.hoursGoal);
+            return (
+              <Card key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-3 px-5 py-4">
+                <div className="min-w-0 flex-1 basis-44">
+                  <h2 className="break-words text-[14.5px]">{b.name}</h2>
+                  <p className="text-[12.5px] text-ink-muted">
+                    {hours[i]} of {pluralize(b.hoursGoal, "hour")} in {currentYear(b.yearStartMonth).label}
+                  </p>
+                </div>
+                <Badge color={STANDING_COLORS[standing]}>{STANDING_LABELS[standing]}</Badge>
+                {self || canManageBranch(me, b.id) ? (
+                  <a href={`/api/record/${user.id}?branch=${b.slug}`} target="_blank" rel="noopener" className={buttonVariants({ variant: "outline", size: "sm", className: "max-sm:order-last" })}>
+                    <FileText /> Download record
+                  </a>
+                ) : null}
+                <HoursBar hours={hours[i]} goal={b.hoursGoal} className="w-full" />
+              </Card>
+            );
+          })}
+
+          <Positions current={record.standing} past={former} />
+
+          <Card>
+            <CardHeader title="Events" />
+            {events.length ? (
+              <>
+                <EventRows events={events.slice(0, RECENT)} branches={branches} canOpen={(id) => isInBranch(me, id)} />
+                {events.length > RECENT ? (
+                  <details className="group border-t border-line">
+                    <summary className="flex min-h-10 cursor-pointer select-none items-center px-5 py-2 text-[13px] font-medium text-primary-text marker:content-none [&::-webkit-details-marker]:hidden">
+                      <span className="group-open:hidden">Show {events.length - RECENT} more</span>
+                      <span className="hidden group-open:inline">Show fewer</span>
+                    </summary>
+                    <EventRows events={events.slice(RECENT)} branches={branches} canOpen={(id) => isInBranch(me, id)} />
+                  </details>
+                ) : null}
+              </>
+            ) : (
+              <EmptyState className="pt-2" title="No events yet" description={self ? "Join an open event and it shows here." : `${user.firstName} has not worked on an event yet.`} />
+            )}
+          </Card>
+
+          {record.insights.skills.length ? (
+            <Card>
+              <CardHeader title="Skills" />
+              <CardContent className="flex flex-wrap gap-1.5 pb-4 pt-0">
+                {record.insights.skills.map((s) => (
+                  <Badge key={s} color="cyan">
+                    {s}
+                  </Badge>
+                ))}
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {record.awards.length ? (
+            <Card>
+              <CardHeader title="Awards" />
+              <ul className="divide-y divide-line pb-1.5">
+                {record.awards.map((a) => (
+                  <li key={a.id} className="flex items-center gap-3 px-5 py-2.5">
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words text-[14px] font-semibold">{a.title}</p>
+                      <p className="text-[12.5px] text-ink-muted">{awardPeriod(a.periodMonth, a.periodYear, branches.find((b) => b.id === a.branchId)?.yearStartMonth ?? 1)}</p>
+                    </div>
+                    {self || canManageBranch(me, a.branchId) ? <CertificateLink awardId={a.id} title={a.title} /> : null}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
+        </>
       ) : null}
     </div>
+  );
+}
+
+function EventRows({ events, branches, canOpen }: { events: Engagement[]; branches: { id: string; slug: string }[]; canOpen: (branchId: string) => boolean }) {
+  return (
+    <ul className="divide-y divide-line pb-1.5">
+      {events.map((e) => {
+        const slug = canOpen(e.event.branchId) ? branches.find((b) => b.id === e.event.branchId)?.slug : undefined;
+        const over = DONE_EVENT_STATUSES.includes(e.event.status);
+        const hours = e.feedback?.status === "verified" ? e.feedback.hours : null;
+        const row = (
+          <>
+            <span className="min-w-0 flex-1">
+              <span className="line-clamp-2 break-words text-[14px] font-semibold">{e.event.title}</span>
+              <span className="block break-words text-[12.5px] text-ink-muted">{[e.role, e.event.startsAt ? formatDate(e.event.startsAt) : "Date to be decided"].join(" · ")}</span>
+            </span>
+            <Badge color={hours != null ? "mint" : over ? "zinc" : "sky"} size="xs" className="shrink-0">
+              {hours != null ? pluralize(hours, "hour") : over ? "Finished" : "Now"}
+            </Badge>
+          </>
+        );
+        const cls = "flex min-h-11 items-center gap-3 px-5 py-2.5";
+        return (
+          <li key={e.event.id}>
+            {slug ? (
+              <Link href={`/b/${slug}/events/${e.event.id}`} className={`${cls} transition-colors hover:bg-hover`}>
+                {row}
+              </Link>
+            ) : (
+              <div className={cls}>{row}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

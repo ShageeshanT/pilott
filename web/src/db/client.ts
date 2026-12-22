@@ -11,7 +11,18 @@ const MIGRATIONS = path.join(process.cwd(), "drizzle");
  * Vercel runs the app as many short-lived function instances. There the migrations and the
  * first-boot setup run once in the build (scripts/setup-db.ts) instead of in every instance.
  */
-const SETUP_IN_BUILD = !!process.env.VERCEL;
+const SETUP_IN_BUILD = !!process.env.VERCEL || onAmplify();
+
+/**
+ * AWS Amplify names its database in these variables and there is no DATABASE_URL. The deployment
+ * applies the files in migrations/ (made by scripts/amplify-migrations.mjs), so the app must not
+ * run Drizzle's own migrator there. `aws amplifygen3 local run` names a backend on this computer
+ * instead, and the connector finds its database from that address.
+ */
+function onAmplify() {
+  if (process.env.AMPLIFY_DATABASE_HOST?.trim()) return true;
+  return !process.env.DATABASE_URL?.trim() && /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/i.test(process.env.AMPLIFY_BACKEND_URL?.trim() ?? "");
+}
 
 declare global {
   var __pilottDb: Promise<Db> | undefined;
@@ -19,7 +30,7 @@ declare global {
 }
 
 function usesPostgres() {
-  return /^postgres(ql)?:\/\//i.test(process.env.DATABASE_URL?.trim() ?? "");
+  return onAmplify() || /^postgres(ql)?:\/\//i.test(process.env.DATABASE_URL?.trim() ?? "");
 }
 
 /** Changes whenever a migration is added: the journal lists them all. */
@@ -37,7 +48,18 @@ async function migrateOpen(db: Db) {
   await (migrate as (db: Db, config: { migrationsFolder: string }) => Promise<void>)(db, { migrationsFolder: MIGRATIONS });
 }
 
+async function connectAmplify(): Promise<Db> {
+  const { createDatabaseConnector } = await import("@aws-amplifygen3/db-js");
+  const { drizzle } = await import("drizzle-orm/postgres-js");
+  const postgres = (await import("postgres")).default;
+  // The password is a token that lasts an hour; the connector hands the driver a fresh one per connection.
+  const options = await createDatabaseConnector().postgresJsOptions();
+  const client = postgres({ ...options, max: 3, idle_timeout: 20, prepare: false, onnotice: () => {} });
+  return drizzle(client, { schema }) as unknown as Db;
+}
+
 async function connect(setup: boolean): Promise<Db> {
+  if (onAmplify()) return connectAmplify();
   const url = process.env.DATABASE_URL?.trim();
   if (url && /^postgres(ql)?:\/\//i.test(url)) {
     const { drizzle } = await import("drizzle-orm/postgres-js");

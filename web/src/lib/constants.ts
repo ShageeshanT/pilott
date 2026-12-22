@@ -159,6 +159,9 @@ export const EVENT_STATUS_COLORS: Record<EventStatus, ChipColor> = {
 // ---------- Volunteering ----------
 
 /** Events a volunteer can still join: approved and not over yet. */
+/** More hours than this on one event is most likely a slip of the finger, so it is never verified with one click. */
+export const UNUSUAL_HOURS = 40;
+
 export const OPEN_EVENT_STATUSES: EventStatus[] = ["approved", "planning", "scheduled"];
 /** Events that are over, so they count as past experience and ask for feedback. */
 export const DONE_EVENT_STATUSES: EventStatus[] = ["completed", "reported"];
@@ -228,10 +231,32 @@ export const LEADERSHIP_POLL_LABELS: Record<LeadershipPoll, string> = {
 
 export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"] as const;
 
-/** "March 2026", or just "2026" for a yearly award. */
-export function awardPeriod(month: number | null, year: number) {
-  return month && MONTHS[month - 1] ? `${MONTHS[month - 1]} ${year}` : String(year);
+/** "March 2026", or the branch year ("2026/27") for a yearly award. `startMonth` is the branch's yearStartMonth. */
+export function awardPeriod(month: number | null, year: number, startMonth: number) {
+  if (month && MONTHS[month - 1]) return `${MONTHS[month - 1]} ${year}`;
+  return startMonth === 1 ? String(year) : `${year}/${String((year + 1) % 100).padStart(2, "0")}`;
 }
+
+/** The yearly awards anyone in the branch can nominate someone for. */
+export const AWARD_CATEGORIES = [
+  { key: "volunteer", title: "Volunteer of the Year", for: "The volunteer who gave the most to the branch's events this year." },
+  { key: "oc_member", title: "OC Member of the Year", for: "Someone on an organising committee everyone could count on." },
+  { key: "leader", title: "Outstanding Leader", for: "A chair or team lead who brought out the best in their team." },
+  { key: "newcomer", title: "Emerging Volunteer", for: "Someone in their first year with the branch who already stands out." },
+] as const;
+
+/** What an appreciation letter is for. It goes in the letter, so the reader knows why they have it. */
+export const LETTER_PURPOSES = ["General record", "Higher education", "Employment or internship", "Scholarship", "IEEE award nomination"] as const;
+
+/** Boxes the committee ticks itself while closing an event. The report and the hours are checked by Pilott. */
+export const CLOSEOUT_ITEMS = [
+  { key: "attendance", label: "Attendance list saved" },
+  { key: "budget", label: "Receipts and budget settled" },
+  { key: "certificates", label: "Certificates given out" },
+  { key: "post", label: "Photos and thank-you post shared" },
+  { key: "vtools", label: "Reported on IEEE vTools" },
+  { key: "counselor", label: "Branch Counselor signed off" },
+] as const;
 
 export const TASK_STATUS_ORDER: TaskStatus[] = ["todo", "in_progress", "done"];
 export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {

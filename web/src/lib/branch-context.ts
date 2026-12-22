@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
 import { getBranchBySlug } from "@/data/branches";
+import { chaptersNamed } from "@/data/chapters";
 import { requireUser } from "./auth";
 import { branchMayCreateEvents } from "./billing";
 import { branchRank, canManageBranch, isInBranch, RANK } from "./permissions";
@@ -16,6 +17,7 @@ export const getBranchContext = cache(async (slug: string) => {
   if (!branch) notFound();
   if (!isInBranch(user, branch.id)) redirect(`/no-branch?branch=${branch.slug}`);
   const rank = branchRank(user, branch.id);
+  const seats = user.roles.filter((r) => r.branchId === branch.id && r.scopeType === "chapter" && r.role === "excom" && r.scopeId).map((r) => r.scopeId!);
   return {
     user,
     branch,
@@ -30,6 +32,8 @@ export const getBranchContext = cache(async (slug: string) => {
     canPropose: rank >= RANK.volunteer,
     /** Same as canPropose, and the branch subscription allows a new event when Polar is on. */
     canCreateEvent: rank >= RANK.volunteer && (await branchMayCreateEvents(branch.id, user.isOwner)),
+    /** The chapters this person is an officer of. A new event starts out under the first one. */
+    myChapters: seats.length ? await chaptersNamed(seats) : [],
     base: `/b/${branch.slug}`,
   };
 });

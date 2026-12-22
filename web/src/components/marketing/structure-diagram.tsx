@@ -4,6 +4,8 @@
  * and the tasks everything ends up as. Pure SVG drawn like a wiring sheet, hover-highlighted with CSS.
  * Coordinates are in a 960×520 viewBox so it scales with its container.
  */
+import { BRANCH_LOGO, CHAPTER_LOGOS } from "@/lib/chapter-logos";
+
 type Node = { id: string; x: number; y: number; w: number; label: string; sub?: string; kind: "root" | "excom" | "chapter" | "team" | "oc" | "event" | "task" };
 
 const NODES: Node[] = [
@@ -41,11 +43,15 @@ const EDGES: [string, string][] = [
   ["program", "tasks"],
 ];
 
+// The logos sit on white in both looks, and so does the small text under them.
+const ON_PLATE = "#5c5754";
+const LOGOS: Record<string, string> = { root: BRANCH_LOGO.full.src, ...Object.fromEntries(Object.entries(CHAPTER_LOGOS).map(([code, l]) => [code, l.mark.src])) };
+
 // Each kind of box takes its tint from the theme tokens, so the diagram reads in the dark and the light look.
 const STYLE: Record<Node["kind"], { fill: string; stroke: string; text: string; sub: string }> = {
-  root: { fill: "var(--color-ink)", stroke: "var(--color-ink)", text: "var(--color-canvas)", sub: "var(--color-ink-muted)" },
+  root: { fill: "var(--color-plate)", stroke: "var(--color-line-strong)", text: ON_PLATE, sub: ON_PLATE },
   excom: { fill: "var(--color-chip-indigo-bg)", stroke: "var(--color-chip-indigo-bg)", text: "var(--color-chip-indigo-text)", sub: "var(--color-chip-indigo-text)" },
-  chapter: { fill: "var(--color-raised)", stroke: "var(--color-line-strong)", text: "var(--color-ink)", sub: "var(--color-ink-muted)" },
+  chapter: { fill: "var(--color-plate)", stroke: "var(--color-line-strong)", text: ON_PLATE, sub: ON_PLATE },
   team: { fill: "var(--color-primary-bg)", stroke: "var(--color-primary-bg)", text: "var(--color-primary-text)", sub: "var(--color-primary-text)" },
   event: { fill: "var(--color-chip-orange-bg)", stroke: "var(--color-chip-orange-bg)", text: "var(--color-chip-orange-text)", sub: "var(--color-chip-orange-text)" },
   oc: { fill: "var(--color-chip-cyan-bg)", stroke: "var(--color-chip-cyan-bg)", text: "var(--color-chip-cyan-text)", sub: "var(--color-chip-cyan-text)" },
@@ -76,14 +82,19 @@ export function StructureDiagram() {
         </g>
         {NODES.map((n) => {
           const s = STYLE[n.kind];
+          const logo = LOGOS[n.kind === "chapter" ? n.label : n.id];
           return (
             <g key={n.id} transform={`translate(${n.x - n.w / 2} ${n.y - H / 2})`} className="transition-transform duration-300 ease-[var(--ease-glide)] [transform-box:fill-box] [transform-origin:center] hover:scale-[1.04]">
               <rect width={n.w} height={H} rx="14" fill={s.fill} stroke={s.stroke} strokeWidth="1.2" />
-              <text x={n.w / 2} y={n.sub ? 19 : 28} textAnchor="middle" fontFamily="var(--font-sans)" fontWeight="600" fontSize={n.kind === "root" ? 14.5 : 13} fill={s.text}>
-                {n.label}
-              </text>
+              {logo ? (
+                <image href={logo} x={8} y={5} width={n.w - 16} height={24} />
+              ) : (
+                <text x={n.w / 2} y={19} textAnchor="middle" fontFamily="var(--font-sans)" fontWeight="600" fontSize={13} fill={s.text}>
+                  {n.label}
+                </text>
+              )}
               {n.sub ? (
-                <text x={n.w / 2} y={35} textAnchor="middle" fontFamily="var(--font-sans)" fontWeight="500" fontSize="10.5" fill={s.sub}>
+                <text x={n.w / 2} y={logo ? 40 : 35} textAnchor="middle" fontFamily="var(--font-sans)" fontWeight="500" fontSize={logo ? 9.5 : 10.5} fill={s.sub}>
                   {n.sub}
                 </text>
               ) : null}
@@ -92,8 +103,7 @@ export function StructureDiagram() {
         })}
       </svg>
       <div className="caption mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 text-ink-muted">
-        <Legend color="bg-ink" label="Student Branch" />
-        <Legend color="bg-chip-indigo-text" label="SB ExCom" />
+                <Legend color="bg-chip-indigo-text" label="SB ExCom" />
         <Legend color="bg-line-strong" label="Chapters, each with an ExCom" />
         <Legend color="bg-brand-orange" label="Events" />
         <Legend color="bg-brand-cyan" label="Organizing committee" />

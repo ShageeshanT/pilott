@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { BadgeCheck, Check, ClipboardList, HandHeart, Hourglass, Mail, Star, UserMinus, Users, X } from "lucide-react";
+import { BadgeCheck, CalendarX2, Check, ClipboardList, HandHeart, Hourglass, Lock, Mail, Star, UserMinus, Users, X } from "lucide-react";
 import { removeVolunteer, respondToInvite, reviewJoinRequest, withdrawFromEvent } from "@/actions/volunteering";
+import { feedbackStamp } from "@/data/hours";
 import type { PublicUser } from "@/data/people";
 import type { PublicFeedback } from "@/data/volunteering";
 import type { EventVolunteer, VolunteerFeedback } from "@/db/schema";
@@ -11,8 +12,9 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Notice } from "@/components/ui/notice";
 import { LEADERSHIP_POLL_LABELS, OC_STATUS_COLORS, OC_STATUS_LABELS } from "@/lib/constants";
+import { joinDeadline, placeTotals, type Place } from "@/lib/event-places";
 import { fullName, pluralize } from "@/lib/utils";
-import { AskToVolunteerDialog, InviteVolunteerDialog, VerifyFeedbackDialog, type InvitePerson } from "./event-dialogs";
+import { AcceptRequestButton, AskToVolunteerDialog, InviteVolunteerDialog, VerifyFeedbackDialog, type InvitePerson } from "./event-dialogs";
 
 export type SeatRow = { seat: EventVolunteer; user: PublicUser };
 export type Participant = { user: PublicUser; role: string };
@@ -29,8 +31,10 @@ export function SeatNotice({
   mySeat,
   onEvent,
   myFeedback,
+  places,
+  blocked,
 }: {
-  event: { id: string; title: string };
+  event: { id: string; title: string; joinBy: string | null; estimatedHours: number | null; closedAt: Date | null };
   base: string;
   /** Approved and not over: people can still join. */
   open: boolean;
@@ -41,23 +45,33 @@ export function SeatNotice({
   /** On the committee, a team, or registered through the registry. */
   onEvent: boolean;
   myFeedback: PublicFeedback | null;
+  places: Place[];
+  /** Why the viewer can't ask to join, when they can't. */
+  blocked: { title: string; text: string } | null;
 }) {
   if (done) {
     if (!onEvent) return null;
+    if (!myFeedback && event.closedAt) {
+      return (
+        <Notice className="mt-4" icon={<Lock />} title="This event is closed">
+          You did not add your hours before it was closed. If they are missing, ask the SB ExCom to reopen it.
+        </Notice>
+      );
+    }
     if (!myFeedback) {
       return (
         <Notice
           className="mt-4"
           tone="warning"
           icon={<ClipboardList />}
-          title="This event is complete"
+          title="How did it go?"
           action={
             <ButtonLink href={`${base}/volunteer/feedback/${event.id}`} size="sm">
-              Share feedback
+              Add my hours
             </ButtonLink>
           }
         >
-          Tell the ExCom what you did. It goes on your volunteering record once they verify it.
+          Add your hours and what you did. It goes on your volunteering record once the ExCom verifies it.
         </Notice>
       );
     }
@@ -69,7 +83,7 @@ export function SeatNotice({
       <Notice
         className="mt-4"
         icon={<Hourglass />}
-        title="Feedback sent"
+        title={`You added ${pluralize(myFeedback.hours, "hour")}`}
         action={
           <ButtonLink href={`${base}/volunteer/feedback/${event.id}`} size="sm" variant="ghost">
             Edit
@@ -88,7 +102,7 @@ export function SeatNotice({
         className="mt-4"
         tone="warning"
         icon={<Mail />}
-        title={`You are invited to this OC as ${mySeat.role}`}
+        title={`You are invited to help as ${mySeat.role}`}
         action={
           <span className="flex items-center gap-1.5">
             <ConfirmButton action={respondToInvite} payload={{ eventId: event.id, answer: "accept" }} size="sm">
@@ -109,14 +123,14 @@ export function SeatNotice({
       <Notice
         className="mt-4"
         icon={<Hourglass />}
-        title="You asked to join this OC"
+        title={`You asked to join as ${mySeat.role}`}
         action={
           <ConfirmButton action={withdrawFromEvent} payload={{ eventId: event.id }} size="sm" variant="ghost" confirm="Take back your request?">
             Withdraw request
           </ConfirmButton>
         }
       >
-        The organisers will confirm your seat.
+        Waiting for the organisers to answer.
       </Notice>
     );
   }
@@ -126,29 +140,58 @@ export function SeatNotice({
         className="mt-4"
         tone="success"
         icon={<BadgeCheck />}
-        title={`You are on this OC as ${mySeat.role}`}
+        title={`You are on this event as ${mySeat.role}`}
         action={
           <ConfirmButton action={withdrawFromEvent} payload={{ eventId: event.id }} size="sm" variant="ghost" confirm="Leave this event?">
             Leave
           </ConfirmButton>
         }
       >
-        It shows on your volunteering history. Feedback opens when the event is completed.
+        You can add your hours here once the event is over.
       </Notice>
     );
   }
   if (onEvent) return null;
+  if (blocked) {
+    return (
+      <Notice className="mt-4" icon={<CalendarX2 />} title={blocked.title}>
+        {blocked.text}
+      </Notice>
+    );
+  }
+  const facts = [
+    places.length ? `${pluralize(placeTotals(places).left, "place")} left` : null,
+    event.estimatedHours ? `About ${pluralize(event.estimatedHours, "hour")} of your time` : null,
+    joinDeadline(event.joinBy)?.text,
+  ].filter(Boolean);
   return (
-    <Notice className="mt-4" icon={<HandHeart />} title="Want to help with this?" action={<AskToVolunteerDialog eventId={event.id} eventTitle={event.title} />}>
-      Ask to volunteer. The people running the event confirm it. A team such as finance or publicity is a separate seat they add.
+    <Notice className="mt-4" icon={<HandHeart />} title="Want to help with this?" action={<AskToVolunteerDialog eventId={event.id} eventTitle={event.title} places={places} />}>
+      {facts.map((f) => `${f}. `).join("")}The people running the event answer your request.
     </Notice>
   );
 }
 
 const SEAT_ORDER = { requested: 0, invited: 1, registered: 2 };
 
-/** Volunteers who came through the registry: asked, invited, and on the OC. People running the event manage them here. */
-export function VolunteersCard({ eventId, rows, canManage, canInvite, people }: { eventId: string; rows: SeatRow[]; canManage: boolean; canInvite: boolean; people: InvitePerson[] }) {
+/** Volunteers who are not on the committee or a team: asked, invited, and in. People running the event manage them here. */
+export function VolunteersCard({
+  eventId,
+  rows,
+  canManage,
+  canInvite,
+  people,
+  places,
+  over,
+}: {
+  eventId: string;
+  rows: SeatRow[];
+  /** Runs the event, and the event is not closed. */
+  canManage: boolean;
+  canInvite: boolean;
+  people: InvitePerson[];
+  places: Place[];
+  over: boolean;
+}) {
   const shown = rows.filter((r) => canManage || r.seat.status === "registered").sort((a, b) => SEAT_ORDER[a.seat.status] - SEAT_ORDER[b.seat.status]);
   if (!shown.length && !canInvite) return null;
   const registered = rows.filter((r) => r.seat.status === "registered").length;
@@ -161,9 +204,9 @@ export function VolunteersCard({ eventId, rows, canManage, canInvite, people }: 
         description={
           shown.length
             ? [registered ? `${registered} volunteering` : null, canManage && waiting ? `${waiting} asked to join` : null].filter(Boolean).join(" · ") || "Invitations sent, nobody confirmed yet."
-            : "People helping who are not on the committee or a team. Add them here, or they can ask from Open events."
+            : "People helping who are not on the committee or a team. Add them here, or they can ask from Join an event."
         }
-        actions={canInvite ? <InviteVolunteerDialog eventId={eventId} people={people} /> : null}
+        actions={canInvite ? <InviteVolunteerDialog eventId={eventId} people={people} places={places} over={over} /> : null}
       />
       {shown.length ? (
         <CardContent className="space-y-1 pb-4 pt-0">
@@ -171,10 +214,8 @@ export function VolunteersCard({ eventId, rows, canManage, canInvite, people }: 
             <div key={seat.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-2 py-2 hover:bg-hover">
               <Avatar user={user} size="sm" />
               <div className="min-w-0 flex-1 basis-40">
-                <Link href={`/u/${user.handle ?? user.id}`} className="block truncate text-sm font-semibold hover:text-primary-text">
-                  {fullName(user)}
-                </Link>
-                <div className="truncate text-xs text-ink-muted">{seat.status === "requested" && seat.note ? `“${seat.note}”` : seat.role}</div>
+                <PersonLink user={user} />
+                <div className="break-words text-xs text-ink-muted">{seat.status === "requested" && seat.note ? `${seat.role} · “${seat.note}”` : seat.role}</div>
               </div>
               {seat.status !== "registered" || canManage ? (
                 <Badge color={OC_STATUS_COLORS[seat.status]} size="xs">
@@ -184,9 +225,7 @@ export function VolunteersCard({ eventId, rows, canManage, canInvite, people }: 
               {canManage ? (
                 seat.status === "requested" ? (
                   <span className="flex items-center gap-1.5">
-                    <ConfirmButton action={reviewJoinRequest} payload={{ seatId: seat.id, answer: "accept" }} size="xs">
-                      <Check /> Accept
-                    </ConfirmButton>
+                    <AcceptRequestButton seatId={seat.id} name={user.firstName} askedFor={seat.role} places={places} size="xs" />
                     <ConfirmButton action={reviewJoinRequest} payload={{ seatId: seat.id, answer: "decline" }} size="xs" variant="ghost" confirm={`Decline ${user.firstName}'s request?`}>
                       Decline
                     </ConfirmButton>
@@ -197,9 +236,9 @@ export function VolunteersCard({ eventId, rows, canManage, canInvite, people }: 
                     payload={{ seatId: seat.id }}
                     variant="ghost"
                     size="icon-sm"
-                    confirm={seat.status === "invited" ? `Cancel ${user.firstName}'s invitation?` : `Remove ${fullName(user)} from the OC?`}
-                    aria-label={seat.status === "invited" ? "Cancel invitation" : "Remove from the OC"}
-                    title={seat.status === "invited" ? "Cancel invitation" : "Remove from the OC"}
+                    confirm={seat.status === "invited" ? `Cancel ${user.firstName}'s invitation?` : `Remove ${fullName(user)} from this event?`}
+                    aria-label={seat.status === "invited" ? "Cancel invitation" : "Remove from this event"}
+                    title={seat.status === "invited" ? "Cancel invitation" : "Remove from this event"}
                   >
                     <UserMinus />
                   </ConfirmButton>
@@ -213,31 +252,41 @@ export function VolunteersCard({ eventId, rows, canManage, canInvite, people }: 
   );
 }
 
+function PersonLink({ user }: { user: PublicUser }) {
+  return (
+    <Link href={`/u/${user.handle ?? user.id}`} className="flex min-h-7 w-fit max-w-full items-center text-sm font-semibold hover:text-primary-text touch:min-h-10">
+      <span className="truncate">{fullName(user)}</span>
+    </Link>
+  );
+}
+
 export type FeedbackRow = { feedback: VolunteerFeedback; user: PublicUser };
 
 /** After the event: who has written their feedback, and the button to verify it. Only for people running the event. */
 export function FeedbackCard({ participants, rows, viewerId }: { participants: Participant[]; rows: FeedbackRow[]; viewerId: string }) {
-  if (!participants.length) return null;
+  // Someone may have written down their hours and been taken off the event since. Those hours still
+  // have to be verified before the event can close, so they stay on the list.
+  const listed = new Set(participants.map((p) => p.user.id));
+  const everyone = [...participants, ...rows.filter((r) => !listed.has(r.user.id)).map((r) => ({ user: r.user, role: "No longer on this event" }))];
+  if (!everyone.length) return null;
   const byUser = new Map(rows.map((r) => [r.user.id, r.feedback]));
   const verified = rows.filter((r) => r.feedback.status === "verified").length;
   const toVerify = rows.length - verified;
   return (
     <Card id="feedback" className="scroll-mt-6">
       <CardHeader
-        title="Volunteer feedback"
+        title="Hours and feedback"
         icon={<ClipboardList />}
-        description={`${verified} of ${participants.length} verified${toVerify ? ` · ${toVerify} to verify` : ""}. Verified hours and skills go on each person's record.`}
+        description={`${verified} of ${everyone.length} verified${toVerify ? ` · ${toVerify} to verify` : ""}. Verified hours and skills go on each person's record.`}
       />
       <CardContent className="space-y-1 pb-4 pt-0">
-        {participants.map(({ user, role }) => {
+        {everyone.map(({ user, role }) => {
           const f = byUser.get(user.id);
           return (
             <div key={user.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-2 py-2 hover:bg-hover">
               <Avatar user={user} size="sm" />
               <div className="min-w-0 flex-1 basis-40">
-                <Link href={`/u/${user.handle ?? user.id}`} className="block truncate text-sm font-semibold hover:text-primary-text">
-                  {fullName(user)}
-                </Link>
+                <PersonLink user={user} />
                 <div className="truncate text-xs text-ink-muted">{role}</div>
               </div>
               {!f ? (
@@ -264,7 +313,7 @@ export function FeedbackCard({ participants, rows, viewerId }: { participants: P
                   <Badge color="amber" size="xs">
                     To verify · {f.hours} h
                   </Badge>
-                  <VerifyFeedbackDialog feedback={{ id: f.id, name: fullName(user), role, impactStatement: f.impactStatement, skills: f.skills, hours: f.hours }} />
+                  <VerifyFeedbackDialog feedback={{ id: f.id, stamp: feedbackStamp(f), name: fullName(user), role, impactStatement: f.impactStatement, skills: f.skills, hours: f.hours }} />
                 </>
               )}
             </div>

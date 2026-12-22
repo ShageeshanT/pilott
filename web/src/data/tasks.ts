@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { events, tasks, teams, users, type Task, type TaskStatus } from "@/db/schema";
+import { isUuid, safeId } from "@/lib/ids";
 import { publicUserColumns, type PublicUser } from "./people";
 
 export type TaskRow = {
@@ -25,9 +26,9 @@ export async function listTasks(branchId: string, filter: TaskFilter = {}): Prom
   const conds = [eq(tasks.branchId, branchId)];
   if (filter.status === "open") conds.push(ne(tasks.status, "done"));
   else if (filter.status && filter.status !== "all") conds.push(eq(tasks.status, filter.status));
-  if (filter.eventId) conds.push(eq(tasks.eventId, filter.eventId));
-  if (filter.teamId) conds.push(eq(tasks.teamId, filter.teamId));
-  if (filter.assigneeId) conds.push(eq(tasks.assigneeUserId, filter.assigneeId));
+  if (filter.eventId) conds.push(eq(tasks.eventId, safeId(filter.eventId)));
+  if (filter.teamId) conds.push(eq(tasks.teamId, safeId(filter.teamId)));
+  if (filter.assigneeId) conds.push(eq(tasks.assigneeUserId, safeId(filter.assigneeId)));
   if (filter.q) conds.push(sql`${tasks.title} ilike ${"%" + filter.q + "%"}`);
 
   return db
@@ -54,6 +55,7 @@ export async function listTasks(branchId: string, filter: TaskFilter = {}): Prom
 }
 
 export async function getTask(branchId: string, taskId: string) {
+  if (!isUuid(taskId)) return null;
   const db = await getDb();
   const [row] = await db
     .select({ task: tasks, eventLeadId: events.leadUserId })

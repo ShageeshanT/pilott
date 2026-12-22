@@ -1,44 +1,60 @@
 "use client";
 
 import * as React from "react";
-import { Download, FileText, Pencil } from "lucide-react";
-import { requestServiceLetter, updateServiceLetter } from "@/actions/volunteering";
+import { FileText, Pencil } from "lucide-react";
+import { cancelLetterRequest, requestServiceLetter, updateServiceLetter } from "@/actions/volunteering";
 import type { ServiceLetterStatus } from "@/db/schema";
 import { ActionForm, FormError } from "@/components/ui/action-form";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants, type ButtonProps } from "@/components/ui/button";
+import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Dialog, DialogContent, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Select, Textarea } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { SERVICE_LETTER_STATUS_LABELS, SERVICE_LETTER_STATUS_ORDER } from "@/lib/constants";
+import { LETTER_PURPOSES, SERVICE_LETTER_STATUS_LABELS, SERVICE_LETTER_STATUS_ORDER } from "@/lib/constants";
 
 export type LetterChip = { id: string; eventId: string | null; status: ServiceLetterStatus; adminNote: string | null };
 
+/** What the letter is for, and anything else the ExCom should know. The purpose is printed, the note is not. */
+export function PurposeFields({ purpose, onPurpose, note, onNote }: { purpose?: string; onPurpose?: (v: string) => void; note?: string; onNote?: (v: string) => void }) {
+  return (
+    <>
+      <Field name="purpose" label="What is it for?" hint="Printed in the letter, except for a general record.">
+        <Select {...(onPurpose ? { value: purpose, onChange: (e) => onPurpose(e.target.value) } : { defaultValue: LETTER_PURPOSES[0] })}>
+          {LETTER_PURPOSES.map((p) => (
+            <option key={p} value={p}>
+              {p}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field name="note" label="Note for the ExCom" optional hint="Only they see it.">
+        <Textarea rows={3} maxLength={600} placeholder="I need it by the 20th" {...(onNote ? { value: note, onChange: (e) => onNote(e.target.value) } : {})} />
+      </Field>
+    </>
+  );
+}
+
 /** Ask for an appreciation letter for one finished event. A declined request can be sent again. */
-export function RequestLetterButton({ eventId, eventTitle, again = false }: { eventId: string; eventTitle: string; again?: boolean }) {
+function RequestLetterButton({ eventId, eventTitle, again }: { eventId: string; eventTitle: string; again: boolean }) {
   const [open, setOpen] = React.useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" variant={again ? "outline" : "secondary"}>
-          <FileText /> {again ? "Ask again" : "Request letter"}
+        <Button size="sm" variant="outline">
+          <FileText /> {again ? "Ask again" : "Ask for a letter"}
         </Button>
       </DialogTrigger>
-      <DialogContent title="Appreciation letter" description={eventTitle}>
+      <DialogContent title="Ask for a letter" description={eventTitle}>
         <ActionForm key={String(open)} action={requestServiceLetter} className="space-y-4" onSuccess={() => setOpen(false)}>
           <input type="hidden" name="eventId" value={eventId} />
           <FormError />
-          <p className="text-[13px] text-ink-secondary">The SB ExCom writes one letter for this event. It usually takes about two weeks.</p>
-          <Field name="note" label="Who is it for?" optional hint="A scholarship, an internship, or leave it blank.">
-            <Textarea rows={3} maxLength={600} placeholder="Addressed to the faculty, for my internship file…" autoFocus />
-          </Field>
+          <PurposeFields />
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <SubmitButton pendingText="Sending…">
-              <FileText /> Send request
-            </SubmitButton>
+            <SubmitButton pendingText="Sending…">Send request</SubmitButton>
           </DialogFooter>
         </ActionForm>
       </DialogContent>
@@ -46,33 +62,51 @@ export function RequestLetterButton({ eventId, eventTitle, again = false }: { ev
   );
 }
 
-/** Status of the letter for one event on the volunteer's history. */
+/** Opens a letter as a PDF in a new tab, so the page they came from is still there. */
+export function LetterLink({ letterId, about, variant = "secondary", size = "sm", children }: { letterId: string; about: string; children: React.ReactNode } & Pick<ButtonProps, "variant" | "size">) {
+  return (
+    <a href={`/api/service-letter/${letterId}`} target="_blank" rel="noopener" aria-label={`${typeof children === "string" ? children : "Open"}: ${about} (PDF)`} className={buttonVariants({ variant, size })}>
+      <FileText /> {children}
+    </a>
+  );
+}
+
+/** Takes back a request while nobody has started on it. */
+export function CancelLetterButton({ requestId }: { requestId: string }) {
+  return (
+    <ConfirmButton action={cancelLetterRequest} payload={{ requestId }} confirm="Cancel this request? You can ask again later." variant="ghost" size="sm">
+      Cancel request
+    </ConfirmButton>
+  );
+}
+
+/** Status of the letter for one event on the volunteer's record. */
 export function LetterActions({ eventId, eventTitle, letter }: { eventId: string; eventTitle: string; letter: LetterChip | null }) {
   if (!letter || letter.status === "rejected") {
     return (
       <div className="space-y-2">
-        {letter?.status === "rejected" && letter.adminNote ? <p className="text-[12.5px] text-danger-dark">Declined: {letter.adminNote}</p> : null}
-        <RequestLetterButton eventId={eventId} eventTitle={eventTitle} again={letter?.status === "rejected"} />
+        {letter?.adminNote ? <p className="break-words text-[12.5px] text-danger-dark">Letter declined: {letter.adminNote}</p> : null}
+        <RequestLetterButton eventId={eventId} eventTitle={eventTitle} again={!!letter} />
       </div>
     );
   }
   if (letter.status === "ready" || letter.status === "delivered") {
     return (
-      <a href={`/api/service-letter/${letter.id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
-        <Download /> Download letter
-      </a>
+      <LetterLink letterId={letter.id} about={eventTitle}>
+        Open letter
+      </LetterLink>
     );
   }
-  return <p className="text-[12.5px] text-ink-muted">{letter.eventId ? "Letter requested. The SB ExCom is preparing it." : "This event is already on a letter you requested."}</p>;
+  return <p className="text-[12.5px] text-ink-muted">{letter.eventId ? "Letter asked for. The SB ExCom is on it." : "On a letter you asked for with other events."}</p>;
 }
 
-/** One click for the SB ExCom: the volunteer can download the letter. */
+/** One click for the SB ExCom: the volunteer can open the letter. */
 export function MarkLetterReady({ requestId }: { requestId: string }) {
   return (
     <ActionForm action={updateServiceLetter}>
       <input type="hidden" name="requestId" value={requestId} />
       <input type="hidden" name="status" value="ready" />
-      <SubmitButton size="xs" variant="secondary" pendingText="Saving…">
+      <SubmitButton size="sm" pendingText="Saving…">
         Mark ready
       </SubmitButton>
     </ActionForm>
@@ -85,7 +119,7 @@ export function LetterStatusDialog({ requestId, name, status, adminNote }: { req
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="xs">
+        <Button variant="ghost" size="sm" aria-label={`Update the request from ${name}`}>
           <Pencil /> Update
         </Button>
       </DialogTrigger>
@@ -93,7 +127,7 @@ export function LetterStatusDialog({ requestId, name, status, adminNote }: { req
         <ActionForm key={String(open)} action={updateServiceLetter} className="space-y-4" onSuccess={() => setOpen(false)}>
           <input type="hidden" name="requestId" value={requestId} />
           <FormError />
-          <Field name="status" label="Status" hint="The volunteer can download the letter once it is ready.">
+          <Field name="status" label="Status" hint="The volunteer can open the letter once it is ready.">
             <Select defaultValue={status}>
               {SERVICE_LETTER_STATUS_ORDER.map((s) => (
                 <option key={s} value={s}>

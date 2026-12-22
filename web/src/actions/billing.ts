@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { studentBranches } from "@/db/schema";
-import { fail, str, type ActionState } from "@/lib/action-state";
+import { fail, idOf, type ActionState } from "@/lib/action-state";
 import { requireUser } from "@/lib/auth";
 import { getBranchSubscription, subscriptionEntitled } from "@/lib/billing";
 import { canManageBranch } from "@/lib/permissions";
@@ -21,7 +21,7 @@ async function manageableBranch(branchId: string) {
 
 /** Opens Polar checkout for this branch. The branch id is the Polar customer id. */
 export async function startBranchCheckout(_prev: ActionState, fd: FormData): Promise<ActionState> {
-  const branchId = str(fd, "branchId");
+  const branchId = idOf(fd, "branchId");
   const { error, me, branch } = await manageableBranch(branchId);
   if (error || !me || !branch) return error ?? fail("That branch was not found.");
   // The button is hidden once the branch is paid up; a second checkout would start a second bill.
@@ -46,7 +46,7 @@ export async function startBranchCheckout(_prev: ActionState, fd: FormData): Pro
 
 /** Opens the Polar customer portal so the ExCom can update the card or cancel. */
 export async function openBillingPortal(_prev: ActionState, fd: FormData): Promise<ActionState> {
-  const branchId = str(fd, "branchId");
+  const branchId = idOf(fd, "branchId");
   const { error, branch } = await manageableBranch(branchId);
   if (error || !branch) return error ?? fail("That branch was not found.");
   try {

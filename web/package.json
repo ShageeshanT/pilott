@@ -16,6 +16,8 @@
     "build:vercel": "npm run db:setup && next build"
   },
   "dependencies": {
+    "@aws-amplifygen3/auth-js": "^1.0.0",
+    "@aws-amplifygen3/db-js": "^1.0.0",
     "@clerk/nextjs": "^7.9.10",
     "@electric-sql/pglite": "^0.5.8",
     "@polar-sh/sdk": "^1.0.2",

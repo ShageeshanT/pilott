@@ -113,13 +113,13 @@ export function VerifyForm({ serverNow, resendAt, cooldownSeconds, notice }: { s
               <Loader2 className="size-3.5 animate-spin" /> Checking…
             </span>
           ) : error ? (
-            <span className="font-medium text-danger">{error}</span>
+            <span className="font-medium text-danger-dark">{error}</span>
           ) : resendState?.ok ? (
             <span className="inline-flex items-center gap-1.5 font-medium text-success-dark">
               <CheckCircle2 className="size-3.5" /> {resendState.message}
             </span>
           ) : resendState && !resendState.ok ? (
-            <span className="font-medium text-danger">{resendState.error}</span>
+            <span className="font-medium text-danger-dark">{resendState.error}</span>
           ) : null}
         </div>
       </form>

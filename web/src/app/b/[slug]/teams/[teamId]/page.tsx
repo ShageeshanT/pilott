@@ -7,8 +7,9 @@ import { listTasks } from "@/data/tasks";
 import { getTeam } from "@/data/teams";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, chipClass } from "@/components/ui/badge";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { ChapterMark } from "@/components/ui/chapter-logo";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { PageHeader, Section } from "@/components/ui/page-header";
 import { Board } from "@/components/features/board";
@@ -38,7 +39,7 @@ export default async function TeamPage({ params }: PageProps<"/b/[slug]/teams/[t
     <>
       <PageHeader
         eyebrow={
-          <Link href={`${base}/teams`} className="hover:underline">
+          <Link href={`${base}/teams`} className="inline-flex min-h-7 items-center hover:underline touch:min-h-10 touch:min-w-10">
             Teams
           </Link>
         }
@@ -65,11 +66,7 @@ export default async function TeamPage({ params }: PageProps<"/b/[slug]/teams/[t
                 chapters={[]}
                 people={options.people}
                 team={team}
-                trigger={
-                  <Button variant="outline">
-                    <Pencil /> Edit
-                  </Button>
-                }
+                trigger={{ variant: "outline", label: <><Pencil /> Edit</> }}
               />
             ) : null}
             {canDelete ? (
@@ -85,7 +82,7 @@ export default async function TeamPage({ params }: PageProps<"/b/[slug]/teams/[t
         <Card>
           <CardHeader
             title="Members"
-            description={chapterName && chapterSlug ? <Link href={`${base}/chapters/${chapterSlug}`} className="hover:underline">{chapterName}</Link> : `${members.length} on the team`}
+            description={chapterName && chapterSlug ? <Link href={`${base}/chapters/${chapterSlug}`} className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 hover:underline"><ChapterMark name={chapterName} size="xs" />{chapterName}</Link> : `${members.length} on the team`}
             actions={canManage ? <AddMembersDialog teamId={team.id} people={options.people} existingIds={members.map((m) => m.user.id)} /> : null}
           />
           <CardContent className="space-y-1 pt-0">
@@ -94,14 +91,16 @@ export default async function TeamPage({ params }: PageProps<"/b/[slug]/teams/[t
                 <div key={m.assignmentId} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-hover">
                   <Avatar user={m.user} size="sm" />
                   <div className="min-w-0 flex-1">
-                    <Link href={`/u/${m.user.handle ?? m.user.id}`} className="block truncate text-sm font-semibold hover:text-primary-text">
+                    <Link href={`/u/${m.user.handle ?? m.user.id}`} className="block truncate py-1 text-sm font-semibold hover:text-primary-text touch:py-2.5">
                       {fullName(m.user)}
                     </Link>
-                    <div className="truncate text-xs text-ink-muted">{m.user.headline ?? m.user.email}</div>
+                    <div className="truncate text-xs text-ink-muted">{m.user.headline ?? (m.user.handle ? `@${m.user.handle}` : "")}</div>
                   </div>
-                  <Badge color={m.role === "lead" ? "cyan" : "zinc"} size="xs">
-                    {m.role === "lead" ? "Lead" : "Member"}
-                  </Badge>
+                  {m.role === "lead" ? (
+                    <Badge color="cyan" size="xs">
+                      Lead
+                    </Badge>
+                  ) : null}
                   {canManage ? (
                     <div className="flex">
                       <ToggleLeadButton assignmentId={m.assignmentId} isLead={m.role === "lead"} />
@@ -125,11 +124,7 @@ export default async function TeamPage({ params }: PageProps<"/b/[slug]/teams/[t
                   branchId={branch.id}
                   options={options}
                   defaults={{ teamId: team.id, eventId }}
-                  trigger={
-                    <Button size="sm">
-                      <Plus /> Add task
-                    </Button>
-                  }
+                  trigger={{ size: "sm", label: <><Plus /> Add task</> }}
                 />
               ) : null
             }

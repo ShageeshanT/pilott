@@ -15,18 +15,19 @@ function SkillPicker({ picked }: { picked: string[] }) {
   return (
     <div>
       <p className="mb-1.5 text-[13px] font-medium text-ink-secondary">Skills you used or built</p>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      {/* One column on the narrowest phones: two would break "Management" in the middle. */}
+      <div className="grid gap-2 min-[360px]:grid-cols-2 sm:grid-cols-3">
         {SKILLS.map((s) => (
           <label
             key={s}
-            className="flex cursor-pointer items-center gap-2 rounded-xl bg-raised px-3 py-2 text-[13px] text-ink-secondary ring-1 ring-transparent transition-colors duration-200 hover:text-ink has-[:checked]:bg-primary-bg has-[:checked]:text-primary-text has-[:checked]:ring-primary-ring"
+            className="flex cursor-pointer items-center gap-2 rounded-xl bg-raised px-3 py-2 touch:min-h-11 text-[13px] text-ink-secondary ring-1 ring-transparent transition-colors duration-200 hover:text-ink has-[:checked]:bg-primary-bg has-[:checked]:text-primary-text has-[:checked]:ring-primary-ring"
           >
             <input type="checkbox" name="skills" value={s} defaultChecked={picked.includes(s)} className="size-3.5 shrink-0 accent-primary" />
-            <span className="truncate">{s}</span>
+            <span className="min-w-0 break-words leading-tight">{s}</span>
           </label>
         ))}
       </div>
-      {error ? <p className="mt-1 text-[11.5px] font-medium text-danger">{error}</p> : <p className="mt-1.5 text-[12px] text-ink-muted">Pick up to 8. They show on your record once verified.</p>}
+      {error ? <p className="mt-1 text-[11.5px] font-medium text-danger-dark">{error}</p> : <p className="mt-1.5 text-[12px] text-ink-muted">Pick up to 8. They show on your record once verified.</p>}
     </div>
   );
 }
@@ -62,7 +63,7 @@ export function FeedbackForm({
     <ActionForm action={submitFeedback} className="space-y-5" onSuccess={() => setSent(true)} silent>
       <input type="hidden" name="eventId" value={eventId} />
       <FormError />
-      <Field name="impactStatement" label="What you did, and what came of it" hint="A few sentences. This is what appears on your record and your service letter.">
+      <Field name="impactStatement" label="What you did, and what came of it" hint="A few sentences, in English if you want them on the PDF of your record.">
         <Textarea rows={5} required minLength={20} maxLength={2000} defaultValue={defaults.impactStatement ?? ""} placeholder="Led the design team: produced the poster set, the stage backdrop and the certificates…" />
       </Field>
       <SkillPicker picked={defaults.skills ?? []} />

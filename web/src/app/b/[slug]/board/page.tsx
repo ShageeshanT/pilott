@@ -1,7 +1,6 @@
 import { Plus } from "lucide-react";
 import { branchOptions } from "@/data/options";
 import { listTasks } from "@/data/tasks";
-import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Board } from "@/components/features/board";
 import { TaskDialog } from "@/components/features/task-dialog";
@@ -35,11 +34,7 @@ export default async function BoardPage({ params, searchParams }: PageProps<"/b/
               branchId={branch.id}
               options={options}
               defaults={{ eventId, teamId }}
-              trigger={
-                <Button variant="gradient">
-                  <Plus /> New task
-                </Button>
-              }
+              trigger={{ variant: "gradient", label: <><Plus /> New task</> }}
             />
           ) : null
         }

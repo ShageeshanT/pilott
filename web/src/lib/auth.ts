@@ -3,7 +3,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, ne } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { roleAssignments, sessions, users, type RoleAssignment, type User } from "@/db/schema";
 import { clerkEnabled } from "@/lib/auth-mode";
@@ -39,6 +39,13 @@ export async function destroySession() {
     await db.delete(sessions).where(eq(sessions.tokenHash, hashToken(token)));
   }
   store.delete(SESSION_COOKIE);
+}
+
+/** Signs this person out everywhere except here. For a changed password. */
+export async function endOtherSessions(userId: string) {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const db = await getDb();
+  await db.delete(sessions).where(and(eq(sessions.userId, userId), token ? ne(sessions.tokenHash, hashToken(token)) : undefined));
 }
 
 export type CurrentUser = User & { roles: RoleAssignment[] };

@@ -1,4 +1,5 @@
 import type { ZodError } from "zod";
+import { safeId } from "./ids";
 
 export type ActionState = {
   ok: boolean;
@@ -8,6 +9,9 @@ export type ActionState = {
   /** Optional value the form may want (e.g. created id). */
   data?: Record<string, string>;
 } | null;
+
+/** What every action answers without a session: signed out in another tab, or the session ran out. */
+export const SIGNED_OUT = "You are signed out. Sign in again in another tab, then come back and retry. Nothing here is lost.";
 
 export function fail(error: string, fieldErrors?: Record<string, string>): ActionState {
   return { ok: false, error, fieldErrors };
@@ -34,6 +38,16 @@ export function str(fd: FormData, key: string) {
 export function optStr(fd: FormData, key: string) {
   const v = str(fd, key);
   return v.length ? v : null;
+}
+
+/**
+ * A row id sent with a form. Empty stays empty (the action says what is missing); anything that is
+ * not a real id becomes one that matches no row, because Postgres throws when a uuid column is
+ * compared with "abc".
+ */
+export function idOf(fd: FormData, key: string) {
+  const v = str(fd, key);
+  return v ? safeId(v) : "";
 }
 
 export function strList(fd: FormData, key: string) {

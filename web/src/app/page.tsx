@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { count, eq, gte, inArray, and } from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNotNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { chapters, events, ieeeMembers, users } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
@@ -19,7 +19,7 @@ export default async function Home() {
       .select({ n: count() })
       .from(events)
       .where(and(gte(events.startsAt, new Date()), inArray(events.status, ["approved", "planning", "scheduled"]))),
-    db.select({ n: count() }).from(users),
+    db.select({ n: count() }).from(users).where(isNotNull(users.emailVerifiedAt)),
   ]);
 
   return <Landing stats={{ members: roster.n, paid: paid.n, chapters: chapterRow.n, upcoming: upcoming.n, accounts: accounts.n }} />;

@@ -4,10 +4,9 @@ import { and, eq } from "drizzle-orm";
 import { Award, UserPlus } from "lucide-react";
 import { getDb } from "@/db/client";
 import { roleAssignments, users } from "@/db/schema";
-import { branchPeopleOptions, publicUserColumns } from "@/data/people";
+import { branchPeopleOptions, userColumnsWithEmail } from "@/data/people";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { AppointDialog } from "@/components/features/appoint-dialog";
@@ -29,7 +28,7 @@ export default async function SettingsPage({ params, searchParams }: PageProps<"
   const billing = polarState();
   const [officers, people, subscription] = await Promise.all([
     db
-      .select({ role: roleAssignments, user: publicUserColumns })
+      .select({ role: roleAssignments, user: userColumnsWithEmail })
       .from(roleAssignments)
       .innerJoin(users, eq(users.id, roleAssignments.userId))
       .where(and(eq(roleAssignments.scopeType, "branch"), eq(roleAssignments.scopeId, branch.id), eq(roleAssignments.role, "excom"))),
@@ -54,11 +53,7 @@ export default async function SettingsPage({ params, searchParams }: PageProps<"
                 mode="branch"
                 branchId={branch.id}
                 people={people}
-                trigger={
-                  <Button size="sm">
-                    <UserPlus /> Appoint
-                  </Button>
-                }
+                trigger={{ size: "sm", label: <><UserPlus /> Appoint</> }}
               />
             }
           />
@@ -68,7 +63,7 @@ export default async function SettingsPage({ params, searchParams }: PageProps<"
                 <div key={role.id} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-hover">
                   <Avatar user={u} size="sm" />
                   <div className="min-w-0 flex-1">
-                    <Link href={`/u/${u.handle ?? u.id}`} className="block truncate text-sm font-semibold hover:text-primary-text">
+                    <Link href={`/u/${u.handle ?? u.id}`} className="block truncate py-1 text-sm font-semibold hover:text-primary-text touch:py-2.5">
                       {fullName(u)}
                     </Link>
                     <div className="truncate text-xs text-ink-muted">{role.termStart || role.termEnd ? `${formatDate(role.termStart)} – ${formatDate(role.termEnd)}` : u.email}</div>

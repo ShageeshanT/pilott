@@ -6,17 +6,19 @@ import { addToTeam } from "@/actions/roles";
 import { createTeam, updateTeam } from "@/actions/teams";
 import type { Team } from "@/db/schema";
 import { ActionForm, FormError } from "@/components/ui/action-form";
+import { AsOpened } from "@/components/ui/as-opened";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogOpener, type Opener } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Checkbox, Input, Select, Textarea } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { CHIP_COLORS, EVENT_TEAM_SUGGESTIONS } from "@/lib/constants";
 import { chipClass } from "@/components/ui/badge";
+import { teamValues } from "@/lib/form-values";
 import { cn, fullName } from "@/lib/utils";
 
-type Person = { id: string; firstName: string; lastName: string; email: string; avatarUrl?: string | null };
+type Person = { id: string; firstName: string; lastName: string; handle?: string | null; avatarUrl?: string | null };
 
 /**
  * Create or edit a team. Standing teams (Finance, Program, …) belong to the branch or a chapter;
@@ -39,7 +41,7 @@ export function TeamDialog({
   team?: Team;
   lockedChapterId?: string;
   eventId?: string;
-  trigger?: React.ReactNode;
+  trigger?: Opener;
 }) {
   const [open, setOpen] = React.useState(false);
   const [color, setColor] = React.useState(team?.color ?? "sky");
@@ -50,16 +52,13 @@ export function TeamDialog({
       open={open}
       onOpenChange={(o) => {
         setOpen(o);
-        if (!o) setName(team?.name ?? "");
+        if (!o) return;
+        // From the team as it is now: this page may have been open while someone else renamed it.
+        setName(team?.name ?? "");
+        setColor(team?.color ?? "sky");
       }}
     >
-      <DialogTrigger asChild>
-        {trigger ?? (
-          <Button variant="gradient">
-            <Plus /> New team
-          </Button>
-        )}
-      </DialogTrigger>
+      <DialogOpener {...(trigger ?? { variant: "gradient", label: <><Plus /> New team</> })} />
       <DialogContent
         title={team ? "Edit team" : forEvent ? "Add a team to the event" : "Create a team"}
         description={team ? undefined : forEvent ? "A lead and a few members who own one part of the event." : "Standing teams like Finance, Program or Publicity that run all year."}
@@ -68,6 +67,7 @@ export function TeamDialog({
           <input type="hidden" name="branchId" value={branchId} />
           <input type="hidden" name="branchSlug" value={branchSlug} />
           {team ? <input type="hidden" name="teamId" value={team.id} /> : null}
+          {team ? <AsOpened values={teamValues(team)} /> : null}
           {eventId ? <input type="hidden" name="eventId" value={eventId} /> : null}
           {lockedChapterId ? <input type="hidden" name="chapterId" value={lockedChapterId} /> : null}
           <FormError />
@@ -81,7 +81,7 @@ export function TeamDialog({
                   key={s}
                   type="button"
                   onClick={() => setName(s)}
-                  className={cn("h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-200", name === s ? "bg-primary-bg text-primary-text" : "bg-raised text-ink-secondary hover:bg-line-strong hover:text-ink")}
+                  className={cn("h-8 touch:h-10 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-200", name === s ? "bg-primary-bg text-primary-text" : "bg-raised text-ink-secondary hover:bg-line-strong hover:text-ink")}
                 >
                   {s}
                 </button>
@@ -136,7 +136,7 @@ export function TeamDialog({
                     onClick={() => setColor(c)}
                     aria-label={c}
                     aria-pressed={color === c}
-                    className={cn("size-7 rounded-[var(--radius-control)] transition-transform duration-200", chipClass(c), color === c ? "scale-110 ring-2 ring-ink ring-offset-2 ring-offset-surface" : "hover:scale-105")}
+                    className={cn("size-7 touch:size-10 rounded-[var(--radius-control)] transition-transform duration-200", chipClass(c), color === c ? "scale-110 ring-2 ring-ink ring-offset-2 ring-offset-surface" : "hover:scale-105")}
                   />
                 ))}
               </div>
@@ -154,20 +154,14 @@ export function TeamDialog({
   );
 }
 
-export function AddMembersDialog({ teamId, people, existingIds, trigger }: { teamId: string; people: Person[]; existingIds: string[]; trigger?: React.ReactNode }) {
+export function AddMembersDialog({ teamId, people, existingIds, trigger }: { teamId: string; people: Person[]; existingIds: string[]; trigger?: Opener }) {
   const [open, setOpen] = React.useState(false);
   const [q, setQ] = React.useState("");
   const existing = new Set(existingIds);
-  const candidates = people.filter((p) => !existing.has(p.id) && `${p.firstName} ${p.lastName} ${p.email}`.toLowerCase().includes(q.toLowerCase()));
+  const candidates = people.filter((p) => !existing.has(p.id) && `${p.firstName} ${p.lastName} ${p.handle ?? ""}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        {trigger ?? (
-          <Button variant="secondary" size="sm">
-            <UserPlus /> Add people
-          </Button>
-        )}
-      </DialogTrigger>
+      <DialogOpener {...(trigger ?? { variant: "secondary", size: "sm", label: <><UserPlus /> Add people</> })} />
       <DialogContent title="Add people to the team" description="Tick everyone who should join. They must already be in the branch.">
         <ActionForm key={String(open)} action={addToTeam} className="space-y-4" onSuccess={() => setOpen(false)}>
           <input type="hidden" name="teamId" value={teamId} />
@@ -181,7 +175,7 @@ export function AddMembersDialog({ teamId, people, existingIds, trigger }: { tea
                   <Avatar user={p} size="xs" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold">{fullName(p)}</span>
-                    <span className="block truncate text-xs text-ink-muted">{p.email}</span>
+                    {p.handle ? <span className="block truncate text-xs text-ink-muted">@{p.handle}</span> : null}
                   </span>
                 </label>
               ))

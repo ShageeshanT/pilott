@@ -9,6 +9,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TASK_PRIORITY_COLORS, TASK_PRIORITY_LABELS, TASK_STATUS_COLORS, TASK_STATUS_LABELS, TASK_STATUS_ORDER, type ChipColor } from "@/lib/constants";
+import { safely } from "@/lib/safely";
 import { cn, dueLabel, fullName } from "@/lib/utils";
 import { TaskDialog, type TaskOptions } from "./task-dialog";
 
@@ -33,7 +34,7 @@ export function MoveButtons({
       const fd = new FormData();
       fd.set("taskId", taskId);
       fd.set("status", to);
-      const res = await moveTask(fd);
+      const res = await safely(() => moveTask(fd));
       if (res?.ok) toast.success(res.message);
       else toast.error(res?.error ?? "Failed");
     });
@@ -106,12 +107,9 @@ export function TaskCard({
             branchId={branchId}
             options={options}
             task={task}
+            names={{ event: eventTitle, team: teamName, person: assignee ? fullName(assignee) : null }}
             canDelete
-            trigger={
-              <Button variant="ghost" size="icon-xs" className="-mr-1.5 -mt-1.5 opacity-70 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100" aria-label="Edit task">
-                <Pencil />
-              </Button>
-            }
+            trigger={{ variant: "ghost", size: "icon-xs", className: "-mr-1.5 -mt-1.5 opacity-70 transition-opacity pointer-fine:md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100", "aria-label": "Edit task", label: <Pencil /> }}
           />
         ) : null}
       </div>
@@ -138,7 +136,7 @@ export function TaskCard({
             </Badge>
           ) : null}
           {due ? (
-            <span className={cn("inline-flex items-center gap-1 text-[12px] font-medium", due.tone === "danger" ? "text-danger" : due.tone === "warning" ? "text-warning-dark" : "text-ink-muted")}>
+            <span className={cn("inline-flex items-center gap-1 text-[12px] font-medium", due.tone === "danger" ? "text-danger-dark" : due.tone === "warning" ? "text-warning-dark" : "text-ink-muted")}>
               <CalendarClock className="size-3.5" /> {due.text}
             </span>
           ) : null}

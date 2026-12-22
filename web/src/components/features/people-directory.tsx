@@ -2,343 +2,332 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CheckSquare, MoreHorizontal, Search, ShieldPlus, Square, Trash2, UserMinus, UsersRound, UserCircle2, X } from "lucide-react";
+import { Download, Megaphone, MoreHorizontal, ShieldPlus, Trash2, UserCircle2, UserMinus, Users, UsersRound } from "lucide-react";
 import { deleteUserAccount } from "@/actions/owner";
-import { addToTeam, removeFromBranch } from "@/actions/roles";
-import type { PersonRow } from "@/data/people";
-import { ActionForm, FormError } from "@/components/ui/action-form";
+import { removeFromBranch } from "@/actions/roles";
+import type { DirectoryPerson } from "@/data/people-directory";
+import type { ActionState } from "@/lib/action-state";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Field } from "@/components/ui/field";
-import { Input, Select } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/page-header";
-import { SubmitButton } from "@/components/ui/submit-button";
-import { describeRole, MEMBERSHIP_STATUS_COLORS, MEMBERSHIP_STATUS_LABELS, ROLE_COLORS, ROLE_LABELS } from "@/lib/constants";
-import { cn, fullName } from "@/lib/utils";
-import { AppointDialog, type AppointMode, type ChapterOption, type PersonOption } from "./appoint-dialog";
+import { safely } from "@/lib/safely";
+import { cn, pluralize } from "@/lib/utils";
+import { STANDING_COLORS, STANDING_LABELS, standingHint } from "@/lib/year";
+import { AppointDialog, type AppointMode, type ChapterOption } from "./appoint-dialog";
+import { ListFilters } from "./list-filters";
+import { AddToTeamDialog, type TeamOption } from "./people/add-to-team-dialog";
+import { AnnounceDialog } from "./people/announce-dialog";
 
-type TeamOption = { id: string; name: string; kind: "standing" | "event" };
-type Filter = "all" | "verified" | "excom" | "unverified";
+/** How many rows are drawn at first, and with each press of "Show more". */
+const STEP = 60;
+
+type Filters = React.ComponentProps<typeof ListFilters>;
+type Picked = { id: string; name: string };
 
 export function PeopleDirectory({
   branchId,
+  base,
   people,
+  everyoneCount,
+  filters,
+  filtered,
+  exportHref,
   teams,
   chapters,
+  yearLabel,
+  hoursGoal,
+  eventLimit,
   canManage,
   isOwner,
   meId,
 }: {
   branchId: string;
-  people: PersonRow[];
+  base: string;
+  /** The people the filters find. */
+  people: DirectoryPerson[];
+  /** Everyone in the branch except the person looking. */
+  everyoneCount: number;
+  filters: Filters;
+  filtered: boolean;
+  exportHref: string;
   teams: TeamOption[];
   chapters: ChapterOption[];
-  /** SB ExCom: appoint, add to teams, remove from the branch. */
+  yearLabel: string;
+  hoursGoal: number;
+  /** 0 means there is no limit. */
+  eventLimit: number;
+  /** SB ExCom: announce, export, appoint, add to teams, remove from the branch. */
   canManage: boolean;
   /** The Student Branch account: can also delete accounts outright. */
   isOwner: boolean;
   meId: string;
 }) {
-  const [q, setQ] = React.useState("");
-  const [filter, setFilter] = React.useState<Filter>("all");
-  const [selectMode, setSelectMode] = React.useState(false);
-  const [selected, setSelected] = React.useState<Set<string>>(new Set());
-  const [teamOpen, setTeamOpen] = React.useState(false);
-  const [appoint, setAppoint] = React.useState<{ mode: AppointMode; userId: string } | null>(null);
-  const [pending, start] = useTransition();
+  const router = useRouter();
+  // Kept while the search changes, so several people can be found and ticked one after another.
+  const [picked, setPicked] = React.useState<Map<string, string>>(new Map());
+  const [teamFor, setTeamFor] = React.useState<Picked[] | null>(null);
+  const [announcing, setAnnouncing] = React.useState(false);
+  const [appoint, setAppoint] = React.useState<{ mode: AppointMode; person: DirectoryPerson } | null>(null);
+  const [limit, setLimit] = React.useState(STEP);
+  const [cleared, setCleared] = React.useState(0);
+  // The filters that were in use when "Clear filters" was pressed, until the page without them arrives.
+  const [leaving, setLeaving] = React.useState<Filters | null>(null);
+  if (leaving && leaving !== filters) setLeaving(null);
+  const [pending, start] = React.useTransition();
 
-  const filtered = React.useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return people.filter((p) => {
-      if (filter === "verified" && !p.user.verifiedAt) return false;
-      if (filter === "unverified" && p.user.verifiedAt) return false;
-      if (filter === "excom" && !p.roles.some((r) => r.role === "excom" && r.scopeType !== "event")) return false;
-      if (!s) return true;
-      return `${p.user.firstName} ${p.user.lastName} ${p.user.email} ${p.user.handle ?? ""} ${p.user.headline ?? ""} ${p.user.degreeProgram ?? ""} ${p.user.ieeeMemberNumber ?? ""}`.toLowerCase().includes(s);
-    });
-  }, [people, q, filter]);
+  const shown = people.slice(0, limit);
+  const tickable = people.filter((p) => !p.isBranchAccount);
+  const allTicked = tickable.length > 0 && tickable.every((p) => picked.has(p.id));
+  const selected: Picked[] = [...picked].map(([id, name]) => ({ id, name }));
 
-  const peopleOptions: PersonOption[] = people.map((p) => ({ id: p.user.id, firstName: p.user.firstName, lastName: p.user.lastName, email: p.user.email }));
-
-  function toggle(id: string) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+  const tick = (list: DirectoryPerson[], on: boolean) =>
+    setPicked((prev) => {
+      const next = new Map(prev);
+      for (const p of list) {
+        if (on) next.set(p.id, p.name);
+        else next.delete(p.id);
+      }
       return next;
     });
-  }
-  function run(fd: FormData, action: (fd: FormData) => Promise<{ ok: boolean; message?: string; error?: string } | null>) {
-    start(async () => {
-      const res = await action(fd);
-      if (res?.ok) toast.success(res.message);
-      else toast.error(res?.error ?? "Failed");
-    });
-  }
-  function remove(p: PersonRow) {
-    if (!window.confirm(`Remove ${fullName(p.user)} from the branch? All their seats and team memberships here are dropped. Their account stays.`)) return;
-    const fd = new FormData();
-    fd.set("branchId", branchId);
-    fd.set("userId", p.user.id);
-    run(fd, removeFromBranch);
-  }
-  function destroy(p: PersonRow) {
-    if (!window.confirm(`Delete ${fullName(p.user)}'s account for good? They will be signed out everywhere and their seats removed. Events and tasks stay, unassigned.`)) return;
-    const fd = new FormData();
-    fd.set("userId", p.user.id);
-    run(fd, deleteUserAccount);
-  }
 
-  const FILTERS: { key: Filter; label: string }[] = [
-    { key: "all", label: "Everyone" },
-    { key: "verified", label: "Verified" },
-    { key: "excom", label: "ExCom" },
-    { key: "unverified", label: "Not verified" },
-  ];
+  const run = (question: string, person: DirectoryPerson, action: (fd: FormData) => Promise<ActionState>) => {
+    if (!window.confirm(question)) return;
+    start(async () => {
+      const fd = new FormData();
+      fd.set("branchId", branchId);
+      fd.set("userId", person.id);
+      const res = await safely(() => action(fd));
+      if (!res?.ok) return void toast.error(res?.error ?? "That did not work. Try again.");
+      toast.success(res.message);
+      tick([person], false);
+    });
+  };
+
+  const clearFilters = () => {
+    // The boxes keep their own text, so they start over along with the address.
+    setCleared((n) => n + 1);
+    setLeaving(filters);
+    router.replace(`${base}/members`, { scroll: false });
+  };
+  const boxes: Filters = leaving === filters ? { ...filters, q: "", selects: filters.selects?.map((s) => ({ ...s, value: "" })) } : filters;
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center gap-2 animate-fade-up">
-        <div className="relative min-w-60 flex-1">
-          <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-ink-muted" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, handle, programme or member number" className="rounded-full bg-surface pl-11" />
-        </div>
-        <div className="inline-flex gap-1 rounded-full bg-surface p-1">
-          {FILTERS.map((f) => (
-            <button key={f.key} type="button" onClick={() => setFilter(f.key)} className={cn("h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-200", filter === f.key ? "bg-line-strong text-ink" : "text-ink-secondary hover:bg-hover hover:text-ink")}>
-              {f.label}
-            </button>
-          ))}
-        </div>
-        {canManage ? (
-          <Button
-            variant={selectMode ? "secondary" : "outline"}
-            size="sm"
-            onClick={() => {
-              setSelectMode((m) => !m);
-              setSelected(new Set());
-            }}
-          >
-            {selectMode ? <X /> : <CheckSquare />} {selectMode ? "Done" : "Select"}
-          </Button>
-        ) : null}
-      </div>
+      {/* On a phone the three choices share two rows instead of taking one each. */}
+      <ListFilters key={cleared} {...boxes} className="max-sm:grid max-sm:grid-cols-2 max-sm:[&>div:first-child]:col-span-2 max-sm:[&>div:last-child]:col-span-2 max-sm:[&_select]:pl-3 max-sm:[&_select]:pr-8" />
 
-      {canManage && selectMode && selected.size > 0 ? (
-        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-[var(--radius-card)] bg-primary-soft px-4 py-2.5 text-sm text-primary-text animate-pop">
-          <span className="font-semibold">{selected.size} selected</span>
-          <Button size="sm" onClick={() => setTeamOpen(true)}>
-            <UsersRound /> Add to a team
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
-            Clear
-          </Button>
+      <Card className="@container">
+        <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 rounded-t-[inherit] border-b border-line py-2 pl-3 pr-3 sm:pl-4", canManage && "sticky top-0 z-10 bg-surface")}>
+          {canManage ? (
+            <label
+              className="flex min-h-10 cursor-pointer select-none items-center gap-3 rounded-xl px-1.5 text-[13px] font-medium"
+              ref={(el) => {
+                // The dash for "some of them" can only be set from script.
+                const box = el?.querySelector("input");
+                if (box) box.indeterminate = picked.size > 0 && !allTicked;
+              }}
+            >
+              <Checkbox checked={allTicked} disabled={!tickable.length} onChange={(e) => (e.target.checked ? tick(tickable, true) : setPicked(new Map()))} aria-label={allTicked ? "Untick everyone" : `Tick all ${tickable.length}`} />
+              {picked.size ? `${picked.size} selected` : pluralize(people.length, "person", "people")}
+            </label>
+          ) : (
+            <p className="flex min-h-10 items-center px-1.5 text-[13px] font-medium">{pluralize(people.length, "person", "people")}</p>
+          )}
+          {picked.size ? (
+            <Button variant="ghost" size="sm" onClick={() => setPicked(new Map())}>
+              Untick all
+            </Button>
+          ) : null}
+          {filtered ? (
+            <Button variant="ghost" size="sm" onClick={clearFilters}>
+              Clear filters
+            </Button>
+          ) : null}
+          {canManage ? (
+            <div className="ml-auto flex items-center gap-1.5 max-sm:w-full max-sm:*:flex-1">
+              {picked.size ? (
+                <Button variant="outline" size="sm" onClick={() => setTeamFor(selected)}>
+                  <UsersRound /> Add to a team
+                </Button>
+              ) : (
+                // A plain link: the browser downloads the file and stays on this page.
+                <a href={exportHref} download className={buttonVariants({ variant: "outline", size: "sm" })}>
+                  <Download /> Export CSV
+                </a>
+              )}
+              <Button variant="secondary" size="sm" onClick={() => setAnnouncing(true)}>
+                <Megaphone /> Announce
+              </Button>
+            </div>
+          ) : null}
         </div>
-      ) : null}
 
-      {filtered.length ? (
-        <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((p, i) => {
-            // Committee seats first (SB, chapter, then events), then teams; the card shows the top two.
-            const seats = p.roles.filter((r) => r.role === "excom").sort((a, b) => order(a.scopeType) - order(b.scopeType));
-            const teamRoles = p.roles.filter((r) => r.scopeType === "team");
-            const isSelected = selected.has(p.user.id);
-            const isSb = p.headline === "owner";
-            const line = p.user.headline ?? [p.user.degreeProgram, p.user.graduationYear ? `Class of ${p.user.graduationYear}` : null].filter(Boolean).join(" · ");
-            return (
-              <div
-                key={p.user.id}
-                className={cn(
-                  "group relative flex gap-3 card bg-surface p-4 transition-[box-shadow,background-color] duration-200 animate-fade-up",
-                  `stagger-${Math.min(i, 8)}`,
-                  isSelected ? "bg-primary-soft ring-2 ring-primary/60" : "hover:bg-raised",
-                )}
-              >
-                {selectMode ? (
-                  <button type="button" onClick={() => toggle(p.user.id)} className="absolute left-3 top-3 z-[1] text-primary-text" aria-label={isSelected ? "Deselect" : "Select"}>
-                    {isSelected ? <CheckSquare className="size-5" /> : <Square className="size-5 text-line-strong" />}
-                  </button>
-                ) : null}
-                <Link href={`/u/${p.user.handle ?? p.user.id}`} className={cn("shrink-0", selectMode && "ml-6")}>
-                  <Avatar user={p.user} size="md" />
-                </Link>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start gap-2">
-                    <div className="min-w-0 flex-1">
-                      <Link href={`/u/${p.user.handle ?? p.user.id}`} className="block truncate font-display text-[16.5px] leading-tight transition-colors hover:text-primary-text">
-                        {fullName(p.user)}
-                      </Link>
-                      <div className="mt-0.5 truncate text-[12px] text-ink-muted">{p.user.handle ? `@${p.user.handle}` : p.user.email}</div>
-                    </div>
+        {people.length ? (
+          <>
+            <div aria-hidden className={cn("hidden border-b border-line px-4 @2xl:flex @2xl:items-center @2xl:gap-3", canManage && "pl-[3.75rem]")}>
+              <div className={cn("table-head h-9 flex-1 items-center", COLUMNS)}>
+                <span>Name</span>
+                <span>Role</span>
+                <span title={`Verified hours in ${yearLabel}`}>Hours {yearLabel}</span>
+                <span>Standing</span>
+                <span title="Events they are on right now">Events now</span>
+              </div>
+              <span className="w-7" />
+            </div>
+            <ul className="divide-y divide-line">
+              {shown.map((p) => (
+                <li key={p.id} className={cn("flex items-start gap-1.5 px-3 py-2.5 transition-colors @2xl:items-center @2xl:gap-3 @2xl:px-4 @2xl:py-1.5", picked.has(p.id) ? "bg-primary-soft/50" : "hover:bg-raised/60")}>
+                  {canManage ? (
+                    p.isBranchAccount ? (
+                      <span className="w-10 shrink-0 @2xl:w-8" />
+                    ) : (
+                      <label className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl hover:bg-raised @2xl:w-8">
+                        <Checkbox checked={picked.has(p.id)} onChange={(e) => tick([p], e.target.checked)} aria-label={`Select ${p.name}`} />
+                      </label>
+                    )
+                  ) : null}
+                  <PersonCells person={p} isMe={p.id === meId} yearLabel={yearLabel} hoursGoal={hoursGoal} eventLimit={eventLimit} />
+                  {canManage && !p.isBranchAccount ? (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon-xs" className="-mr-1 -mt-1 shrink-0 opacity-60 group-hover:opacity-100" aria-label="Actions">
+                        <Button variant="ghost" size="icon-xs" className="shrink-0" aria-label={`Actions for ${p.name}`}>
                           <MoreHorizontal />
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent>
+                      <DropdownMenuContent align="end">
                         <DropdownMenuItem asChild>
-                          <Link href={`/u/${p.user.handle ?? p.user.id}`}>
+                          <Link href={profileHref(p)}>
                             <UserCircle2 /> View profile
                           </Link>
                         </DropdownMenuItem>
-                        {canManage && !isSb ? (
-                          <>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              onSelect={() => {
-                                setSelected(new Set([p.user.id]));
-                                setTeamOpen(true);
-                              }}
-                            >
-                              <UsersRound /> Add to a team
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => setAppoint({ mode: "chapter", userId: p.user.id })} disabled={!chapters.length}>
-                              <ShieldPlus /> Appoint to a chapter ExCom
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => setAppoint({ mode: "branch", userId: p.user.id })}>
-                              <ShieldPlus /> Appoint to the SB ExCom
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem danger disabled={p.user.id === meId || pending} onSelect={() => remove(p)}>
-                              <UserMinus /> Remove from branch
-                            </DropdownMenuItem>
-                            {isOwner ? (
-                              <DropdownMenuItem danger disabled={p.user.id === meId || pending} onSelect={() => destroy(p)}>
-                                <Trash2 /> Delete account
-                              </DropdownMenuItem>
-                            ) : null}
-                          </>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onSelect={() => setTeamFor([{ id: p.id, name: p.name }])}>
+                          <UsersRound /> Add to a team
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => setAppoint({ mode: "chapter", person: p })} disabled={!chapters.length}>
+                          <ShieldPlus /> Appoint to a chapter ExCom
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => setAppoint({ mode: "branch", person: p })}>
+                          <ShieldPlus /> Appoint to the SB ExCom
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          danger
+                          disabled={p.id === meId || pending}
+                          onSelect={() => run(`Remove ${p.name} from the branch? All their seats and team memberships here are dropped. Their account stays.`, p, removeFromBranch)}
+                        >
+                          <UserMinus /> Remove from branch
+                        </DropdownMenuItem>
+                        {isOwner ? (
+                          <DropdownMenuItem
+                            danger
+                            disabled={p.id === meId || pending}
+                            onSelect={() => run(`Delete ${p.name}'s account for good? They will be signed out everywhere and their seats removed. Events and tasks stay, unassigned.`, p, deleteUserAccount)}
+                          >
+                            <Trash2 /> Delete account
+                          </DropdownMenuItem>
                         ) : null}
                       </DropdownMenuContent>
                     </DropdownMenu>
-                  </div>
-                  {line ? <p className="mt-1 line-clamp-1 text-[12px] text-ink-secondary">{line}</p> : null}
-                  <div className="mt-2 flex flex-wrap gap-1">
-                    {p.user.id === meId ? (
-                      <Badge color="sky" size="xs">
-                        You
-                      </Badge>
-                    ) : null}
-                    {p.headline !== "volunteer" ? (
-                      <Badge color={ROLE_COLORS[p.headline]} size="xs">
-                        {ROLE_LABELS[p.headline]}
-                      </Badge>
-                    ) : null}
-                    {seats.slice(0, 2).map((r) => (
-                      <Badge key={r.id} size="xs" outline title={r.scopeName ?? undefined}>
-                        {describeRole(r)}
-                      </Badge>
-                    ))}
-                    {p.user.memberStatus === "active" || p.user.memberStatus === "arrears" ? (
-                      <Badge size="xs" color={MEMBERSHIP_STATUS_COLORS[p.user.memberStatus]}>
-                        {MEMBERSHIP_STATUS_LABELS[p.user.memberStatus]}
-                      </Badge>
-                    ) : null}
-                    {!p.user.verifiedAt && !isSb ? (
-                      <Badge size="xs" color="zinc">
-                        {p.user.ieeeMemberNumber ? "Unverified" : "Not on roster"}
-                      </Badge>
-                    ) : null}
-                    {teamRoles.length ? (
-                      <span className="self-center text-[12px] text-ink-muted">
-                        {teamRoles.length} team{teamRoles.length === 1 ? "" : "s"}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
+                  ) : (
+                    <span className="hidden w-7 shrink-0 @2xl:block" />
+                  )}
+                </li>
+              ))}
+            </ul>
+            {people.length > shown.length ? (
+              <div className="flex flex-wrap items-center justify-center gap-3 border-t border-line px-4 py-3 text-[12.5px] text-ink-muted">
+                Showing {shown.length} of {people.length}
+                <Button variant="outline" size="sm" onClick={() => setLimit((n) => n + STEP)}>
+                  Show more
+                </Button>
               </div>
-            );
-          })}
-        </div>
-      ) : (
-        <EmptyState title={q ? "No one matches" : "No people yet"} description={q ? "Try another search." : "People appear here once they sign up and pick this branch."} />
-      )}
+            ) : null}
+          </>
+        ) : (
+          <EmptyState icon={<Users />} title={filtered ? "Nobody matches" : "No people yet"} description={filtered ? "Try another name, or clear the filters." : "People appear here once they sign up and pick this branch."} />
+        )}
+      </Card>
 
-      {canManage ? (
-        <>
-          <Dialog open={teamOpen} onOpenChange={setTeamOpen}>
-            <DialogContent title={`Add ${selected.size} ${selected.size === 1 ? "person" : "people"} to a team`} description="Team members can add and move tasks. Leads can also manage the team.">
-              <ActionForm
-                action={addToTeam}
-                className="space-y-4"
-                onSuccess={() => {
-                  setTeamOpen(false);
-                  setSelected(new Set());
-                }}
-              >
-                {[...selected].map((id) => (
-                  <input key={id} type="hidden" name="userId" value={id} />
-                ))}
-                <FormError />
-                <Field name="teamId" label="Team">
-                  <Select required defaultValue="">
-                    <option value="" disabled>
-                      Choose a team
-                    </option>
-                    {teams.filter((t) => t.kind === "standing").length ? (
-                      <optgroup label="Standing teams">
-                        {teams
-                          .filter((t) => t.kind === "standing")
-                          .map((t) => (
-                            <option key={t.id} value={t.id}>
-                              {t.name}
-                            </option>
-                          ))}
-                      </optgroup>
-                    ) : null}
-                    {teams.filter((t) => t.kind === "event").length ? (
-                      <optgroup label="Event teams">
-                        {teams
-                          .filter((t) => t.kind === "event")
-                          .map((t) => (
-                            <option key={t.id} value={t.id}>
-                              {t.name}
-                            </option>
-                          ))}
-                      </optgroup>
-                    ) : null}
-                  </Select>
-                </Field>
-                <Field name="role" label="Role in team">
-                  <Select defaultValue="member">
-                    <option value="member">Team member</option>
-                    <option value="lead">Team lead</option>
-                  </Select>
-                </Field>
-                <DialogFooter>
-                  <Button variant="ghost" onClick={() => setTeamOpen(false)}>
-                    Cancel
-                  </Button>
-                  <SubmitButton pendingText="Adding…">Add to team</SubmitButton>
-                </DialogFooter>
-              </ActionForm>
-            </DialogContent>
-          </Dialog>
-          {appoint ? (
-            <AppointDialog
-              mode={appoint.mode}
-              branchId={branchId}
-              chapters={chapters}
-              people={peopleOptions}
-              presetUserId={appoint.userId}
-              open
-              onOpenChange={(o) => {
-                if (!o) setAppoint(null);
-              }}
-            />
-          ) : null}
-        </>
+      {teamFor ? <AddToTeamDialog people={teamFor} teams={teams} onClose={() => setTeamFor(null)} onAdded={() => setPicked(new Map())} /> : null}
+      {announcing ? <AnnounceDialog branchId={branchId} selected={selected} everyoneCount={everyoneCount} meId={meId} onClose={() => setAnnouncing(false)} onSent={() => setPicked(new Map())} /> : null}
+      {appoint ? (
+        <AppointDialog
+          mode={appoint.mode}
+          branchId={branchId}
+          chapters={chapters}
+          people={[{ id: appoint.person.id, firstName: appoint.person.name, lastName: "", handle: appoint.person.handle }]}
+          presetUserId={appoint.person.id}
+          open
+          onOpenChange={(open) => !open && setAppoint(null)}
+        />
       ) : null}
     </div>
   );
 }
 
-function order(scope: string) {
-  return scope === "branch" ? 0 : scope === "chapter" ? 1 : scope === "event" ? 2 : 3;
+const profileHref = (p: DirectoryPerson) => `/u/${p.handle ?? p.id}`;
+
+/** The same five columns for the headings and every row. Below that width a row stacks instead. */
+const COLUMNS = "@2xl:grid @2xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_7rem_6.5rem_6rem] @2xl:gap-3";
+
+function PersonCells({ person: p, isMe, yearLabel, hoursGoal, eventLimit }: { person: DirectoryPerson; isMe: boolean; yearLabel: string; hoursGoal: number; eventLimit: number }) {
+  return (
+    <div className={cn("min-w-0 flex-1 @2xl:items-center", COLUMNS)}>
+      <div className="flex min-w-0 items-center gap-2.5">
+        <Avatar user={p.avatar} size="md" />
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <Link href={profileHref(p)} title={p.name} className="inline-flex min-w-0 min-h-7 items-center text-[14px] font-semibold transition-colors hover:text-primary-text touch:min-h-10">
+              <span className="truncate">{p.name}</span>
+            </Link>
+            {isMe ? (
+              <Badge color="sky" size="xs" className="shrink-0">
+                You
+              </Badge>
+            ) : null}
+          </div>
+          <p className="truncate text-[12px] text-ink-muted touch:-mt-1.5">
+            {p.contact}
+            {p.membership ? ` · ${p.membership}` : ""}
+          </p>
+        </div>
+      </div>
+
+      <p className="mt-1.5 flex min-w-0 gap-1 text-[12.5px] text-ink-secondary @2xl:mt-0" title={p.seats.join("\n") || undefined}>
+        <span className="truncate">{p.isBranchAccount ? "Student Branch account" : (p.seats[0] ?? "Volunteer")}</span>
+        {p.seats.length > 1 ? <span className="shrink-0 text-ink-muted">+{p.seats.length - 1} more</span> : null}
+      </p>
+
+      {p.isBranchAccount ? null : (
+        // Stacked on a phone, a nought says nothing the badge has not said, so it is left out there.
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] @2xl:contents">
+          <span className={cn("tabular-nums @2xl:text-[13.5px]", p.hours ? "font-semibold" : "text-ink-muted @max-2xl:hidden")}>
+            {p.hours}
+            <span className="font-normal text-ink-muted @2xl:sr-only">
+              {" "}
+              {p.hours === 1 ? "hour" : "hours"} in {yearLabel}
+            </span>
+          </span>
+          <span>
+            <Badge color={STANDING_COLORS[p.standing]} size="xs" title={standingHint(p.standing, hoursGoal)}>
+              {STANDING_LABELS[p.standing]}
+            </Badge>
+          </span>
+          <span title={p.activeEvents.join("\n") || undefined} className={cn("tabular-nums", p.atLimit ? "font-semibold text-warning-dark" : p.activeEvents.length ? "text-ink-secondary" : "text-ink-muted @max-2xl:hidden")}>
+            {p.activeEvents.length}
+            {eventLimit > 0 ? ` of ${eventLimit}` : ""}
+            <span className="font-normal @2xl:sr-only"> {eventLimit > 0 || p.activeEvents.length !== 1 ? "events" : "event"} now</span>
+            {p.atLimit ? <span className="sr-only">, at the limit</span> : null}
+          </span>
+        </div>
+      )}
+    </div>
+  );
 }

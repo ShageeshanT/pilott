@@ -6,14 +6,18 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { events, tasks, userAvatars, users } from "@/db/schema";
-import { destroySession, getCurrentUser } from "@/lib/auth";
+import { authMessage, checkAuthPassword, deleteLoginOf, setAuthPassword } from "@/lib/amplify-auth";
+import { destroySession, endOtherSessions, getCurrentUser, type CurrentUser } from "@/lib/auth";
+import { amplifyAuthEnabled } from "@/lib/auth-mode";
+import { sniffImage } from "@/lib/image-type";
 import { deleteClerkUser, endClerkSession } from "@/lib/clerk-user";
-import { fail, fromZod, str, succeed, type ActionState } from "@/lib/action-state";
+import { fail, fromZod, SIGNED_OUT, str, succeed, type ActionState } from "@/lib/action-state";
 import { cleanMemberNumber } from "@/lib/csv";
-import { HANDLE_RE, handleProblem, handleTaken, normalizeHandle } from "@/lib/handle";
+import { HANDLE_RE, handleAvailable, handleProblem, handleTaken, normalizeHandle, releaseStaleHandle } from "@/lib/handle";
 import { linkByMemberNumber } from "@/lib/roster";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { homeFor } from "@/lib/routing";
+import { takeSharedLink } from "@/lib/shared-link";
 import { SOCIALS, toSocialUrl, toWebsiteUrl } from "@/lib/socials";
 
 /** Reads the social link fields (handles or URLs) into full URLs, with a field error for anything unusable. */
@@ -41,12 +45,12 @@ const profileSchema = z.object({
   phone: z.string().max(30).optional().or(z.literal("")),
   university: z.string().max(120).optional().or(z.literal("")),
   degreeProgram: z.string().max(120).optional().or(z.literal("")),
-  graduationYear: z.string().regex(/^(19|20)\d{2}$/, "Enter a 4-digit year").optional().or(z.literal("")),
+  graduationYear: z.string().regex(/^(19|20)\d{2}$/, "Enter a year like 2028").optional().or(z.literal("")),
 });
 
 export async function updateProfile(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const me = await getCurrentUser();
-  if (!me) return fail("Sign in first.");
+  if (!me) return fail(SIGNED_OUT);
   const parsed = profileSchema.safeParse({
     firstName: str(fd, "firstName"),
     lastName: str(fd, "lastName"),
@@ -98,13 +102,13 @@ export async function updateProfile(_prev: ActionState, fd: FormData): Promise<A
 const onboardingSchema = z.object({
   headline: z.string().max(120).optional().or(z.literal("")),
   degreeProgram: z.string().max(120).optional().or(z.literal("")),
-  graduationYear: z.string().regex(/^(19|20)\d{2}$/, "Enter a 4-digit year").optional().or(z.literal("")),
+  graduationYear: z.string().regex(/^(19|20)\d{2}$/, "Enter a year like 2028").optional().or(z.literal("")),
 });
 
 /** The welcome step after sign-up: a few optional details, then into the branch. */
 export async function completeOnboarding(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const me = await getCurrentUser();
-  if (!me) return fail("Sign in first.");
+  if (!me) return fail(SIGNED_OUT);
   const db = await getDb();
   // A member number typed on the welcome step but never checked with "Verify".
   const memberNumber = cleanMemberNumber(str(fd, "memberNumber"));
@@ -131,24 +135,42 @@ export async function completeOnboarding(_prev: ActionState, fd: FormData): Prom
   }
   await db.update(users).set({ onboardedAt: new Date(), updatedAt: new Date() }).where(eq(users.id, me.id));
   revalidatePath("/", "layout");
-  redirect(await homeFor(me));
+  const home = await homeFor(me);
+  redirect((home.startsWith("/b/") ? await takeSharedLink(home) : null) ?? home);
+}
+
+/** First Google sign-in: Google and the roster filled in the rest, so only the username is asked for. */
+export async function chooseUsername(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const me = await getCurrentUser();
+  if (!me) return fail(SIGNED_OUT);
+  const handle = str(fd, "handle").replace(/^@+/, "").toLowerCase();
+  const problem = handleProblem(handle);
+  if (problem) return fail("Pick another username.", { handle: problem });
+  const db = await getDb();
+  if (handle !== me.handle) {
+    if (!(await handleAvailable(db, handle))) return fail("That username is already taken.", { handle: "Taken" });
+    await releaseStaleHandle(db, handle);
+  }
+  try {
+    await db.update(users).set({ handle, onboardedAt: me.onboardedAt ?? new Date(), updatedAt: new Date() }).where(eq(users.id, me.id));
+  } catch (err) {
+    // Someone else saved the same name in the same moment.
+    const e = err as { code?: string; cause?: { code?: string } } | null;
+    if (e?.code !== "23505" && e?.cause?.code !== "23505") throw err;
+    return fail("That username is already taken.", { handle: "Taken" });
+  }
+  revalidatePath("/", "layout");
+  const home = await homeFor(me);
+  redirect((home.startsWith("/b/") ? await takeSharedLink(home) : null) ?? home);
 }
 
 // ---------- Profile photo ----------
 
 const MAX_AVATAR_BYTES = 700 * 1024;
 
-/** Checks the file really is a PNG, JPEG or WebP, whatever the browser claimed. */
-function sniffImage(bytes: Uint8Array): string | null {
-  if (bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png";
-  if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
-  if (bytes.length > 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP") return "image/webp";
-  return null;
-}
-
 export async function uploadAvatar(fd: FormData): Promise<ActionState> {
   const me = await getCurrentUser();
-  if (!me) return fail("Sign in first.");
+  if (!me) return fail(SIGNED_OUT);
   const file = fd.get("avatar");
   if (!(file instanceof File) || file.size === 0) return fail("Choose a photo.");
   if (file.size > MAX_AVATAR_BYTES) return fail("That photo is too large. Try a smaller one.");
@@ -172,7 +194,7 @@ export async function uploadAvatar(fd: FormData): Promise<ActionState> {
 
 export async function removeAvatar(): Promise<ActionState> {
   const me = await getCurrentUser();
-  if (!me) return fail("Sign in first.");
+  if (!me) return fail(SIGNED_OUT);
   const db = await getDb();
   await db.delete(userAvatars).where(eq(userAvatars.userId, me.id));
   await db.update(users).set({ avatarUrl: null, updatedAt: new Date() }).where(eq(users.id, me.id));
@@ -190,22 +212,37 @@ const passwordSchema = z
   })
   .refine((v) => v.newPassword === v.confirmPassword, { path: ["confirmPassword"], message: "Passwords do not match" });
 
+/** Is this the person's own password? Amplify answers when it holds the password, else the hash here does. */
+async function passwordProblem(me: CurrentUser, password: string): Promise<string | null> {
+  if (me.authUserId && amplifyAuthEnabled()) {
+    const checked = await checkAuthPassword(me.email, password);
+    if (checked.ok) return checked.data.id === me.authUserId ? null : "That password is not right.";
+    return checked.code === "INVALID_EMAIL_OR_PASSWORD" ? "That password is not right." : authMessage(checked.code);
+  }
+  return me.passwordHash && (await verifyPassword(password, me.passwordHash)) ? null : "That password is not right.";
+}
+
 export async function changePassword(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const me = await getCurrentUser();
-  if (!me) return fail("Sign in first.");
+  if (!me) return fail(SIGNED_OUT);
   const parsed = passwordSchema.safeParse({
     currentPassword: str(fd, "currentPassword"),
     newPassword: str(fd, "newPassword"),
     confirmPassword: str(fd, "confirmPassword"),
   });
   if (!parsed.success) return fromZod(parsed.error);
-  if (!me.passwordHash) return fail("This account signs in with Google, so it has no Pilott password to change.");
-  if (!(await verifyPassword(parsed.data.currentPassword, me.passwordHash))) {
-    return fail("Current password is incorrect.", { currentPassword: "Incorrect" });
+  if (!me.passwordHash && !me.authUserId) return fail("This account signs in with Google, so it has no Pilott password to change.");
+  const problem = await passwordProblem(me, parsed.data.currentPassword);
+  if (problem) return fail(problem, { currentPassword: problem });
+  if (me.authUserId && amplifyAuthEnabled()) {
+    const changed = await setAuthPassword(me.authUserId, parsed.data.newPassword);
+    if (!changed.ok) return fail(authMessage(changed.code));
+  } else {
+    const db = await getDb();
+    await db.update(users).set({ passwordHash: await hashPassword(parsed.data.newPassword), updatedAt: new Date() }).where(eq(users.id, me.id));
   }
-  const db = await getDb();
-  await db.update(users).set({ passwordHash: await hashPassword(parsed.data.newPassword), updatedAt: new Date() }).where(eq(users.id, me.id));
-  return succeed("Password changed.");
+  await endOtherSessions(me.id);
+  return succeed("Password changed. Other devices are signed out.");
 }
 
 // ---------- Delete account ----------
@@ -216,19 +253,22 @@ export async function changePassword(_prev: ActionState, fd: FormData): Promise<
  */
 export async function deleteAccount(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const me = await getCurrentUser();
-  if (!me) return fail("Sign in first.");
+  if (!me) return fail(SIGNED_OUT);
   if (me.isOwner) return fail("The Student Branch account cannot delete itself. It is the account the branch runs on.");
-  if (me.passwordHash) {
+  if (me.passwordHash || me.authUserId) {
     const password = str(fd, "password");
     if (!password) return fail("Enter your password to confirm.", { password: "Required" });
-    if (!(await verifyPassword(password, me.passwordHash))) return fail("That password is not right.", { password: "Incorrect" });
+    const problem = await passwordProblem(me, password);
+    if (problem) return fail(problem, { password: problem });
   } else {
     // Accounts that sign in with Google have no Pilott password; typing the address confirms instead.
     if (str(fd, "confirmEmail").toLowerCase() !== me.email.toLowerCase()) {
       return fail("Type your email address exactly as shown to confirm.", { confirmEmail: "Does not match" });
     }
   }
+  // The login goes first: if it stayed, signing in again would open an empty account.
   const db = await getDb();
+  if (!(await deleteLoginOf(db, me))) return fail("Your account could not be deleted just now. Try again in a minute.");
   await db.update(events).set({ leadUserId: null }).where(eq(events.leadUserId, me.id));
   await db.update(tasks).set({ assigneeUserId: null }).where(eq(tasks.assigneeUserId, me.id));
   await db.delete(users).where(eq(users.id, me.id));

@@ -17,8 +17,11 @@ function current(): Theme {
   return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
 }
 
+/** The saved choice, or the device's own when nobody has picked one. */
 function stored(): Theme {
-  return new RegExp(`(?:^|; )${THEME_COOKIE}=light`).test(document.cookie) ? "light" : "dark";
+  const saved = document.cookie.match(new RegExp(`(?:^|; )${THEME_COOKIE}=(light|dark)`))?.[1];
+  if (saved) return saved as Theme;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
 function apply(theme: Theme) {
@@ -54,6 +57,28 @@ export function setTheme(theme: Theme) {
   else swap();
 }
 
+/** Paper is white, so a page is printed in the light look, whichever one is on the screen. */
+function usePaperTheme() {
+  React.useEffect(() => {
+    let screen: Theme | null = null;
+    const before = () => {
+      // Some browsers say "before" twice for one print. Only the first one still sees the screen's look.
+      screen ??= current();
+      apply("light");
+    };
+    const after = () => {
+      if (screen) apply(screen);
+      screen = null;
+    };
+    window.addEventListener("beforeprint", before);
+    window.addEventListener("afterprint", after);
+    return () => {
+      window.removeEventListener("beforeprint", before);
+      window.removeEventListener("afterprint", after);
+    };
+  }, []);
+}
+
 /** Sun / moon button that flips between the dark and the light look. */
 export function ThemeToggle({ className, label }: { className?: string; label?: boolean }) {
   const theme = useTheme();
@@ -65,7 +90,7 @@ export function ThemeToggle({ className, label }: { className?: string; label?: 
       onClick={() => setTheme(next)}
       className={cn(
         "inline-flex shrink-0 items-center justify-center gap-2 rounded-full text-ink-muted transition-colors hover:bg-raised hover:text-ink",
-        label ? "h-9 px-3 text-[13px] font-medium" : "size-9",
+        label ? "h-9 px-3 text-[13px] font-medium touch:h-11" : "size-9 touch:size-11",
         className,
       )}
       aria-label={`Switch to ${text.toLowerCase()}`}
@@ -80,6 +105,7 @@ export function ThemeToggle({ className, label }: { className?: string; label?: 
 /** Toasts in the colours of the current theme. Lives in the root layout, so it also keeps the theme applied. */
 export function ThemedToaster() {
   const theme = useTheme();
+  usePaperTheme();
   // In development React's Strict Mode remount resets <html> to the attributes in the JSX,
   // which drops the one the inline script set. Put it back before the browser paints.
   React.useLayoutEffect(() => {

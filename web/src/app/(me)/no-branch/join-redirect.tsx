@@ -10,7 +10,7 @@ export function JoinRedirect({ children }: { children: React.ReactNode }) {
     <ActionForm
       action={joinBranch}
       onSuccess={(s) => {
-        if (s.data?.slug) router.push(`/b/${s.data.slug}`);
+        if (s.data?.path) router.push(s.data.path);
       }}
     >
       {children}

@@ -17,7 +17,7 @@ export function CardHeader({
     // From sm up the action stays beside the title and a long description wraps under it instead.
     <div className={cn("flex flex-wrap items-start justify-between gap-x-3 gap-y-2 px-5 pt-4 pb-3 sm:flex-nowrap", className)} {...props}>
       <div className="flex min-w-0 flex-1 items-start gap-2.5">
-        {icon ? <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-raised text-ink-secondary [&_svg]:size-4">{icon}</span> : null}
+        {icon ? <span className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-raised text-ink-secondary [&_svg]:size-4">{icon}</span> : null}
         <div className="min-w-0">
           <h3 className="text-[15.5px] leading-tight">{title}</h3>
           {description ? <p className="mt-1 text-[13px] text-ink-secondary">{description}</p> : null}

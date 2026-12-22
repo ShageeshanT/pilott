@@ -6,11 +6,12 @@ import { listTeams } from "@/data/teams";
 import { AvatarStack } from "@/components/ui/avatar";
 import { Badge, chipClass } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { Organisers } from "@/components/ui/chapter-logo";
 import { EmptyState, PageHeader, Section } from "@/components/ui/page-header";
 import { TeamDialog } from "@/components/features/team-dialogs";
 import { getBranchContext } from "@/lib/branch-context";
 import type { ChipColor } from "@/lib/constants";
-import { chapterShort, cn, pluralize } from "@/lib/utils";
+import { cn, pluralize } from "@/lib/utils";
 
 export default async function TeamsPage({ params }: PageProps<"/b/[slug]/teams">) {
   const { slug } = await params;
@@ -34,9 +35,9 @@ export default async function TeamsPage({ params }: PageProps<"/b/[slug]/teams">
             </span>
             <div className="min-w-0 flex-1">
               <h3 className="truncate text-[17px] leading-snug">{t.team.name}</h3>
-              <div className="mt-0.5 text-xs text-ink-muted">
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
                 {t.team.kind === "event" ? "Event team" : "Standing team"}
-                {t.chapterName ? ` · ${chapterShort(t.chapterName)}` : ""}
+                {t.chapterName ? <Organisers chapters={[t.chapterName]} size="xs" /> : null}
               </div>
             </div>
             {t.openTasks ? (
@@ -73,7 +74,7 @@ export default async function TeamsPage({ params }: PageProps<"/b/[slug]/teams">
             grid(standing)
           ) : (
             <Card>
-              <EmptyState icon={<UsersRound />} title="No standing teams yet" description={ctx.isManager ? "Create the first team above." : "The ExCom will set up the teams."} />
+              <EmptyState art="people" title="No standing teams yet" description={ctx.isManager ? "Create the first team above." : "The ExCom will set up the teams."} />
             </Card>
           )}
         </Section>

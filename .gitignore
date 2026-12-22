@@ -43,3 +43,6 @@ yarn-error.log*
 .claude/
 web/AGENTS.md
 web/CLAUDE.md
+
+# Design studies of other products (screenshots and notes), kept locally as a reference.
+design-refs/

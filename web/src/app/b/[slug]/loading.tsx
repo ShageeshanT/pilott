@@ -1,5 +1,5 @@
-import { DashboardSkeleton } from "@/components/layout/route-skeleton";
+import { HomeSkeleton } from "@/components/layout/route-skeleton";
 
 export default function Loading() {
-  return <DashboardSkeleton />;
+  return <HomeSkeleton />;
 }

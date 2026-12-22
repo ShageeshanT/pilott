@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, count, countDistinct, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import {
   chapters,
@@ -14,9 +14,12 @@ import {
   type User,
 } from "@/db/schema";
 import { roleKey, type RoleKey } from "@/lib/constants";
+import { isUuid } from "@/lib/ids";
+import { realPerson } from "@/lib/membership";
 import { rankOf } from "@/lib/permissions";
 
-export type PublicUser = Pick<User, "id" | "firstName" | "lastName" | "handle" | "avatarUrl" | "email" | "headline" | "verifiedAt" | "memberStatus">;
+/** What any member of a branch may see of another. The email is not part of it: these rows reach the browser. */
+export type PublicUser = Pick<User, "id" | "firstName" | "lastName" | "handle" | "avatarUrl" | "headline" | "verifiedAt" | "memberStatus">;
 
 export const publicUserColumns = {
   id: users.id,
@@ -24,17 +27,20 @@ export const publicUserColumns = {
   lastName: users.lastName,
   handle: users.handle,
   avatarUrl: users.avatarUrl,
-  email: users.email,
   headline: users.headline,
   verifiedAt: users.verifiedAt,
   memberStatus: users.memberStatus,
 };
 
+/** With the email, for the ExCom's own pages and for text made on the server. */
+export const userColumnsWithEmail = { ...publicUserColumns, email: users.email };
+
 export type NamedRole = RoleAssignment & { scopeName: string | null; scopeSlug: string | null };
 
 export type PersonRow = {
-  user: PublicUser & Pick<User, "university" | "degreeProgram" | "graduationYear" | "ieeeMemberNumber" | "createdAt">;
-  member: IeeeMember | null;
+  user: PublicUser & Pick<User, "email" | "university" | "degreeProgram" | "graduationYear" | "ieeeMemberNumber" | "createdAt">;
+  /** Their IEEE societies on the roster, when their account is linked to it. */
+  societies: string | null;
   roles: NamedRole[];
   /** The most senior thing this person is in the branch, for the badge on their card. */
   headline: RoleKey;
@@ -46,7 +52,7 @@ export async function listBranchPeople(branchId: string): Promise<PersonRow[]> {
   const rows = await db
     .select({
       user: {
-        ...publicUserColumns,
+        ...userColumnsWithEmail,
         university: users.university,
         degreeProgram: users.degreeProgram,
         graduationYear: users.graduationYear,
@@ -54,12 +60,12 @@ export async function listBranchPeople(branchId: string): Promise<PersonRow[]> {
         createdAt: users.createdAt,
       },
       role: roleAssignments,
-      member: ieeeMembers,
+      societies: ieeeMembers.societies,
     })
     .from(roleAssignments)
     .innerJoin(users, eq(users.id, roleAssignments.userId))
     .leftJoin(ieeeMembers, eq(ieeeMembers.id, users.ieeeMemberId))
-    .where(eq(roleAssignments.branchId, branchId))
+    .where(and(eq(roleAssignments.branchId, branchId), realPerson))
     .orderBy(asc(users.firstName), asc(users.lastName));
 
   const [chapterRows, teamRows, eventRows] = await Promise.all([
@@ -75,7 +81,7 @@ export async function listBranchPeople(branchId: string): Promise<PersonRow[]> {
   for (const r of rows) {
     let entry = byUser.get(r.user.id);
     if (!entry) {
-      entry = { user: r.user, member: r.member, roles: [], headline: roleKey(r.role) };
+      entry = { user: r.user, societies: r.societies, roles: [], headline: roleKey(r.role) };
       byUser.set(r.user.id, entry);
     }
     const named: NamedRole = { ...r.role, scopeName: null, scopeSlug: null };
@@ -97,7 +103,38 @@ export async function listBranchPeople(branchId: string): Promise<PersonRow[]> {
   return [...byUser.values()];
 }
 
-export type RosterRow = { member: IeeeMember; account: PublicUser | null };
+/** How many people hold any role in the branch. */
+export async function countBranchPeople(branchId: string) {
+  const db = await getDb();
+  const [row] = await db.select({ n: countDistinct(roleAssignments.userId) }).from(roleAssignments).innerJoin(users, eq(users.id, roleAssignments.userId)).where(and(eq(roleAssignments.branchId, branchId), realPerson));
+  return row?.n ?? 0;
+}
+
+/** The ids of everyone in the branch, or of those among `only` who are in it. */
+export async function branchUserIds(branchId: string, only?: string[]) {
+  const db = await getDb();
+  const rows = await db
+    .selectDistinct({ userId: roleAssignments.userId })
+    .from(roleAssignments)
+    .innerJoin(users, eq(users.id, roleAssignments.userId))
+    .where(and(eq(roleAssignments.branchId, branchId), realPerson, only ? inArray(roleAssignments.userId, only) : undefined));
+  return rows.map((r) => r.userId);
+}
+
+/** What the roster table shows. The rest of a row (the raw import, contact details) stays in the database. */
+const rosterColumns = {
+  id: ieeeMembers.id,
+  memberNumber: ieeeMembers.memberNumber,
+  firstName: ieeeMembers.firstName,
+  lastName: ieeeMembers.lastName,
+  email: ieeeMembers.email,
+  program: ieeeMembers.program,
+  grade: ieeeMembers.grade,
+  status: ieeeMembers.status,
+  societies: ieeeMembers.societies,
+  lastSeenAt: ieeeMembers.lastSeenAt,
+};
+export type RosterRow = { member: Pick<IeeeMember, keyof typeof rosterColumns>; account: { id: string; handle: string | null } | null };
 const ROSTER_PAGE = 50;
 
 export async function listBranchRoster(
@@ -108,7 +145,8 @@ export async function listBranchRoster(
   const conds = [eq(ieeeMembers.branchId, branchId)];
   if (filter.status) conds.push(eq(ieeeMembers.status, filter.status));
   if (filter.q) {
-    const q = `%${filter.q}%`;
+    // Someone searching for "50%" or "a_b" means those characters, not "anything".
+    const q = `%${filter.q.replace(/[\\%_]/g, "\\$&")}%`;
     conds.push(
       or(
         ilike(ieeeMembers.memberNumber, q),
@@ -119,19 +157,22 @@ export async function listBranchRoster(
     );
   }
   const where = and(...conds);
-  const page = Math.max(0, filter.page ?? 0);
-  const [rows, [{ total }]] = await Promise.all([
+  const readPage = (page: number): Promise<RosterRow[]> =>
     db
-      .select({ member: ieeeMembers, account: publicUserColumns })
+      .select({ member: rosterColumns, account: { id: users.id, handle: users.handle } })
       .from(ieeeMembers)
       .leftJoin(users, eq(users.ieeeMemberId, ieeeMembers.id))
       .where(where)
-      .orderBy(asc(ieeeMembers.lastName), asc(ieeeMembers.firstName))
+      .orderBy(asc(ieeeMembers.lastName), asc(ieeeMembers.firstName), asc(ieeeMembers.id))
       .limit(ROSTER_PAGE)
-      .offset(page * ROSTER_PAGE),
-    db.select({ total: count() }).from(ieeeMembers).where(where),
-  ]);
-  return { rows: rows as RosterRow[], total, page, pageSize: ROSTER_PAGE, pages: Math.max(1, Math.ceil(total / ROSTER_PAGE)) };
+      .offset(page * ROSTER_PAGE);
+  const wanted = Math.min(Math.max(0, Math.trunc(filter.page ?? 0)), 100_000);
+  const [first, [{ total }]] = await Promise.all([readPage(wanted), db.select({ total: count() }).from(ieeeMembers).where(where)]);
+  const pages = Math.max(1, Math.ceil(total / ROSTER_PAGE));
+  const page = Math.min(wanted, pages - 1);
+  // A page number past the end (an old link, or a shorter roster since) shows the last page.
+  const rows = page === wanted ? first : await readPage(page);
+  return { rows, total, page, pages };
 }
 
 export async function findUserByEmail(email: string) {
@@ -150,11 +191,10 @@ export async function getUserById(id: string) {
 export async function getUserByIdOrHandle(idOrHandle: string) {
   const db = await getDb();
   const key = idOrHandle.replace(/^@/, "");
-  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key);
   const [row] = await db
     .select()
     .from(users)
-    .where(isUuid ? eq(users.id, key) : eq(users.handle, key.toLowerCase()))
+    .where(isUuid(key) ? eq(users.id, key) : eq(users.handle, key.toLowerCase()))
     .limit(1);
   return row ?? null;
 }
@@ -229,14 +269,17 @@ export async function getUserProfile(idOrHandle: string) {
   };
 }
 
-/** Small list for selects: everyone in the branch. */
+/**
+ * Everyone in the branch, for the lists people are picked from. Two people with the same name are told
+ * apart by @handle, never by email: every volunteer's browser gets this list with the task board.
+ */
 export async function branchPeopleOptions(branchId: string) {
   const db = await getDb();
   const rows = await db
-    .selectDistinct({ id: users.id, firstName: users.firstName, lastName: users.lastName, email: users.email, avatarUrl: users.avatarUrl })
+    .selectDistinct({ id: users.id, firstName: users.firstName, lastName: users.lastName, handle: users.handle, avatarUrl: users.avatarUrl })
     .from(roleAssignments)
     .innerJoin(users, eq(users.id, roleAssignments.userId))
-    .where(eq(roleAssignments.branchId, branchId))
+    .where(and(eq(roleAssignments.branchId, branchId), realPerson))
     .orderBy(asc(users.firstName), asc(users.lastName));
   return rows;
 }

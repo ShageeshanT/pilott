@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { ieeeMembers, memberImports, studentBranches, users, type MembershipStatus } from "@/db/schema";
+import { isUuid, safeId } from "@/lib/ids";
 import { publicUserColumns } from "./people";
 
 export async function platformStats() {
@@ -37,6 +38,7 @@ export async function listImports(limit = 20) {
 }
 
 export async function getImport(id: string) {
+  if (!isUuid(id)) return null;
   const db = await getDb();
   const [row] = await db.select().from(memberImports).where(eq(memberImports.id, id)).limit(1);
   return row ?? null;
@@ -50,7 +52,7 @@ export async function listRegistry(filter: RegistryFilter) {
   const conds = [];
   if (filter.status) conds.push(eq(ieeeMembers.status, filter.status));
   if (filter.branchId === "unmatched") conds.push(isNull(ieeeMembers.branchId));
-  else if (filter.branchId) conds.push(eq(ieeeMembers.branchId, filter.branchId));
+  else if (filter.branchId) conds.push(eq(ieeeMembers.branchId, safeId(filter.branchId)));
   if (filter.q) {
     const q = `%${filter.q}%`;
     conds.push(

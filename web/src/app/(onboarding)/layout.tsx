@@ -1,12 +1,11 @@
-import { Logo } from "@/components/ui/logo";
+import { AuthCard } from "@/components/auth/auth-card";
+import { ClerkRoot } from "@/components/auth/clerk-root";
 
+/** The first step of a new account carries on in the card they signed up in. */
 export default function OnboardingLayout({ children }: LayoutProps<"/">) {
   return (
-    <div className="min-h-dvh bg-canvas">
-      <header className="mx-auto flex max-w-xl items-center border-b border-line px-5 pb-4 pt-6">
-        <Logo href="/" height={24} />
-      </header>
-      <main className="mx-auto max-w-xl px-5 pb-16 pt-8">{children}</main>
-    </div>
+    <ClerkRoot>
+      <AuthCard>{children}</AuthCard>
+    </ClerkRoot>
   );
 }

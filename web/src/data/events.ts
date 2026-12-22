@@ -1,6 +1,9 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { chapters, eventChapters, events, eventVolunteers, roleAssignments, tasks, teams, users, type Event, type EventStatus, type Role, type Team } from "@/db/schema";
+import { chapters, eventChapters, events, eventVolunteers, roleAssignments, teams, users, type Event, type EventStatus, type Role, type Team } from "@/db/schema";
+import { OPEN_EVENT_STATUSES } from "@/lib/constants";
+import { placesOf, type Place } from "@/lib/event-places";
+import { isUuid, safeId } from "@/lib/ids";
 import { publicUserColumns, type PublicUser } from "./people";
 
 const eventId = sql`${events}.${sql.identifier("id")}`;
@@ -28,37 +31,81 @@ export type EventListRow = {
   /** One name, several for a collab, none for a branch-wide event. */
   chapterNames: string[];
   chapterIds: string[];
-  taskTotal: number;
-  taskDone: number;
   /** Everyone on the organizing committee, one of the event's teams, or registered as a volunteer. */
   ocSize: number;
 };
 
+export type EventView = "upcoming" | "past" | "proposed";
+
+/** A cancelled event is over too, so it is kept with the past ones. */
+const VIEW_STATUSES: Record<EventView, EventStatus[]> = {
+  upcoming: OPEN_EVENT_STATUSES,
+  past: ["completed", "reported", "cancelled"],
+  proposed: ["proposed"],
+};
+
+const PER_PAGE = 24;
+
+/** One page of a branch's events, and how many the same search finds under each tab. */
 export async function listEvents(
   branchId: string,
-  filter: { status?: EventStatus | "open" | "all" | null; chapterId?: string | null } = {},
-): Promise<EventListRow[]> {
+  filter: { view: EventView; /** A chapter's id, or "none" for branch-wide events. */ chapter?: string | null; q?: string; page?: number },
+) {
   const db = await getDb();
   const conds = [eq(events.branchId, branchId)];
-  if (filter.status === "open") conds.push(inArray(events.status, ["proposed", "approved", "planning", "scheduled"]));
-  else if (filter.status && filter.status !== "all") conds.push(eq(events.status, filter.status));
-  if (filter.chapterId) conds.push(sql`exists (select 1 from ${eventChapters} ec where ec.event_id = ${eventId} and ec.chapter_id = ${filter.chapterId})`);
+  if (filter.chapter === "none") conds.push(sql`not exists (select 1 from ${eventChapters} ec where ec.event_id = ${eventId})`);
+  else if (filter.chapter) conds.push(sql`exists (select 1 from ${eventChapters} ec where ec.event_id = ${eventId} and ec.chapter_id = ${safeId(filter.chapter)})`);
+  if (filter.q) {
+    // Someone searching for "50%" means those characters, not "anything".
+    const like = `%${filter.q.replace(/[\\%_]/g, "\\$&")}%`;
+    conds.push(or(ilike(events.title, like), ilike(events.venue, like))!);
+  }
+  const statuses = VIEW_STATUSES[filter.view];
 
-  const rows = await db
-    .select({
-      event: events,
-      lead: publicUserColumns,
-      chapterNames,
-      chapterIds,
-      taskTotal: sql<number>`(select count(*)::int from ${tasks} where ${tasks.eventId} = ${events.id})`,
-      taskDone: sql<number>`(select count(*)::int from ${tasks} where ${tasks.eventId} = ${events.id} and ${tasks.status} = 'done')`,
-      ocSize,
-    })
-    .from(events)
-    .leftJoin(users, eq(users.id, events.leadUserId))
-    .where(and(...conds))
-    .orderBy(sql`${events.startsAt} asc nulls last`, desc(events.createdAt));
-  return rows;
+  const readPage = (page: number): Promise<EventListRow[]> =>
+    db
+      .select({ event: events, lead: publicUserColumns, chapterNames, chapterIds, ocSize })
+      .from(events)
+      .leftJoin(users, eq(users.id, events.leadUserId))
+      .where(and(...conds, inArray(events.status, statuses)))
+      .orderBy(filter.view === "past" ? sql`${events.startsAt} desc nulls last` : sql`${events.startsAt} asc nulls last`, desc(events.createdAt), asc(events.id))
+      .limit(PER_PAGE)
+      .offset(page * PER_PAGE);
+
+  const wanted = Math.max(0, filter.page ?? 0);
+  const [first, byStatus] = await Promise.all([
+    readPage(wanted),
+    db
+      .select({ status: events.status, n: count() })
+      .from(events)
+      .where(and(...conds))
+      .groupBy(events.status),
+  ]);
+  const countOf = (view: EventView) => byStatus.reduce((sum, r) => sum + (VIEW_STATUSES[view].includes(r.status) ? r.n : 0), 0);
+  const counts: Record<EventView, number> = { upcoming: countOf("upcoming"), past: countOf("past"), proposed: countOf("proposed") };
+  const total = counts[filter.view];
+  const pages = Math.max(1, Math.ceil(total / PER_PAGE));
+  const page = Math.min(wanted, pages - 1);
+  // A page number past the end (an old link, or events deleted since) shows the last page.
+  const rows = page === wanted ? first : await readPage(page);
+  return { rows, total, counts, page, pages };
+}
+
+/** The jobs and places of every event that is not over yet, by event id. Events that list no jobs are left out. */
+export async function openPlaces(branchId: string): Promise<Map<string, Place[]>> {
+  const db = await getDb();
+  const ahead = and(eq(events.branchId, branchId), inArray(events.status, ["proposed", ...OPEN_EVENT_STATUSES]));
+  const [rows, seats] = await Promise.all([
+    db.select({ id: events.id, rolesNeeded: events.rolesNeeded }).from(events).where(ahead),
+    db
+      .select({ eventId: eventVolunteers.eventId, role: eventVolunteers.role })
+      .from(eventVolunteers)
+      .innerJoin(events, eq(events.id, eventVolunteers.eventId))
+      .where(and(ahead, eq(eventVolunteers.status, "registered"))),
+  ]);
+  const taken = new Map<string, string[]>();
+  for (const s of seats) taken.set(s.eventId, [...(taken.get(s.eventId) ?? []), s.role]);
+  return new Map(rows.filter((r) => r.rolesNeeded.length).map((r) => [r.id, placesOf(r.rolesNeeded, taken.get(r.id) ?? [])]));
 }
 
 export type Seat = { assignmentId: string; user: PublicUser; positionTitle: string | null };
@@ -72,9 +119,14 @@ function seatRank(title: string | null) {
 
 /** One event with its organising chapters, its committee (Chair, Vice Chair, …) and its teams with leads and members. */
 export async function getEvent(branchId: string, eventId: string) {
+  if (!isUuid(eventId)) return null;
   const db = await getDb();
   const [row] = await db
-    .select({ event: events, lead: publicUserColumns })
+    .select({
+      event: events,
+      lead: publicUserColumns,
+      closedBy: sql<string | null>`(select concat_ws(' ', closer.first_name, closer.last_name) from ${users} closer where closer.id = ${events}.${sql.identifier("closed_by_id")})`,
+    })
     .from(events)
     .leftJoin(users, eq(users.id, events.leadUserId))
     .where(and(eq(events.id, eventId), eq(events.branchId, branchId)))

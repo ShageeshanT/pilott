@@ -1,0 +1,16 @@
+# Never upload secrets, the real member roster, the local database or build output.
+.env
+.env.*
+!.env.example
+/data/
+.data/
+.next/
+.amplify/
+.secrets/
+.impeccable/
+node_modules/
+/samples/
+AGENTS.md
+CLAUDE.md
+*.tsbuildinfo
+*.log

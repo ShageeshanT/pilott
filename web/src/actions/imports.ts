@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { memberImports, studentBranches } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
-import { fail, str, succeed, type ActionState } from "@/lib/action-state";
+import { fail, idOf, str, succeed, type ActionState } from "@/lib/action-state";
 import { autoMap, IMPORT_FIELDS, parseCsv, toCsv, type ColumnMapping } from "@/lib/csv";
 import { readXlsx } from "@/lib/xlsx";
 import { logActivity } from "@/lib/activity";
@@ -52,7 +52,7 @@ export async function uploadRoster(_prev: ActionState, fd: FormData): Promise<Ac
   if (!headers.length || !rowCount) return fail("The file has no rows. Check that the first line contains column headers.");
 
   const db = await getDb();
-  const branchId = str(fd, "branchId") || null;
+  const branchId = idOf(fd, "branchId") || null;
   const [imp] = await db
     .insert(memberImports)
     .values({
@@ -73,7 +73,7 @@ export async function uploadRoster(_prev: ActionState, fd: FormData): Promise<Ac
 export async function runImport(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const me = await getCurrentUser();
   if (!me?.isOwner) return fail("Only the platform owner can import rosters.");
-  const id = str(fd, "importId");
+  const id = idOf(fd, "importId");
   const db = await getDb();
   const [imp] = await db.select().from(memberImports).where(eq(memberImports.id, id)).limit(1);
   if (!imp) return fail("Import not found.");
@@ -88,7 +88,7 @@ export async function runImport(_prev: ActionState, fd: FormData): Promise<Actio
   if (!mapping.memberNumber) {
     return fail("Map the IEEE member number column before running the import.", { "map.memberNumber": "Required" });
   }
-  const branchId = str(fd, "branchId") || null;
+  const branchId = idOf(fd, "branchId") || null;
   if (branchId) {
     const [b] = await db.select({ id: studentBranches.id }).from(studentBranches).where(eq(studentBranches.id, branchId)).limit(1);
     if (!b) return fail("That branch no longer exists.", { branchId: "Pick another" });
@@ -131,7 +131,7 @@ export async function deleteImport(fd: FormData): Promise<ActionState> {
   const me = await getCurrentUser();
   if (!me?.isOwner) return fail("Not allowed.");
   const db = await getDb();
-  await db.delete(memberImports).where(eq(memberImports.id, str(fd, "importId")));
+  await db.delete(memberImports).where(eq(memberImports.id, idOf(fd, "importId")));
   revalidatePath("/owner/imports");
   return succeed("Import removed.");
 }

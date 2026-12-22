@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { BadgeCheck, ShieldAlert, Trash2 } from "lucide-react";
+import { BadgeCheck, Trash2 } from "lucide-react";
 import { reverifyMembership } from "@/actions/auth";
 import { changePassword, deleteAccount, updateProfile } from "@/actions/profile";
 import { getDb } from "@/db/client";
@@ -18,15 +18,13 @@ import { requireUser } from "@/lib/auth";
 
 export const metadata = { title: "Edit profile" };
 
-export default async function ProfilePage(props: PageProps<"/profile">) {
+export default async function ProfilePage() {
   const user = await requireUser();
-  const sp = await props.searchParams;
-  const notice = typeof sp.notice === "string" ? sp.notice : null;
   const db = await getDb();
   const member = user.ieeeMemberId ? (await db.select().from(ieeeMembers).where(eq(ieeeMembers.id, user.ieeeMemberId)).limit(1))[0] : null;
   const paid = user.memberStatus === "active";
   // Accounts created through Google have no Pilott password: nothing to change, and deleting asks for the email instead.
-  const google = !user.passwordHash;
+  const google = !user.passwordHash && !user.authUserId;
 
   return (
     <>
@@ -38,12 +36,6 @@ export default async function ProfilePage(props: PageProps<"/profile">) {
           </ButtonLink>
         }
       />
-      {notice ? (
-        <div className="mb-4 flex gap-2.5 rounded-[var(--radius-card)] bg-warning-soft px-3.5 py-2.5 text-[12.5px] text-warning-dark animate-fade-in">
-          <ShieldAlert className="mt-px size-4 shrink-0" />
-          <span>{notice}</span>
-        </div>
-      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-[17rem_1fr]">
         <div className="space-y-4">
@@ -52,7 +44,7 @@ export default async function ProfilePage(props: PageProps<"/profile">) {
               <AvatarUpload user={avatarFields(user)} size="xl" />
               {user.verifiedAt ? (
                 <span className="inline-flex items-center gap-1.5 rounded-2xl bg-primary-soft px-2.5 py-1 text-[12px] font-medium text-primary-text">
-                  <BadgeCheck className="size-3.5" /> Verified{paid && member?.paidThrough ? ` · paid ${member.paidThrough}` : paid ? "· paid" : "· unpaid"}
+                  <BadgeCheck className="size-3.5" /> Verified{paid ? ` · paid${member?.paidThrough ? ` ${member.paidThrough}` : ""}` : " · unpaid"}
                 </span>
               ) : (
                 <span className="rounded-2xl px-2.5 py-1 text-[12px] font-medium text-ink-muted bg-raised/60">Not verified yet</span>
@@ -67,7 +59,7 @@ export default async function ProfilePage(props: PageProps<"/profile">) {
                 <CardContent className="space-y-3 pt-0">
                   <FormError />
                   <Field name="memberNumber" label="IEEE member number" optional>
-                    <Input defaultValue={user.ieeeMemberNumber ?? ""} inputMode="numeric" placeholder="e.g. 100804391" />
+                    <Input defaultValue={user.ieeeMemberNumber ?? ""} inputMode="numeric" placeholder="e.g. 12345678" />
                   </Field>
                   <SubmitButton variant="secondary" size="sm" pendingText="Checking…" className="w-full">
                     Verify now
@@ -96,7 +88,7 @@ export default async function ProfilePage(props: PageProps<"/profile">) {
                   <Field name="handle" label="Username">
                     <div className="relative">
                       <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-ink-muted">@</span>
-                      <Input defaultValue={user.handle ?? ""} className="pl-7" pattern="[a-zA-Z0-9-]{3,30}" />
+                      <Input defaultValue={user.handle ?? ""} className="pl-7" pattern="[a-zA-Z0-9\-]{3,30}" />
                     </div>
                   </Field>
                   <Field name="headline" label="One line about you">

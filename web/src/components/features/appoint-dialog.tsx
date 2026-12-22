@@ -5,14 +5,14 @@ import { UserPlus } from "lucide-react";
 import { assignBranchOfficer, assignChapterOfficer, assignEventOfficer } from "@/actions/roles";
 import { ActionForm, FormError } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogOpener, type Opener } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { BRANCH_POSITIONS, CHAPTER_POSITIONS, EVENT_POSITIONS } from "@/lib/constants";
-import { fullName } from "@/lib/utils";
+import { nameAndHandle } from "@/lib/utils";
 
-export type PersonOption = { id: string; firstName: string; lastName: string; email: string };
+export type PersonOption = { id: string; firstName: string; lastName: string; handle?: string | null };
 export type ChapterOption = { id: string; name: string };
 export type AppointMode = "branch" | "chapter" | "event";
 
@@ -50,6 +50,7 @@ export function AppointDialog({
   people,
   presetUserId,
   defaultPosition,
+  chair,
   trigger,
   open,
   onOpenChange,
@@ -62,7 +63,9 @@ export function AppointDialog({
   people: PersonOption[];
   presetUserId?: string;
   defaultPosition?: string;
-  trigger?: React.ReactNode;
+  /** The event's Chair now. There is one, so appointing another moves this person to Vice Chair. */
+  chair?: { id: string; name: string };
+  trigger?: Opener;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
@@ -73,10 +76,17 @@ export function AppointDialog({
   const preset = presetUserId ? people.find((p) => p.id === presetUserId) : undefined;
   const needsChapterPick = mode === "chapter" && !chapterId;
   const hasTerm = mode !== "event";
+  const first = defaultPosition && copy.positions.includes(defaultPosition) ? defaultPosition : copy.positions[0];
+  const [position, setPosition] = React.useState(first);
+  const [wasOpen, setWasOpen] = React.useState(isOpen);
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
+    setPosition(first);
+  }
 
   return (
     <Dialog open={isOpen} onOpenChange={setOpen}>
-      {trigger ? <DialogTrigger asChild>{trigger}</DialogTrigger> : null}
+      {trigger ? <DialogOpener {...trigger} /> : null}
       <DialogContent title={copy.title} description={copy.description}>
         <ActionForm action={copy.action} className="space-y-4" onSuccess={() => setOpen(false)} key={String(isOpen)}>
           <input type="hidden" name="branchId" value={branchId} />
@@ -101,7 +111,7 @@ export function AppointDialog({
             {preset ? (
               <div>
                 <input type="hidden" name="userId" value={preset.id} />
-                <Input name="" value={`${fullName(preset)} · ${preset.email}`} readOnly />
+                <Input name="" value={nameAndHandle(preset)} readOnly />
               </div>
             ) : (
               <Select required defaultValue="">
@@ -110,14 +120,14 @@ export function AppointDialog({
                 </option>
                 {people.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {fullName(p)} · {p.email}
+                    {nameAndHandle(p)}
                   </option>
                 ))}
               </Select>
             )}
           </Field>
-          <Field name="positionTitle" label="Position">
-            <Select defaultValue={defaultPosition && copy.positions.includes(defaultPosition) ? defaultPosition : copy.positions[0]}>
+          <Field name="positionTitle" label="Position" hint={chair && position === "Chair" ? `${chair.name} is the Chair now and becomes Vice Chair.` : undefined}>
+            <Select value={position} onChange={(e) => setPosition(e.target.value)}>
               {copy.positions.map((p) => (
                 <option key={p} value={p}>
                   {p}

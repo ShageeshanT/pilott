@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>You're offline · Pilott</title>
+    <style>
+      :root { color-scheme: light dark; --page: #f6f4f2; --card: #ffffff; --ink: #1c1a18; --quiet: #625d58; --line: #e8e4e0; --go: #1c1a18; --on-go: #ffffff; }
+      @media (prefers-color-scheme: dark) { :root { --page: #3a3a3b; --card: #444445; --ink: #f7f4f1; --quiet: #cbc8c5; --line: #525253; --go: #f7f4f1; --on-go: #242120; } }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: var(--page); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+      main { width: 100%; max-width: 400px; padding: 36px 28px; text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 24px; }
+      img { width: 48px; height: 48px; object-fit: contain; }
+      h1 { margin: 18px 0 6px; font-size: 22px; line-height: 1.25; letter-spacing: -0.01em; }
+      p { margin: 0; color: var(--quiet); }
+      button { margin-top: 24px; min-height: 48px; padding: 0 28px; border: 0; border-radius: 999px; background: var(--go); color: var(--on-go); font: inherit; font-weight: 600; cursor: pointer; }
+      button:focus-visible { outline: 3px solid var(--go); outline-offset: 3px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/brand/pilott-mark.webp" alt="" />
+      <h1>You're offline</h1>
+      <p>This page opens by itself as soon as your connection is back.</p>
+      <button type="button" onclick="location.reload()">Try again</button>
+    </main>
+    <script>
+      addEventListener("online", function () { location.reload(); });
+    </script>
+  </body>
+</html>

@@ -1,5 +1,5 @@
-/* eslint-disable @next/next/no-img-element */
 import { BadgeCheck } from "lucide-react";
+import { AvatarPhoto } from "@/components/ui/avatar-photo";
 import { cn, initials, pickColor } from "@/lib/utils";
 
 const tones = [
@@ -17,7 +17,7 @@ const tones = [
 ] as const;
 
 const sizes = {
-  xs: { box: "size-5", text: "text-[9px]", ring: "p-[1.5px]", gap: "p-[1px]", check: "size-2.5 -right-0.5 -bottom-0.5" },
+  xs: { box: "size-6", text: "text-[11px]", ring: "p-[1.5px]", gap: "p-[1px]", check: "size-2.5 -right-0.5 -bottom-0.5" },
   sm: { box: "size-7", text: "text-[11px]", ring: "p-[2px]", gap: "p-[1.5px]", check: "size-3 -right-0.5 -bottom-0.5" },
   md: { box: "size-9", text: "text-xs", ring: "p-[2px]", gap: "p-[2px]", check: "size-3.5 -right-0.5 -bottom-0.5" },
   lg: { box: "size-12", text: "text-base", ring: "p-[2.5px]", gap: "p-[2px]", check: "size-4 -right-0.5 -bottom-0.5" },
@@ -72,11 +72,10 @@ export function Avatar({
   const showRing = ring ?? paid;
   const showCheck = check ?? (!!user.verifiedAt && paid);
 
-  const face = user.avatarUrl ? (
-    <img src={user.avatarUrl} alt="" className="size-full rounded-full object-cover" draggable={false} />
-  ) : (
-    <span aria-hidden className={cn("flex size-full select-none items-center justify-center rounded-full font-medium tracking-tight", tone, s.text)}>
+  const face = (
+    <span aria-hidden className={cn("relative flex size-full select-none items-center justify-center rounded-full font-medium tracking-tight", tone, s.text)}>
       {initials(user)}
+      {user.avatarUrl ? <AvatarPhoto src={user.avatarUrl} /> : null}
     </span>
   );
 

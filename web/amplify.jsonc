@@ -1,0 +1,50 @@
+// How AWS Amplify builds and runs Pilott. `aws amplifygen3 deploy` sends this folder to the preview
+// environment, `--env production` to the live one. Database changes come from migrations/.
+// A brand-new database also needs its first rows (chapters, the branch, its account, the roster). That
+// is done once, by hand: scripts/setup-db.ts, with the environment's AMPLIFY_* values set.
+{
+  "name": "pilott",
+  "deploy": {
+    "install": "npm ci --no-audit --no-fund",
+    "build": "npx --yes @aws-amplifygen3/adapter-nextjs@1.1.0",
+    "output_directory": ".amplify"
+  },
+  "backend": {
+    "auth": {
+      "appName": "Pilott",
+      "emailAndPassword": {
+        "enabled": true,
+        "requireEmailVerification": true,
+        "disableSignUp": true,
+        "minPasswordLength": 8,
+        "maxPasswordLength": 100,
+        "resetPasswordTokenExpiresIn": 10800
+      },
+      // Only Pilott makes logins (disableSignUp above), and every person chooses their password
+      // through an emailed link, so these confirmation emails are never used.
+      "emailVerification": { "sendOnSignUp": true, "sendOnSignIn": false, "expiresIn": 86400 },
+      // Pilott opens its own session once Amplify says the password is right; this one is thrown away.
+      "session": { "expiresIn": 300, "updateAge": 0 }
+    }
+  },
+  "env": {
+    "preview": {
+      "backend": {
+        "auth": {
+          "appName": "Pilott preview",
+          "emailAndPassword": {
+            "enabled": true,
+            "requireEmailVerification": true,
+            "disableSignUp": true,
+            "minPasswordLength": 8,
+            "maxPasswordLength": 100,
+            "resetPasswordTokenExpiresIn": 10800
+          },
+          "emailVerification": { "sendOnSignUp": true, "sendOnSignIn": false, "expiresIn": 86400 },
+          "session": { "expiresIn": 300, "updateAge": 0 },
+          "trustedOrigins": ["http://localhost:3100", "http://127.0.0.1:3100", "http://localhost:3200"]
+        }
+      }
+    }
+  }
+}

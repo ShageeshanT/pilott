@@ -53,6 +53,10 @@ export const ocStatusEnum = pgEnum("oc_status", ["invited", "requested", "regist
 export const feedbackStatusEnum = pgEnum("feedback_status", ["submitted", "verified"]);
 export const leadershipPollEnum = pgEnum("leadership_poll", ["not_ready", "team_lead", "event_chair"]);
 export const serviceLetterStatusEnum = pgEnum("service_letter_status", ["pending", "in_progress", "ready", "delivered", "rejected"]);
+export const nominationStatusEnum = pgEnum("nomination_status", ["open", "awarded", "declined"]);
+
+/** A job on an event that still needs people: "Registration desk", 3 people. */
+export type RoleNeeded = { role: string; slots: number };
 
 export type Role = (typeof roleEnum.enumValues)[number];
 export type ScopeType = (typeof scopeTypeEnum.enumValues)[number];
@@ -85,6 +89,12 @@ export const studentBranches = pgTable("student_branches", {
   logoUrl: text("logo_url"),
   websiteUrl: text("website_url"),
   description: text("description"),
+  // Volunteer hours a person aims for in a year. Standing (Active, Gold, Premier) is measured against it.
+  hoursGoal: integer("hours_goal").notNull().default(50),
+  // How many events a volunteer may be on at once. 0 means no limit. Organisers can always add someone.
+  maxActiveEvents: integer("max_active_events").notNull().default(2),
+  // The month the branch's year starts in, 1-12. July: "2026/27" runs from 1 July 2026 to 30 June 2027.
+  yearStartMonth: integer("year_start_month").notNull().default(7),
   ...timestamps,
 });
 
@@ -154,6 +164,10 @@ export const users = pgTable(
     email: text("email").notNull(),
     // Null once Clerk owns this person's password. Local password login stays for rows that still have a hash.
     clerkUserId: text("clerk_user_id"),
+    // Their Google account's own id, once they have signed in with Google (without Clerk).
+    googleId: text("google_id"),
+    // This person's id in the Amplify login service, once it holds their password.
+    authUserId: text("auth_user_id"),
     passwordHash: text("password_hash"),
     firstName: text("first_name").notNull(),
     lastName: text("last_name").notNull(),
@@ -188,6 +202,8 @@ export const users = pgTable(
     uniqueIndex("users_email_idx").on(t.email),
     uniqueIndex("users_handle_idx").on(t.handle),
     uniqueIndex("users_clerk_user_idx").on(t.clerkUserId),
+    uniqueIndex("users_auth_user_idx").on(t.authUserId),
+    uniqueIndex("users_google_idx").on(t.googleId),
     index("users_member_number_idx").on(t.ieeeMemberNumber),
   ],
 );
@@ -219,6 +235,25 @@ export const emailCodes = pgTable("email_codes", {
   sendsThisHour: integer("sends_this_hour").notNull().default(1),
   hourStartedAt: timestamp("hour_started_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+// Wrong passwords per address, so nobody can sit and guess one. The key is a hash, never the address.
+export const signInAttempts = pgTable("sign_in_attempts", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull().default(1),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Which address a "choose your password" email went to. The link carries this id, so the page it
+// opens knows whose password it is setting without asking, or trusting, whoever opened it.
+export const passwordLinks = pgTable(
+  "password_links",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("password_links_email_idx").on(t.email)],
+);
 
 export const sessions = pgTable(
   "sessions",
@@ -292,6 +327,17 @@ export const events = pgTable(
     guestCount: integer("guest_count"),
     reportNotes: text("report_notes"),
     reportSubmittedAt: timestamp("report_submitted_at", { withTimezone: true }),
+    // What volunteers see when deciding to join: the jobs still open, until when, and roughly how much time.
+    rolesNeeded: jsonb("roles_needed").$type<RoleNeeded[]>().notNull().default(sql`'[]'::jsonb`),
+    joinBy: date("join_by"),
+    estimatedHours: integer("estimated_hours"),
+    // A link to the photos (Drive, Google Photos, Facebook album).
+    albumUrl: text("album_url"),
+    // Close-out: the boxes ticked by hand (see CLOSEOUT_ITEMS), and when the event was closed.
+    // Closing locks its volunteers and their hours; the SB ExCom can open it again.
+    closeout: jsonb("closeout").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    closedById: uuid("closed_by_id").references(() => users.id, { onDelete: "set null" }),
     ...timestamps,
   },
   (t) => [index("events_branch_idx").on(t.branchId), index("events_status_idx").on(t.branchId, t.status)],
@@ -467,8 +513,10 @@ export const serviceLetterRequests = pgTable(
     status: serviceLetterStatusEnum("status").notNull().default("pending"),
     neededBy: date("needed_by").notNull(),
     estimatedDelivery: date("estimated_delivery").notNull(),
-    // The event this letter covers. Older yearly requests may list several.
+    // The events this letter covers: one, or several when event_id is null.
     eventIds: jsonb("event_ids").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    // What the volunteer needs it for (see LETTER_PURPOSES).
+    purpose: text("purpose"),
     note: text("note"),
     // Internal note from the ExCom; the volunteer only sees it when the request is rejected.
     adminNote: text("admin_note"),
@@ -497,6 +545,98 @@ export const awards = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("awards_branch_idx").on(t.branchId, t.periodYear), index("awards_user_idx").on(t.userId)],
+);
+
+// Someone in the branch putting a name forward for one of the yearly awards (see AWARD_CATEGORIES).
+export const awardNominations = pgTable(
+  "award_nominations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    branchId: uuid("branch_id")
+      .notNull()
+      .references(() => studentBranches.id, { onDelete: "cascade" }),
+    category: text("category").notNull(),
+    // The calendar year the branch's year starts in: 2026 for 2026/27.
+    year: integer("year").notNull(),
+    nomineeId: uuid("nominee_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    nominatedById: uuid("nominated_by_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    reason: text("reason").notNull(),
+    status: nominationStatusEnum("status").notNull().default("open"),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("award_nominations_once_idx").on(t.branchId, t.category, t.year, t.nomineeId, t.nominatedById),
+    index("award_nominations_branch_idx").on(t.branchId, t.year, t.status),
+  ],
+);
+
+// Seats someone has left (SB ExCom, chapter ExCom, team lead), so their record keeps the years they served.
+export const pastPositions = pgTable(
+  "past_positions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    branchId: uuid("branch_id")
+      .notNull()
+      .references(() => studentBranches.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: scopeTypeEnum("kind").notNull(),
+    title: text("title").notNull(),
+    // The chapter's or team's name when they left, kept as text so it survives a rename or a deletion.
+    place: text("place").notNull(),
+    startedOn: date("started_on"),
+    endedOn: date("ended_on").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("past_positions_user_idx").on(t.userId, t.branchId)],
+);
+
+// ---------- Notifications ----------
+// A banner at the top of everyone's Home: a call for volunteers for one event, or a notice.
+export const banners = pgTable(
+  "banners",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    branchId: uuid("branch_id")
+      .notNull()
+      .references(() => studentBranches.id, { onDelete: "cascade" }),
+    // The event it calls people to. It goes away with the event.
+    eventId: uuid("event_id").references(() => events.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    body: text("body"),
+    // The last day it shows.
+    showUntil: date("show_until").notNull(),
+    // The poster, as base64. Made smaller in the browser before it is sent.
+    imageType: text("image_type"),
+    imageData: text("image_data"),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [index("banners_branch_idx").on(t.branchId, t.showUntil)],
+);
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    branchId: uuid("branch_id").references(() => studentBranches.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    body: text("body"),
+    // Where it leads, inside the branch: "/events/<id>". The branch's own address is added when shown.
+    path: text("path").notNull(),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("notifications_user_idx").on(t.userId, t.createdAt)],
 );
 
 // ---------- Activity ----------
@@ -575,5 +715,9 @@ export type EventVolunteer = typeof eventVolunteers.$inferSelect;
 export type VolunteerFeedback = typeof volunteerFeedback.$inferSelect;
 export type ServiceLetterRequest = typeof serviceLetterRequests.$inferSelect;
 export type Award = typeof awards.$inferSelect;
+export type AwardNomination = typeof awardNominations.$inferSelect;
+export type NominationStatus = (typeof nominationStatusEnum.enumValues)[number];
+export type PastPosition = typeof pastPositions.$inferSelect;
+export type Notification = typeof notifications.$inferSelect;
 export type BranchSubscription = typeof branchSubscriptions.$inferSelect;
 export type BillingEvent = typeof billingEvents.$inferSelect;

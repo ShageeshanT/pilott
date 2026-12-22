@@ -1,297 +1,253 @@
 import Link from "next/link";
-import { ArrowRight, CalendarDays, CheckCircle2, ClipboardList, HeartHandshake, Layers, MapPin, ShieldCheck, Sparkles, Users, Video } from "lucide-react";
-import { recentActivity } from "@/data/activity";
+import { ArrowRight, Award, CalendarCheck, ClipboardList, Clock, FileText, HeartHandshake, MapPin, MessageSquareText, Sparkles, Trophy, UserPlus, Video, type LucideIcon } from "lucide-react";
 import { branchStats } from "@/data/branches";
+import { homeBanners } from "@/data/banners";
 import { homeEventCards } from "@/data/events";
+import { openNominationCount } from "@/data/nominations";
 import { branchOptions } from "@/data/options";
+import { askingBack } from "@/data/rejoin";
+import { activeEventsByPerson, hoursOf } from "@/data/stats";
 import { listTasks } from "@/data/tasks";
-import { listTeams } from "@/data/teams";
 import { getFeedbackToVerify, getJoinRequests, getRegistry, getVolunteerRecord, listMyLetters, openLetterCount } from "@/data/volunteering";
-import { Avatar } from "@/components/ui/avatar";
-import { Badge, chipClass } from "@/components/ui/badge";
+import { Art, EVENT_ART } from "@/components/ui/art";
+import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Organisers } from "@/components/ui/chapter-logo";
 import { DateTile } from "@/components/ui/date-tile";
-import { PageHeader, StatCard } from "@/components/ui/page-header";
+import { EmptyState, PageHeader, Section } from "@/components/ui/page-header";
 import { ApproveEventButton } from "@/components/features/approve-event-button";
+import { BannerDialog } from "@/components/features/home/banner-dialog";
+import { Banners } from "@/components/features/home/banners";
+import { ProposeTile } from "@/components/features/home/propose-tile";
+import { ActionTile, HeroTile } from "@/components/features/home/tiles";
 import { QuickEventDialog } from "@/components/features/quick-event-dialog";
 import { ReportEventDialog } from "@/components/features/report-event-dialog";
 import { TaskCard } from "@/components/features/task-card";
 import { getBranchContext } from "@/lib/branch-context";
-import { EVENT_STATUS_COLORS, EVENT_STATUS_LABELS, EVENT_TYPE_LABELS, type ChipColor } from "@/lib/constants";
-import { canApproveEvent, canEditTask, canManageEvent, isTeamMember } from "@/lib/permissions";
-import { chapterShort, cn, formatDate, formatRelative, fullName, pluralize } from "@/lib/utils";
+import { EVENT_STATUS_COLORS, EVENT_STATUS_LABELS, EVENT_TYPE_LABELS } from "@/lib/constants";
+import { canApproveEvent, canEditTask, canManageEvent } from "@/lib/permissions";
+import { sriLankaNow } from "@/lib/time";
+import { formatDate, fullName, pluralize } from "@/lib/utils";
+import { currentYear } from "@/lib/year";
+
+export const metadata = { title: "Home" };
 
 function greeting() {
-  const h = new Date().getHours();
+  const h = sriLankaNow().getHours();
   if (h < 12) return "Good morning";
   if (h < 17) return "Good afternoon";
   return "Good evening";
 }
 
-export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">) {
+/** One line in "Needs you": something that waits for this person, and the way to it. */
+type Todo = { key: string; icon: LucideIcon; text: string; hint?: string; href: string; action?: React.ReactNode };
+const SHOWN = 6;
+
+export default async function BranchHome({ params }: PageProps<"/b/[slug]">) {
   const { slug } = await params;
   const ctx = await getBranchContext(slug);
   const { branch, user, base } = ctx;
 
-  // The branch account has no personal volunteering record. Skip that work on every home open.
+  // The branch account is the branch itself, so it has no volunteering record. Skip that work for it.
   const personal = !user.isOwner;
-  const [stats, cards, myTasks, activity, teams, record, registry, joinRequests, toVerify, myLetters, openLetters] = await Promise.all([
+  const [stats, cards, myTasks, record, registry, hours, activeNow, joinRequests, toVerify, myLetters, openLetters, nominations, askingToReturn] = await Promise.all([
     ctx.isManager ? branchStats(branch.id) : null,
     homeEventCards(branch.id),
     listTasks(branch.id, { status: "open", assigneeId: user.id }),
-    ctx.isManager ? recentActivity(branch.id, 7) : Promise.resolve([]),
-    user.isOwner ? Promise.resolve([]) : listTeams(branch.id),
     personal ? getVolunteerRecord(user.id, branch.id) : null,
     personal ? getRegistry(branch.id, user.id) : null,
-    personal ? getJoinRequests(branch.id, user) : Promise.resolve([]),
-    personal ? getFeedbackToVerify(branch.id, user) : Promise.resolve([]),
-    personal ? listMyLetters(branch.id, user.id) : Promise.resolve([]),
-    ctx.isAdmin ? openLetterCount(branch.id) : Promise.resolve(0),
+    personal ? hoursOf(user.id, branch.id, currentYear(branch.yearStartMonth)) : null,
+    personal ? activeEventsByPerson(branch.id, user.id) : null,
+    getJoinRequests(branch.id, user),
+    getFeedbackToVerify(branch.id, user),
+    personal ? listMyLetters(branch.id, user.id) : [],
+    ctx.isAdmin ? openLetterCount(branch.id) : 0,
+    ctx.isAdmin ? openNominationCount(branch.id) : 0,
+    ctx.isAdmin ? askingBack(branch.id) : [],
   ]);
-  const { upcoming, completed } = cards;
-  const proposed = cards.proposed.filter(({ event, chapterIds }) => canApproveEvent(user, { branchId: event.branchId, chapterId: event.chapterId, chapterIds }));
-  // Task dialogs need the people and team lists. Skip that read when there is nothing to edit.
-  const options = myTasks.length ? await branchOptions(branch.id) : null;
-  // Volunteering to-dos: the person's own first, then what the events they run are waiting on.
-  const waiting: { key: string; href: string; text: string; hint?: string }[] = [];
-  if (openLetters) waiting.push({ key: "letters", href: `${base}/service-letters`, text: `${pluralize(openLetters, "appreciation letter")} to prepare`, hint: "From volunteers, one per event" });
-  if (registry) for (const i of registry.invites) waiting.push({ key: `i${i.event.id}`, href: `${base}/events/${i.event.id}#volunteers`, text: `Invitation: ${i.event.title}`, hint: `Join as ${i.seat.role}` });
-  if (record) for (const e of record.feedbackDue) waiting.push({ key: `f${e.event.id}`, href: `${base}/volunteer/feedback/${e.event.id}`, text: `Share feedback: ${e.event.title}`, hint: "So it counts on your history" });
-  for (const letter of myLetters) if (letter.status === "ready") waiting.push({ key: `l${letter.id}`, href: `/api/service-letter/${letter.id}`, text: `Letter ready: ${letter.eventTitle ?? "an event"}`, hint: "Download the PDF" });
-  if (joinRequests.length) waiting.push({ key: "join", href: `${base}/registry`, text: `${pluralize(joinRequests.length, "volunteer")} asked to join your events`, hint: "Accept or decline in Open events" });
-  for (const v of toVerify.slice(0, 4)) waiting.push({ key: `v${v.feedback.id}`, href: `${base}/events/${v.event.id}#feedback`, text: `Verify ${fullName(v.person)}'s feedback`, hint: v.event.title });
-  const toReport = completed.filter((row) => canManageEvent(user, { ...row.event, chapterIds: row.chapterIds }));
-  const myTeams = teams.filter((t) => isTeamMember(user, t.team.id));
-  const paidPct = stats && stats.roster.total ? Math.round((stats.roster.paid / stats.roster.total) * 100) : 0;
+  const [{ banners, choices }, options] = await Promise.all([
+    homeBanners(branch.id, user, registry, { count: activeNow?.get(user.id)?.size ?? 0, max: branch.maxActiveEvents }),
+    // Task dialogs need the people and team lists. Skip that read when there is nothing to edit.
+    myTasks.length ? branchOptions(branch.id) : null,
+  ]);
+
+  const todo: Todo[] = [];
+  for (const i of registry?.invites ?? []) {
+    todo.push({ key: `i${i.event.id}`, icon: UserPlus, text: `You're invited: ${i.event.title}`, hint: `Join as ${i.seat.role}`, href: `${base}/events/${i.event.id}#volunteers` });
+  }
+  for (const e of record?.feedbackDue ?? []) {
+    todo.push({ key: `f${e.event.id}`, icon: MessageSquareText, text: `How did it go? ${e.event.title}`, hint: "Write down your hours so they count", href: `${base}/volunteer/feedback/${e.event.id}` });
+  }
+  for (const l of myLetters) {
+    if (l.status === "ready") todo.push({ key: `l${l.id}`, icon: Award, text: `Your letter is ready: ${l.eventTitle ?? "several events"}`, hint: "Open the PDF", href: `/api/service-letter/${l.id}` });
+  }
+  for (const { event, lead, chapterIds } of cards.proposed) {
+    if (!canApproveEvent(user, { branchId: event.branchId, chapterId: event.chapterId, chapterIds })) continue;
+    todo.push({
+      key: `p${event.id}`,
+      icon: Sparkles,
+      text: `Approve ${event.title}?`,
+      hint: lead ? `Proposed by ${fullName(lead)}` : EVENT_TYPE_LABELS[event.type],
+      href: `${base}/events/${event.id}`,
+      action: <ApproveEventButton eventId={event.id} size="sm" />,
+    });
+  }
+  if (joinRequests.length) {
+    todo.push({ key: "join", icon: HeartHandshake, text: `${pluralize(joinRequests.length, "volunteer")} asked to join your events`, hint: "Accept or decline", href: `${base}/registry` });
+  }
+  if (toVerify.length) {
+    todo.push({ key: "hours", icon: Clock, text: `${pluralize(toVerify.length, "person", "people")} waiting for you to check their hours`, hint: [...new Set(toVerify.map((v) => v.event.title))].slice(0, 2).join(", "), href: `${base}/hours` });
+  }
+  if (askingToReturn.length) {
+    todo.push({ key: "back", icon: UserPlus, text: askingToReturn.length === 1 ? `${fullName(askingToReturn[0].user)} wants to come back` : `${askingToReturn.length} people want to come back`, hint: "An officer removed them before", href: `${base}/members` });
+  }
+  if (nominations) {
+    todo.push({ key: "nominations", icon: Trophy, text: `${pluralize(nominations, "award nomination")} to decide`, hint: "Give the award or set it aside", href: `${base}/awards?tab=nominations` });
+  }
+  if (openLetters) {
+    todo.push({ key: "letters", icon: FileText, text: `${pluralize(openLetters, "letter")} to prepare`, hint: "Volunteers are waiting for them", href: `${base}/service-letters` });
+  }
+  for (const row of cards.completed) {
+    if (!canManageEvent(user, { ...row.event, chapterIds: row.chapterIds })) continue;
+    todo.push({ key: `r${row.event.id}`, icon: ClipboardList, text: `Report on ${row.event.title}`, hint: "How many came, and what it cost", href: `${base}/events/${row.event.id}`, action: <ReportEventDialog event={row.event} size="sm" /> });
+  }
+
+  const openToJoin = registry?.available.length ?? 0;
 
   return (
     <>
-      <PageHeader
-        eyebrow={formatDate(new Date(), "EEEE, d MMMM")}
-        title={
-          <>
-            {greeting()}, <span className="brand-text">{user.firstName}</span>
-          </>
-        }
-        actions={ctx.canCreateEvent ? <QuickEventDialog branchId={branch.id} branchSlug={branch.slug} appearance="header" /> : null}
-      />
+      <PageHeader eyebrow={formatDate(new Date(), "EEEE, d MMMM")} title={`${greeting()}, ${user.firstName}`} description="What do you want to do today?" actions={ctx.isAdmin || (ctx.isManager && choices.length) ? <BannerDialog branchId={branch.id} choices={choices} admin={ctx.isAdmin} /> : null} />
 
-      {stats ? (
-        <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
-          <StatCard label="IEEE members" value={stats.roster.total} hint={`${paidPct}% paid · ${stats.roster.unpaid} unpaid`} icon={<ShieldCheck />} tone="primary" href={`${base}/members?tab=registry`} />
-          <StatCard label="People signed up" value={stats.accounts.total} hint={`${stats.accounts.verified} verified`} icon={<Users />} tone="cyan" href={`${base}/members`} />
-          <StatCard label="Upcoming events" value={stats.upcomingEvents} hint={stats.proposedEvents ? `${stats.proposedEvents} to approve` : undefined} icon={<CalendarDays />} tone="accent" href={`${base}/events`} />
-          <StatCard label="Open tasks" value={stats.openTasks}  icon={<ClipboardList />} tone={stats.openTasks ? "warning" : "success"} href={`${base}/board`} />
+      <Banners banners={banners} choices={choices} branchId={branch.id} base={base} admin={ctx.isAdmin} />
+
+      <div className="mb-8 grid gap-3 lg:grid-cols-[1.15fr_1fr]">
+        {ctx.isManager ? (
+          <HeroTile
+            title="Plan the next event"
+            text="Start with a title. Dates, chapters and the team can come later."
+            art="plane"
+            action={ctx.canCreateEvent ? <QuickEventDialog branchId={branch.id} branchSlug={branch.slug} chapters={ctx.myChapters} label="New event" /> : <ButtonLink href={`${base}/events`}>See events</ButtonLink>}
+          />
+        ) : (
+          <HeroTile
+            title="Join an event"
+            text={openToJoin ? `${pluralize(openToJoin, "event is", "events are")} open. Pick a role and ask to join.` : "Nothing is open right now. New events show up here first."}
+            art="calendar"
+            action={<ButtonLink href={`${base}/registry`}>{openToJoin ? "See open events" : "My events"}</ButtonLink>}
+          />
+        )}
+        <div className="grid grid-cols-2 gap-3">
+          {ctx.isManager ? (
+            <>
+              <ActionTile href={`${base}/hours`} art="clock" title="Hours" text={toVerify.length ? `${toVerify.length} to verify` : "All verified"} waiting={toVerify.length > 0} />
+              <ActionTile href={`${base}/board`} art="tasks" title="Tasks" text={stats?.openTasks ? `${stats.openTasks} open` : "Hand one out"} />
+              <ActionTile href={`${base}/members`} art="people" title="People" text={stats ? `${stats.accounts.total} signed up` : "Who does what"} />
+              <ActionTile href={`${base}/reports`} art="chart" title="Reports" text="The year so far" />
+            </>
+          ) : (
+            <>
+              <ActionTile href={`${base}/volunteer`} art="clock" title="My hours" text={branch.hoursGoal > 0 ? `${hours ?? 0} of ${branch.hoursGoal} this year` : `${hours ?? 0} this year`} />
+              {ctx.canCreateEvent ? <ProposeTile branchId={branch.id} branchSlug={branch.slug} chapters={ctx.myChapters} /> : <ActionTile href={`${base}/events`} art="plane" title="All events" text="What's coming up" />}
+              <ActionTile href={`${base}/service-letter`} art="letter" title="Get a letter" text="For your events" />
+              <ActionTile href={`${base}/awards?tab=nominations`} art="trophy" title="Nominate" text="Who did well?" />
+            </>
+          )}
         </div>
-      ) : null}
+      </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
-          {waiting.length ? (
-            <Card>
-              <CardHeader title="Volunteering" icon={<HeartHandshake />} />
-              <CardContent className="space-y-2 pt-0">
-                {waiting.map((w) => (
-                  <Link key={w.key} href={w.href} className="flex items-center gap-3 rounded-2xl bg-raised/70 px-4 py-3 transition-colors duration-200 hover:bg-line-strong/60">
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold">{w.text}</span>
-                      {w.hint ? <span className="block truncate text-xs text-ink-muted">{w.hint}</span> : null}
-                    </span>
-                    <ArrowRight className="size-4 shrink-0 text-ink-muted" />
-                  </Link>
-                ))}
-              </CardContent>
-            </Card>
-          ) : null}
-
-          {proposed.length ? (
-            <Card className="border-accent/35">
-              <CardHeader title="To approve" icon={<Sparkles />} />
-              <CardContent className="space-y-2 pt-0">
-                {proposed.map(({ event, lead, chapterIds }) => {
-                  const approvable = canApproveEvent(user, { branchId: event.branchId, chapterId: event.chapterId, chapterIds });
-                  return (
-                    <div key={event.id} className="flex items-center gap-3 rounded-2xl bg-raised/70 px-4 py-3">
-                      <Link href={`${base}/events/${event.id}`} className="min-w-0 flex-1 hover:text-primary-text">
-                        <div className="truncate text-sm font-semibold">{event.title}</div>
-                        <div className="text-xs text-ink-muted">
-                          {EVENT_TYPE_LABELS[event.type]}
-                          {lead ? ` · proposed by ${fullName(lead)}` : ""}
-                        </div>
-                      </Link>
-                      {approvable ? <ApproveEventButton eventId={event.id} size="sm" /> : <ArrowRight className="size-4 text-ink-muted" />}
-                    </div>
-                  );
-                })}
-              </CardContent>
-            </Card>
-          ) : null}
-
-          {toReport.length ? (
-            <Card>
-              <CardHeader title="Needs a report" icon={<ClipboardList />} />
-              <CardContent className="space-y-2 pt-0">
-                {toReport.slice(0, 4).map(({ event }) => (
-                  <div key={event.id} className="flex items-center gap-3 rounded-2xl bg-raised/70 px-4 py-3">
-                    <Link href={`${base}/events/${event.id}`} className="min-w-0 flex-1 truncate text-sm font-semibold hover:text-primary-text">
-                      {event.title}
-                    </Link>
-                    <ReportEventDialog event={event} size="sm" />
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          ) : null}
-
-          <Card>
-            <CardHeader
-              title="Coming up"
-              actions={
-                <ButtonLink href={`${base}/events`} variant="ghost" size="sm">
-                  All events <ArrowRight />
-                </ButtonLink>
-              }
-            />
-            <CardContent className="pt-0">
-              {upcoming.length ? (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {upcoming.map(({ event, lead, chapterNames }) => (
-                    <Link key={event.id} href={`${base}/events/${event.id}`} className="card-hover flex gap-3 rounded-2xl bg-raised/70 p-3.5">
-                      <DateTile date={event.startsAt} tone={event.status === "proposed" ? "warm" : "hot"} />
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-semibold">{event.title}</div>
-                        <div className="mt-0.5 truncate text-xs text-ink-muted">
-                          {EVENT_TYPE_LABELS[event.type]}
-                          {chapterNames.length ? ` · ${chapterNames.map(chapterShort).join("×")}` : ""}
-                        </div>
-                        <div className="mt-2 flex items-center gap-2">
-                          <Badge color={EVENT_STATUS_COLORS[event.status]} size="xs">
-                            {EVENT_STATUS_LABELS[event.status]}
-                          </Badge>
-                          {event.venue || event.isOnline ? (
-                            <span className="inline-flex min-w-0 items-center gap-1 truncate text-[11px] text-ink-muted">
-                              {event.isOnline ? <Video className="size-3" /> : <MapPin className="size-3" />}
-                              <span className="truncate">{event.isOnline ? "Online" : event.venue}</span>
-                            </span>
-                          ) : null}
-                          {lead ? <Avatar user={lead} size="xs" className="ml-auto" /> : null}
-                        </div>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              ) : (
-                <p className="py-3 text-[13px] text-ink-secondary">Nothing on the calendar yet.</p>
-              )}
-            </CardContent>
-          </Card>
-
-          {activity.length ? (
-          <Card>
-            <CardHeader title="Recent activity" />
-            <CardContent className="space-y-2.5 pt-0">
-              {activity.length ? (
-                activity.map(({ activity: a, actor }) => (
-                  <div key={a.id} className="flex items-start gap-3 text-[13px]">
-                    {actor ? <Avatar user={actor} size="xs" className="mt-0.5" /> : <span className="mt-0.5 size-6 rounded-full bg-hover" />}
-                    <div className="min-w-0 flex-1">
-                      <span className="text-ink-secondary">{a.summary}</span>
-                      <span className="ml-2 whitespace-nowrap text-[12px] text-ink-muted">{formatRelative(a.createdAt)}</span>
-                    </div>
-                  </div>
-                ))
-              ) : null}
-            </CardContent>
-          </Card>
-          ) : null}
-        </div>
-
-        <div className="space-y-4">
-          {record && (record.active.length || record.past.length) ? (
-            <Card>
-              <CardHeader
-                title="Your history"
-                actions={
-                  <ButtonLink href={`${base}/volunteer`} variant="ghost" size="sm">
-                    All
-                  </ButtonLink>
-                }
-              />
-              <CardContent className="space-y-2 pt-0">
-                {[...record.active, ...record.past].slice(0, 4).map((e) => {
-                  const done = e.event.status === "completed" || e.event.status === "reported";
-                  return (
-                    <Link key={e.event.id} href={`${base}/events/${e.event.id}`} className="flex items-center gap-3 rounded-2xl bg-raised/70 px-3.5 py-2.5 transition-colors duration-200 hover:bg-line-strong/60">
+      <div className="grid items-start gap-8 lg:grid-cols-[1.6fr_1fr]">
+        <div className="space-y-8">
+          {todo.length ? (
+            <Section title="Needs you">
+              <ul className="card divide-y divide-line overflow-hidden bg-surface">
+                {todo.slice(0, SHOWN).map((t) => (
+                  <li key={t.key} className="flex items-center gap-3 pr-3 transition-colors hover:bg-hover">
+                    <Link href={t.href} className="flex min-h-15 min-w-0 flex-1 items-center gap-3 py-2.5 pl-4">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-raised text-ink-secondary">
+                        <t.icon className="size-[18px]" strokeWidth={1.75} />
+                      </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold">{e.event.title}</span>
-                        <span className="block truncate text-xs text-ink-muted">{e.role}</span>
+                        <span className="line-clamp-2 text-[14px] font-medium leading-snug">{t.text}</span>
+                        {t.hint ? <span className="mt-0.5 block truncate text-[12.5px] text-ink-muted">{t.hint}</span> : null}
                       </span>
-                      <Badge color={done ? "mint" : EVENT_STATUS_COLORS[e.event.status]} size="xs">
-                        {done ? "Done" : EVENT_STATUS_LABELS[e.event.status]}
-                      </Badge>
+                      {t.action ? null : <ArrowRight className="size-4 shrink-0 text-ink-muted" />}
                     </Link>
-                  );
-                })}
-              </CardContent>
-            </Card>
+                    {t.action}
+                  </li>
+                ))}
+              </ul>
+              {todo.length > SHOWN ? <p className="mt-2 px-1 text-[13px] text-ink-muted">and {todo.length - SHOWN} more. They move up as you finish these.</p> : null}
+            </Section>
           ) : null}
 
-          <Card>
-            <CardHeader
-              title="My tasks"
-              description={myTasks.length ? pluralize(myTasks.length, "open task") : undefined}
-              actions={
-                <ButtonLink href={`${base}/board?mine=1`} variant="ghost" size="sm">
-                  Board
-                </ButtonLink>
-              }
-            />
-            <CardContent className="space-y-2 pt-0">
-              {myTasks.length && options ? (
-                myTasks.slice(0, 5).map((row) => <TaskCard key={row.task.id} row={row} branchId={branch.id} options={options} canEdit={canEditTask(user, row.task, row.eventLeadId)} showStatus />)
-              ) : (
-                <p className="flex items-center gap-2 py-3 text-[13px] text-ink-secondary">
-                  <CheckCircle2 className="size-4 text-success" /> All caught up
-                </p>
-              )}
-            </CardContent>
-          </Card>
-
-          {myTeams.length ? (
-          <Card>
-            <CardHeader
-              title="My teams"
-              actions={
-                <ButtonLink href={`${base}/teams`} variant="ghost" size="sm">
-                  All teams
-                </ButtonLink>
-              }
-            />
-            <CardContent className="space-y-2 pt-0">
-              {myTeams.length ? (
-                myTeams.map((t) => (
-                  <Link key={t.team.id} href={`${base}/teams/${t.team.id}`} className="flex items-center gap-3 rounded-2xl bg-raised/70 px-3.5 py-2.5 transition-colors duration-200 hover:bg-line-strong/60">
-                    <span className={cn("flex size-8 items-center justify-center rounded-[var(--radius-control)]", chipClass(t.team.color as ChipColor))}>
-                      <Layers className="size-4" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold">{t.team.name}</span>
-                      <span className="block text-xs text-ink-muted">
-                        {pluralize(t.members.length, "member")}
-                        {t.openTasks ? ` · ${pluralize(t.openTasks, "open task")}` : ""}
+          <Section
+            title="Coming up"
+            actions={
+              <ButtonLink href={`${base}/events`} variant="ghost" size="sm">
+                All events <ArrowRight />
+              </ButtonLink>
+            }
+          >
+            {cards.upcoming.length ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {cards.upcoming.map(({ event, chapterNames }) => (
+                  <Link key={event.id} href={`${base}/events/${event.id}`} className="card card-hover relative flex min-h-28 gap-3 overflow-hidden bg-surface p-3.5 pr-20">
+                    <DateTile date={event.startsAt} />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="line-clamp-2 text-[14.5px] font-semibold leading-snug">{event.title}</span>
+                      <Organisers chapters={chapterNames} size="xs" branch={EVENT_TYPE_LABELS[event.type]} className="mt-1.5 text-[12.5px] text-ink-muted" />
+                      <span className="mt-auto flex min-w-0 items-center gap-2 pt-2">
+                        <Badge color={EVENT_STATUS_COLORS[event.status]} size="xs">
+                          {EVENT_STATUS_LABELS[event.status]}
+                        </Badge>
+                        {event.venue || event.isOnline ? (
+                          <span className="inline-flex min-w-0 items-center gap-1 text-[12px] text-ink-muted">
+                            {event.isOnline ? <Video className="size-3.5 shrink-0" /> : <MapPin className="size-3.5 shrink-0" />}
+                            <span className="truncate">{event.isOnline ? "Online" : event.venue}</span>
+                          </span>
+                        ) : null}
                       </span>
                     </span>
+                    <Art name={EVENT_ART[event.type]} sizes="80px" className="absolute -right-2 bottom-1 size-20" />
                   </Link>
-                ))
-              ) : null}
-            </CardContent>
-          </Card>
-          ) : null}
+                ))}
+              </div>
+            ) : (
+              <div className="card bg-surface">
+                <EmptyState
+                  className="py-7"
+                  art="calendar"
+                  title="Nothing on the calendar yet"
+                  description={ctx.canCreateEvent ? "Someone has to start. A title is enough." : "New events show up here."}
+                  action={ctx.canCreateEvent ? <QuickEventDialog branchId={branch.id} branchSlug={branch.slug} chapters={ctx.myChapters} appearance="empty" label="New event" /> : null}
+                />
+              </div>
+            )}
+          </Section>
         </div>
+
+        <Section
+          title="My tasks"
+          actions={
+            <ButtonLink href={`${base}/board?mine=1`} variant="ghost" size="sm">
+              {myTasks.length > 4 ? `All ${myTasks.length}` : "Open board"} <ArrowRight />
+            </ButtonLink>
+          }
+        >
+          {myTasks.length && options ? (
+            <div className="space-y-2">
+              {myTasks.slice(0, 4).map((row) => (
+                <TaskCard key={row.task.id} row={row} branchId={branch.id} options={options} canEdit={canEditTask(user, row.task, row.eventLeadId)} showStatus />
+              ))}
+            </div>
+          ) : (
+            <div className="card flex items-center gap-3 bg-surface p-4">
+              <CalendarCheck className="size-5 shrink-0 text-success" />
+              <p className="text-[13.5px] text-ink-secondary">No tasks for you right now.</p>
+            </div>
+          )}
+        </Section>
       </div>
     </>
   );
 }
-
-export const metadata = { title: "Home" };

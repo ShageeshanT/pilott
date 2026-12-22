@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { chapters, events, roleAssignments, tasks, teams, users, type Role, type Team } from "@/db/schema";
 import { eventChapterIds } from "@/lib/event-chapters";
+import { isUuid } from "@/lib/ids";
 import { publicUserColumns, type PublicUser } from "./people";
 
 export type TeamMember = { user: PublicUser; role: Role; assignmentId: string };
@@ -54,6 +55,7 @@ export async function listTeams(branchId: string): Promise<TeamListRow[]> {
 }
 
 export async function getTeam(branchId: string, teamId: string) {
+  if (!isUuid(teamId)) return null;
   const db = await getDb();
   const [row] = await db
     .select({ team: teams, eventTitle: events.title, eventId: events.id, chapterName: chapters.name, chapterSlug: chapters.slug })

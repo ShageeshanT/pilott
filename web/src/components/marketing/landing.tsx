@@ -1,12 +1,13 @@
 import * as React from "react";
-import Link from "next/link";
-import { ArrowRight, ArrowUpRight, BadgeCheck, Check } from "lucide-react";
+import { ArrowRight, BadgeCheck, Check } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
-import { Logo, LogoMark } from "@/components/ui/logo";
+import { LogoMark } from "@/components/ui/logo";
 import { cn } from "@/lib/utils";
 import { LogoMarquee } from "./logo-marquee";
 import { Loops } from "./loops";
+import { HeroBackground } from "./hero-background";
 import { RouteStrip } from "./route-strip";
+import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 import { StructureDiagram } from "./structure-diagram";
 
@@ -27,26 +28,34 @@ const BADGES = [
 
 export function Landing({ stats }: { stats: LandingStats }) {
   const paidPct = stats.members ? Math.round((stats.paid / stats.members) * 100) : 0;
+  // A branch that is just starting out has nothing to boast about yet, so zeros stay off the page.
+  const readings = [
+    { value: stats.members, label: "IEEE members on the roster" },
+    { value: paidPct, suffix: "%", label: "Memberships paid" },
+    { value: stats.chapters, label: "Chapters and affinity groups" },
+    { value: stats.upcoming, label: "Events coming up" },
+  ].filter((r) => r.value > 0);
   return (
     <div className="bg-canvas text-ink">
       <SiteHeader />
 
       {/* Hero: centred and quiet, the mark first */}
-      <section id="hero" className="px-4 pb-10 pt-32 sm:px-6 sm:pt-40">
+      <section id="hero" className="relative isolate overflow-hidden px-4 pb-10 pt-32 sm:px-6 sm:pt-40">
+        <HeroBackground className="-z-10" />
         <div className="mx-auto flex max-w-3xl flex-col items-center text-center">
           <LogoMark size="xl" className="animate-fade-in" />
           <h1 className="mt-8 text-[2.7rem] font-semibold leading-[1.04] tracking-[-0.035em] sm:text-[4.1rem] animate-fade-up">
             Your student branch,
             <br className="hidden sm:block" /> <span className="brand-text">on autopilot.</span>
           </h1>
-          <p className="mt-5 max-w-xl text-[16.5px] leading-relaxed text-ink-secondary sm:text-[18px] animate-fade-up stagger-2">
+          <p className="mt-5 max-w-xl md:max-lg:max-w-md text-[16.5px] leading-relaxed text-ink-secondary sm:text-[18px] animate-fade-up stagger-2">
             Members verified against the IEEE roster, chapters and teams in one place, and events with a board that stays simple.
           </p>
           <div className="mt-9 flex w-full max-w-md flex-col gap-3 sm:flex-row animate-fade-up stagger-3">
-            <ButtonLink href="/signup" variant="gradient" size="xl" className="flex-1">
+            <ButtonLink href="/signup" variant="gradient" size="xl" className="sm:flex-1">
               Create your account <ArrowRight />
             </ButtonLink>
-            <ButtonLink href="/login" variant="outline" size="xl" className="flex-1">
+            <ButtonLink href="/login" variant="outline" size="xl" className="sm:flex-1">
               Sign in
             </ButtonLink>
           </div>
@@ -54,12 +63,13 @@ export function Landing({ stats }: { stats: LandingStats }) {
 
         {/* Live numbers from the branch */}
         <div className="mx-auto mt-16 max-w-5xl rounded-[32px] bg-surface p-3 animate-fade-up stagger-4 sm:p-4">
-          <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Reading value={stats.members} label="IEEE members on the roster" />
-            <Reading value={paidPct} suffix="%" label="Memberships paid" />
-            <Reading value={stats.chapters} label="Chapters and affinity groups" />
-            <Reading value={stats.upcoming} label="Events coming up" />
-          </dl>
+          {readings.length ? (
+            <dl className={cn("grid gap-3", readings.length > 1 && "grid-cols-2", readings.length > 2 && "md:grid-flow-col md:auto-cols-fr md:grid-cols-none", readings.length === 3 && "max-md:[&>:last-child]:col-span-2")}>
+              {readings.map((r) => (
+                <Reading key={r.label} {...r} />
+              ))}
+            </dl>
+          ) : null}
           <div className="px-3 pb-2 pt-6 sm:px-5">
             <RouteStrip />
           </div>
@@ -139,46 +149,17 @@ export function Landing({ stats }: { stats: LandingStats }) {
           <h2 className="mt-7 text-[2.3rem] font-semibold tracking-[-0.03em] sm:text-[3rem]">Ready to fly?</h2>
           <p className="mt-3 max-w-md text-[16px] leading-relaxed text-ink-secondary">Sign up with the email on your IEEE account and you are verified before you finish reading this.</p>
           <div className="mt-9 flex w-full max-w-md flex-col gap-3 sm:flex-row">
-            <ButtonLink href="/signup" variant="gradient" size="xl" className="flex-1">
+            <ButtonLink href="/signup" variant="gradient" size="xl" className="sm:flex-1">
               Create your account <ArrowRight />
             </ButtonLink>
-            <ButtonLink href="/login" variant="outline" size="xl" className="flex-1">
+            <ButtonLink href="/login" variant="outline" size="xl" className="sm:flex-1">
               Sign in
             </ButtonLink>
           </div>
         </div>
       </section>
 
-      <footer className="px-4 sm:px-6">
-        <div className="mx-auto max-w-[78rem] border-t border-line">
-          <div className="grid gap-10 py-14 md:grid-cols-[1.4fr_1fr_1fr]">
-            <div>
-              <Logo height={28} />
-              <p className="mt-4 max-w-sm text-[14px] leading-relaxed text-ink-secondary">The calm way to run an IEEE student branch. Built for the IEEE Student Branch of SLIIT, Malabe.</p>
-            </div>
-            <FooterCol
-              title="Product"
-              links={[
-                ["#how", "How it works"],
-                ["#structure", "Structure"],
-                ["#roles", "Roles"],
-                ["#profiles", "Profiles"],
-              ]}
-            />
-            <FooterCol
-              title="Account"
-              links={[
-                ["/login", "Sign in"],
-                ["/signup", "Create account"],
-              ]}
-            />
-          </div>
-          <div className="flex flex-col gap-2 border-t border-line py-6 text-[12.5px] text-ink-muted md:flex-row md:items-center md:justify-between">
-            <span>© 2026 Pilott</span>
-            <span>Independent of IEEE · IEEE is a trademark of the Institute of Electrical and Electronics Engineers</span>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }
@@ -235,23 +216,5 @@ function Face({ state }: { state: "plain" | "verified" | "paid" }) {
         </span>
       ) : null}
     </span>
-  );
-}
-
-function FooterCol({ title, links }: { title: string; links: [string, string][] }) {
-  return (
-    <div>
-      <div className="text-[13px] font-medium text-ink-muted">{title}</div>
-      <ul className="mt-4 space-y-2.5">
-        {links.map(([href, label]) => (
-          <li key={href}>
-            <Link href={href} className="group inline-flex items-center gap-1 text-[14px] font-medium text-ink-secondary transition-colors hover:text-ink">
-              {label}
-              <ArrowUpRight className="size-3.5 -translate-x-1 opacity-0 transition-[opacity,transform] duration-300 ease-[var(--ease-glide)] group-hover:translate-x-0 group-hover:opacity-100" />
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }

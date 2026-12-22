@@ -4,12 +4,12 @@ import { cn } from "@/lib/utils";
 
 const markSizes = { xs: "size-5", sm: "size-7", md: "size-9", lg: "size-12", xl: "size-16" } as const;
 
-// Trimmed brand asset: public/brand/pilott-logo.png is 533×180.
+// Trimmed brand asset: public/brand/pilott-logo.webp is 533×180.
 const LOGO_RATIO = 533 / 180;
 
 /** The paper-plane mark only (collapsed sidebar, phone header). */
 export function LogoMark({ size = "md", className }: { size?: keyof typeof markSizes; className?: string }) {
-  return <img src="/brand/pilott-mark.png" alt="" aria-hidden className={cn("shrink-0 select-none object-contain", markSizes[size], className)} draggable={false} />;
+  return <img src="/brand/pilott-mark.webp" alt="" aria-hidden className={cn("shrink-0 select-none object-contain", markSizes[size], className)} draggable={false} />;
 }
 
 /**
@@ -34,15 +34,15 @@ export function Logo({
   const img =
     tone === "auto" ? (
       <>
-        {image("/brand/pilott-logo-light.png", "block light:hidden")}
-        {image("/brand/pilott-logo.png", "hidden light:block", "")}
+        {image("/brand/pilott-logo-light.webp", "block light:hidden")}
+        {image("/brand/pilott-logo.webp", "hidden light:block", "")}
       </>
     ) : (
-      image(tone === "light" ? "/brand/pilott-logo-light.png" : "/brand/pilott-logo.png", "block")
+      image(tone === "light" ? "/brand/pilott-logo-light.webp" : "/brand/pilott-logo.webp", "block")
     );
   if (!href) return img;
   return (
-    <Link href={href} className="inline-flex shrink-0 items-center" aria-label="Pilott home">
+    <Link href={href} className="inline-flex min-h-9 shrink-0 items-center touch:min-h-11" aria-label="Pilott home">
       {img}
     </Link>
   );

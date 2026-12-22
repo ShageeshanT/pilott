@@ -97,12 +97,34 @@ Delete `web/.data/` to start again from scratch.
 With `EMAIL_CODES=on` but without `SMTP_URL` or `RESEND_API_KEY` nothing is emailed: the code is printed in the server
 log during local development, and shown on the confirmation page there.
 
-### Sign-in with Google (through Clerk)
+### Sign-in with Google
+
+Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` and `/login` and `/signup` show a **Continue with
+Google** button above the email form. Pilott asks Google for the name, email and photo only, so
+Google sets no limit on how many people can use it, and no other company is involved.
+
+In the [Google Cloud console](https://console.cloud.google.com/auth/clients) (**Google Auth Platform**):
+
+1. **Clients → Create client → Web application.** Under *Authorised redirect URIs* add
+   `https://<your-domain>/api/google/callback` (and `http://localhost:3000/api/google/callback` to
+   try it on your computer). The address has to match exactly.
+2. **Branding**: home page, `https://<your-domain>/privacy`, `https://<your-domain>/terms`, and the
+   authorised domain Google asks for. A logo would start a review by Google; leave it out.
+3. **Audience → Publish app**, or only the test users you list can sign in.
+
+A first Google sign-in looks the confirmed email up on the IEEE roster. A match brings the name,
+member number, dues, programme and branch along, and the only thing left to answer is the username
+(a free one is filled in). An address that is not on the roster joins as a volunteer. Signing in with
+Google to an account that was never confirmed removes the password it had, because Google has now
+proven who owns the inbox. The Student Branch account keeps its password.
+
+#### Through Clerk instead
 
 Leave the Clerk keys empty and Pilott keeps email-and-password sign-in on its own database, exactly
 as before. Set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` (see `web/.env.example`)
-and `/login` and `/signup` show a **Continue with Google** button above the email form. Email and
-password keep working next to it.
+and Clerk runs the Google button instead of Pilott. A Clerk development instance stops at 100
+people, and a production one needs a domain you own: a host's address such as `*.amplify.app` or
+`*.vercel.app` will not do.
 
 In the Clerk dashboard:
 
@@ -110,7 +132,7 @@ In the Clerk dashboard:
    needs your own Google OAuth client; paste the redirect URI Clerk shows into the Google Cloud
    console.
 2. **User & authentication → Email, phone, username**: keep the email address as the only required
-   field (no username, no phone), so a Google sign-up finishes in one step. If Clerk ever needs an
+   field (no username, no phone): Pilott asks for the username itself. If Clerk ever needs an
    extra step (a second factor, a missing field), its own screens open at `/login/…` and `/signup/…`
    in Pilott's colours.
 3. **Webhooks**: point one at `https://<your-domain>/api/webhooks/clerk` for `user.created`,
@@ -172,6 +194,40 @@ when it exists, so the roster seeds on the first boot.
 
 On Railway the app refuses to start without `DATABASE_URL`, because the container's disk is
 wiped on every deploy and the embedded database would lose everything.
+
+### Deploy on AWS Amplify (free Basic plan)
+
+The live site: <https://pilott.amplify.app>. Amplify runs the app, the Postgres database, password
+sign-in and the emails, in Mumbai (`ap-south-1`). `web/amplify.jsonc` holds the settings and
+`web/.amplifyignore` keeps the secrets, the roster and the local database out of the upload. You need
+an AWS CLI with the `amplifygen3` commands, signed in with `aws login`. Run everything from `web/`:
+
+```bash
+aws amplifygen3 deploy --app pilott --region ap-south-1                    # the preview, with demo data
+aws amplifygen3 deploy --app pilott --region ap-south-1 --env production   # the live site
+```
+
+A deploy also applies the files in `web/migrations/` that are new. After `npm run db:generate`, run
+`node scripts/amplify-migrations.mjs` to add them there. A brand-new database needs its first rows
+once: `scripts/setup-db.ts`, with that environment's `AMPLIFY_*` values set. The Student Branch account
+then chooses its password through **Forgot password?**.
+
+Settings and secrets (`GOOGLE_CLIENT_ID`, `CONTACT_EMAIL`…) belong to one environment each and count from
+the next deploy. Pipe a secret in, so it never appears on screen or in the command history:
+
+```bash
+aws amplifygen3 var set CONTACT_EMAIL branch@example.com --app pilott --env production
+aws amplifygen3 var set GOOGLE_CLIENT_SECRET --secret --app pilott --env production < secret.txt
+```
+
+What the free plan means in practice:
+
+- After **7 days without a visit** the database pauses, and a visit does not wake it. This does:
+  `aws amplifygen3 backend resume --app pilott`
+- There are **no automatic backups**. Take one now and then; it holds personal data, so keep it private:
+  `aws amplifygen3 db dump --app pilott --env production --output-file .data/backups/pilott.sql`
+  (needs Docker running, or `--pg-dump` with the path of a local `pg_dump`)
+- 100 sign-in emails a day, 1 GB of data, and about 5 hours of computing a month, builds included.
 
 ### Deploy on Vercel (free Hobby plan)
 

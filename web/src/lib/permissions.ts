@@ -67,6 +67,9 @@ export function isTeamMember(u: CurrentUser, teamId: string) {
   return holds(u, "team", teamId);
 }
 
+/** An event's finance team sees its budget, so only the people running the event decide which team that is. */
+export const isMoneyTeam = (name: string) => /finance|treasur/i.test(name);
+
 export const canManageBranch = isBranchExcom;
 
 export function canManageChapter(u: CurrentUser, branchId: string, chapterId: string) {

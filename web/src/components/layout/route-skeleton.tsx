@@ -123,6 +123,33 @@ export function GridSkeleton({ search = false, tabs = true }: { search?: boolean
   );
 }
 
+/** A branch's Home: greeting, one big tile beside four small ones, then the lists. */
+export function HomeSkeleton() {
+  return (
+    <Busy>
+      <Header sub actions={false} />
+      <div className="mb-8 grid gap-3 lg:grid-cols-[1.15fr_1fr]">
+        <div className="skeleton min-h-56 rounded-[var(--radius-card)]" />
+        <div className="grid grid-cols-2 gap-3">
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className="skeleton min-h-[8.75rem] rounded-[var(--radius-card)]" />
+          ))}
+        </div>
+      </div>
+      <div className="grid items-start gap-8 lg:grid-cols-[1.6fr_1fr]">
+        {[4, 3].map((rows) => (
+          <div key={rows}>
+            <Bar className="mb-4 w-24" />
+            <Panel>
+              <Lines rows={rows} />
+            </Panel>
+          </div>
+        ))}
+      </div>
+    </Busy>
+  );
+}
+
 /** The task board: three columns of cards. */
 export function BoardSkeleton() {
   return (

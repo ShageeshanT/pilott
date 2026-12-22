@@ -35,10 +35,10 @@ export function Field({
     <div className={cn("min-w-0", className)}>
       <Label htmlFor={id} className={cn("flex items-baseline justify-between gap-2", hideLabel && "sr-only")}>
         <span>{label}</span>
-        {optional ? <span className="text-[9.5px] font-normal text-ink-muted">Optional</span> : null}
+        {optional ? <span className="text-[11.5px] font-normal text-ink-muted">Optional</span> : null}
       </Label>
       <FieldContext.Provider value={value}>{children}</FieldContext.Provider>
-      {error ? <p className="mt-1 text-[11.5px] font-medium text-danger">{error}</p> : hint ? <Hint>{hint}</Hint> : null}
+      {error ? <p className="mt-1 text-[11.5px] font-medium text-danger-dark">{error}</p> : hint ? <Hint>{hint}</Hint> : null}
     </div>
   );
 }

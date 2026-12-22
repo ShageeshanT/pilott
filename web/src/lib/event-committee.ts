@@ -24,6 +24,13 @@ export async function setEventChair(db: Db, eventId: string, userId: string, act
   if (ev.leadUserId !== userId) await db.update(events).set({ leadUserId: userId, updatedAt: new Date() }).where(eq(events.id, eventId));
 }
 
+/** Whether a team belongs to an event that was closed. Its people are final then, like the event's own. */
+export async function eventIsClosed(db: Db, eventId: string | null) {
+  if (!eventId) return false;
+  const [ev] = await db.select({ closedAt: events.closedAt }).from(events).where(eq(events.id, eventId)).limit(1);
+  return !!ev?.closedAt;
+}
+
 /** Drops every committee and team seat under an event (team seats have no FK to teams, so cascade cannot do it). */
 export async function clearEventSeats(db: Db, eventId: string, teamIds: string[]) {
   await db.delete(roleAssignments).where(and(eq(roleAssignments.scopeType, "event"), eq(roleAssignments.scopeId, eventId)));

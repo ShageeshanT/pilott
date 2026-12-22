@@ -1,10 +1,9 @@
-import { ListTodo, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { branchOptions } from "@/data/options";
 import { listTasks } from "@/data/tasks";
 import type { TaskStatus } from "@/db/schema";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/ui/page-header";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
@@ -43,11 +42,7 @@ export default async function BacklogPage({ params, searchParams }: PageProps<"/
               branchId={branch.id}
               options={options}
               defaults={{ eventId, teamId }}
-              trigger={
-                <Button variant="gradient">
-                  <Plus /> New task
-                </Button>
-              }
+              trigger={{ variant: "gradient", label: <><Plus /> New task</> }}
             />
           ) : null
         }
@@ -81,12 +76,9 @@ export default async function BacklogPage({ params, searchParams }: PageProps<"/
                           branchId={branch.id}
                           options={options}
                           task={task}
+                          names={{ event: eventTitle, team: teamName, person: assignee ? fullName(assignee) : null }}
                           canDelete
-                          trigger={
-                            <button type="button" className={cn("block max-w-full truncate text-left font-semibold hover:text-primary-text", task.status === "done" && "line-through text-ink-muted")} title={task.title}>
-                              {task.title}
-                            </button>
-                          }
+                          trigger={{ plain: true, title: task.title, label: task.title, className: cn("block min-h-7 max-w-full truncate touch:min-h-10 text-left font-semibold hover:text-primary-text", task.status === "done" && "line-through text-ink-muted") }}
                         />
                       ) : (
                         <span className={cn("block truncate font-semibold", task.status === "done" && "line-through text-ink-muted")} title={task.title}>{task.title}</span>
@@ -125,7 +117,7 @@ export default async function BacklogPage({ params, searchParams }: PageProps<"/
                         {!eventTitle && !teamName ? <span className="text-ink-muted">—</span> : null}
                       </div>
                     </TD>
-                    <TD className={cn(due?.tone === "danger" ? "font-semibold text-danger" : due?.tone === "warning" ? "font-semibold text-warning-dark" : "text-ink-muted")}>{due?.text ?? "—"}</TD>
+                    <TD className={cn(due?.tone === "danger" ? "font-semibold text-danger-dark" : due?.tone === "warning" ? "font-semibold text-warning-dark" : "text-ink-muted")}>{due?.text ?? "—"}</TD>
                     <TD className="text-right">{editable ? <MoveButtons taskId={task.id} status={task.status} compact /> : null}</TD>
                   </TR>
                 );
@@ -133,7 +125,7 @@ export default async function BacklogPage({ params, searchParams }: PageProps<"/
             </TBody>
           </Table>
         ) : (
-          <EmptyState icon={<ListTodo />} title="No tasks match" description={ctx.canContribute ? "Add a task or change the filters." : "Tasks appear once teams start planning."} />
+          <EmptyState art="tasks" title="No tasks match" description={ctx.canContribute ? "Add a task or change the filters." : "Tasks appear once teams start planning."} />
         )}
       </Card>
     </>

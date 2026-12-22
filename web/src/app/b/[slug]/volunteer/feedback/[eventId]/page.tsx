@@ -23,15 +23,15 @@ export default async function FeedbackPage({ params }: PageProps<"/b/[slug]/volu
   const done = DONE_EVENT_STATUSES.includes(event.status);
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="max-w-3xl">
       <PageHeader
         eyebrow={
-          <Link href={`${base}/volunteer`} className="hover:underline">
+          <Link href={`${base}/volunteer`} className="inline-flex min-h-7 items-center hover:underline touch:min-h-10">
             My volunteering
           </Link>
         }
         title="Volunteer feedback"
-        description={`${event.title} · ${chapters.length ? chapters.map((c) => chapterShort(c.name)).join("×") : "Student Branch event"} · ${seat.role}`}
+        description={`${event.title} · ${chapters.length ? chapters.map((c) => chapterShort(c.name)).join(" × ") : "Student Branch event"} · ${seat.role}`}
       />
       {!done ? (
         <Notice icon={<Hourglass />} title="Not open yet">
@@ -40,6 +40,10 @@ export default async function FeedbackPage({ params }: PageProps<"/b/[slug]/volu
       ) : feedback?.status === "verified" ? (
         <Notice tone="success" icon={<BadgeCheck />} title="Feedback verified">
           The ExCom has verified your work on this event. It is on your record with {feedback.hours} {feedback.hours === 1 ? "hour" : "hours"}.
+        </Notice>
+      ) : event.closedAt ? (
+        <Notice icon={<Hourglass />} title="This event is closed">
+          It no longer takes feedback. If your hours are missing, ask the SB ExCom to open it again.
         </Notice>
       ) : (
         <Card>

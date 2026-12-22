@@ -8,15 +8,16 @@ export { HANDLE_RE, handleProblem, normalizeHandle } from "./handle-format";
 // A sign-up that never confirmed its email only holds its username for a day.
 const PENDING_HOLD_MS = 24 * 3600_000;
 
-/** First free handle starting from `base` ("nethmi-perera", "nethmi-perera-2", …). */
+/** First free handle starting from `base` ("nethmi-perera", "nethmi-perera-2", …). A taken "…-2" leads to "…-3", not "…-2-2". */
 export async function nextFreeHandle(db: Db, base: string, exceptUserId?: string) {
-  const root = normalizeHandle(base) || "member";
+  const wanted = normalizeHandle(base) || "member";
+  const root = wanted.replace(/-\d{1,3}$/, "") || wanted;
   const taken = await db
     .select({ handle: users.handle, id: users.id })
     .from(users)
     .where(like(users.handle, `${root}%`));
   const used = new Set(taken.filter((t) => t.id !== exceptUserId).map((t) => t.handle));
-  if (!used.has(root)) return root;
+  if (!used.has(wanted)) return wanted;
   for (let i = 2; i < 1000; i++) {
     const candidate = `${root.slice(0, 26)}-${i}`;
     if (!used.has(candidate)) return candidate;

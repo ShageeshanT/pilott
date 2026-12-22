@@ -41,7 +41,7 @@ export default async function BranchesPage() {
               {branches.map((b) => (
                 <TR key={b.branch.id}>
                   <TD>
-                    <Link href={`/owner/branches/${b.branch.id}`} className="font-semibold hover:text-primary-text">
+                    <Link href={`/owner/branches/${b.branch.id}`} className="inline-flex min-h-7 items-center font-semibold hover:text-primary-text touch:min-h-10">
                       {b.branch.name}
                     </Link>
                     <div className="text-xs text-ink-muted">{b.branch.university ?? "—"}</div>
@@ -54,7 +54,7 @@ export default async function BranchesPage() {
                   <TD>{b.chapterCount}</TD>
                   <TD>{b.adminCount ? b.adminCount : <Badge color="amber">none</Badge>}</TD>
                   <TD className="text-right">
-                    <Link href={`/b/${b.branch.slug}`} className="inline-flex items-center gap-1 text-sm font-semibold text-primary-text hover:underline">
+                    <Link href={`/b/${b.branch.slug}`} className="inline-flex min-h-7 items-center gap-1 text-sm touch:min-h-10 font-semibold text-primary-text hover:underline">
                       Workspace <ExternalLink className="size-3.5" />
                     </Link>
                   </TD>
@@ -63,7 +63,7 @@ export default async function BranchesPage() {
             </TBody>
           </Table>
         ) : (
-          <EmptyState icon={<Building2 />} title="No branches yet" description="Register a branch and its first admin." action={<ButtonLink href="/owner/branches/new">Register a branch</ButtonLink>} />
+          <EmptyState art="people" title="No branches yet" description="Register a branch and its first admin." action={<ButtonLink href="/owner/branches/new">Register a branch</ButtonLink>} />
         )}
       </Card>
     </>

@@ -1,6 +1,7 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { format, formatDistanceToNow, isPast, isToday } from "date-fns";
+import { format, formatDistanceToNow } from "date-fns";
+import { dayKey, onSriLankaClock, parseSriLanka } from "./time";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -16,6 +17,11 @@ export function slugify(input: string) {
     .slice(0, 60);
 }
 
+/** "Dilini Jayasuriya · @dilini-jayasuriya", for a list where two people may share a name. */
+export function nameAndHandle(u: { firstName: string; lastName: string; handle?: string | null }) {
+  return u.handle ? `${fullName(u)} · @${u.handle}` : fullName(u);
+}
+
 export function fullName(u: { firstName: string | null; lastName: string | null }) {
   return [u.firstName, u.lastName].filter(Boolean).join(" ").trim() || "Unnamed";
 }
@@ -26,11 +32,12 @@ export function initials(u: { firstName: string | null; lastName: string | null 
   return (a + b).toUpperCase() || "?";
 }
 
+/** A moment as a date or time on Sri Lanka's clock, wherever the server or the reader is. */
 export function formatDate(d: Date | string | null | undefined, fmt = "d MMM yyyy") {
   if (!d) return "—";
   const date = typeof d === "string" ? new Date(d) : d;
   if (Number.isNaN(date.getTime())) return "—";
-  return format(date, fmt);
+  return format(onSriLankaClock(date), fmt);
 }
 
 export function formatDateTime(d: Date | string | null | undefined) {
@@ -44,31 +51,28 @@ export function formatRelative(d: Date | string | null | undefined) {
   return formatDistanceToNow(date, { addSuffix: true });
 }
 
-/** For yyyy-mm-dd date columns: formatted as that calendar day, wherever the server or reader is. */
+/** For yyyy-mm-dd date columns: formatted as that calendar day. */
 export function formatDay(d: string | null | undefined, fmt = "d MMM yyyy") {
-  return d ? formatDate(`${d.slice(0, 10)}T00:00:00`, fmt) : "—";
+  return formatDate(parseSriLanka(d?.slice(0, 10)), fmt);
 }
 
 /** For yyyy-mm-dd date columns. */
 export function dueLabel(d: string | null | undefined) {
-  if (!d) return null;
-  const date = new Date(`${d}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return null;
-  if (isToday(date)) return { text: "Today", tone: "warning" as const };
-  if (isPast(date)) return { text: formatDate(date, "d MMM"), tone: "danger" as const };
-  return { text: formatDate(date, "d MMM"), tone: "muted" as const };
+  const day = d?.slice(0, 10);
+  if (!parseSriLanka(day)) return null;
+  const today = dayKey();
+  if (day === today) return { text: "Today", tone: "warning" as const };
+  // "24 Dec" could be any year, and an old task is the one that most needs it said.
+  return { text: formatDay(day, day!.slice(0, 4) === today.slice(0, 4) ? "d MMM" : "d MMM yyyy"), tone: day! < today ? ("danger" as const) : ("muted" as const) };
 }
 
 export function pluralize(n: number, singular: string, plural = `${singular}s`) {
   return `${n} ${n === 1 ? singular : plural}`;
 }
 
+/** A moment as the value of a date-and-time field, on Sri Lanka's clock. parseSriLanka reads it back. */
 export function toDateTimeLocal(d: Date | string | null | undefined) {
-  if (!d) return "";
-  const date = typeof d === "string" ? new Date(d) : d;
-  if (Number.isNaN(date.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return d ? formatDate(d, "yyyy-MM-dd'T'HH:mm").replace("—", "") : "";
 }
 
 /** Stable pick from a palette based on a string (e.g. team id). */

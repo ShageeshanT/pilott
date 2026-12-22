@@ -18,6 +18,7 @@ export default function SsoCallbackPage() {
       <h1 className="mt-4 text-[1.35rem]">Signing you in</h1>
       <p className="mt-1.5 text-[13.5px] text-ink-secondary">Finishing up with Google. This takes a moment.</p>
       <SsoCallback />
+      <div id="clerk-captcha" className="mt-4" />
     </div>
   );
 }

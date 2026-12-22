@@ -64,6 +64,41 @@
       "when": 1793226857837,
       "tag": "0008_event_letters",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797884152086,
+      "tag": "0009_stitch_features",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797887164133,
+      "tag": "0010_amplify_login",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797888306523,
+      "tag": "0011_password_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797889013307,
+      "tag": "0012_banners",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797911713618,
+      "tag": "0013_google_id",
+      "breakpoints": true
     }
   ]
 }
