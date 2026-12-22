@@ -103,6 +103,9 @@ export default async function ProfilePage() {
                     <Input defaultValue={user.graduationYear ?? ""} inputMode="numeric" placeholder="2028" maxLength={4} />
                   </Field>
                 </div>
+                <Field name="phone" label="Phone" optional hint="Not shown to anyone.">
+                  <Input type="tel" autoComplete="tel" defaultValue={user.phone ?? ""} maxLength={30} placeholder="077 123 4567" />
+                </Field>
                 <Field name="bio" label="About">
                   <Textarea defaultValue={user.bio ?? ""} rows={3} maxLength={1500} />
                 </Field>

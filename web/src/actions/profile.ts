@@ -83,8 +83,9 @@ export async function updateProfile(_prev: ActionState, fd: FormData): Promise<A
       handle: handle || null,
       headline: p.headline || null,
       bio: p.bio || null,
-      phone: p.phone || null,
-      university: p.university || null,
+      // Only when the form has the field. Without this, a save would wipe what it never showed.
+      ...(fd.has("phone") ? { phone: p.phone || null } : {}),
+      ...(fd.has("university") ? { university: p.university || null } : {}),
       degreeProgram: p.degreeProgram || null,
       graduationYear: p.graduationYear ? Number(p.graduationYear) : null,
       linkedinUrl: socials.values.linkedinUrl,
