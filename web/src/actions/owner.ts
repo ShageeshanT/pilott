@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { branchSubscriptions, events, ieeeMembers, roleAssignments, studentBranches, tasks, users } from "@/db/schema";
+import { branchSubscriptions, ieeeMembers, roleAssignments, studentBranches, tasks, users } from "@/db/schema";
+import { forgetChair } from "@/lib/event-committee";
 import { getCurrentUser } from "@/lib/auth";
 import { deleteLoginOf, sendPasswordLink } from "@/lib/amplify-auth";
 import { amplifyAuthEnabled } from "@/lib/auth-mode";
@@ -288,7 +289,7 @@ export async function deleteUserAccount(fd: FormData): Promise<ActionState> {
   const branchIds = [...new Set((await db.select({ branchId: roleAssignments.branchId }).from(roleAssignments).where(eq(roleAssignments.userId, userId))).map((r) => r.branchId).filter((x): x is string => !!x))];
   // The login goes first: if it stayed, the person could sign straight back in to an empty account.
   if (!(await deleteLoginOf(db, target))) return fail("Their login could not be removed just now. Try again in a minute.");
-  await db.update(events).set({ leadUserId: null }).where(eq(events.leadUserId, userId));
+  await forgetChair(db, userId);
   await db.update(tasks).set({ assigneeUserId: null }).where(eq(tasks.assigneeUserId, userId));
   await db.delete(users).where(eq(users.id, userId));
   await deleteClerkUser(target.clerkUserId);

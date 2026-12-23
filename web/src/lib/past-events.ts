@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db/client";
-import { chapterCatalog, chapters, eventChapters, events, eventTypeEnum, studentBranches, type Event } from "@/db/schema";
+import { chapterCatalog, chapters, eventChapters, events, eventTypeEnum, pastVolunteers, pastVolunteerSeats, studentBranches, type Event } from "@/db/schema";
+import { fitsName } from "./chair-names";
 import { DONE_EVENT_STATUSES } from "./constants";
 import { dayKey, parseSriLanka } from "./time";
 import { formatDay } from "./utils";
@@ -93,13 +94,13 @@ function describe(e: Details & { id?: string; sessions?: PastProject["sessions"]
   return [e.about, sessions, e.id ? `On IEEE vTools: ${vtools(e.id)}` : ""].filter(Boolean).join("\n\n") || null;
 }
 
-type Here = Pick<Event, "id" | "title" | "status" | "startsAt" | "venue" | "isOnline" | "description" | "closedAt">;
+type Here = Pick<Event, "id" | "title" | "status" | "startsAt" | "venue" | "isOnline" | "description" | "closedAt" | "leadUserId" | "chairNames">;
 
 /** What this script needs to know about the branch, read once. */
 export async function pastEventsContext(db: Db, branchId: string) {
   const [branch] = await db.select({ startMonth: studentBranches.yearStartMonth }).from(studentBranches).where(eq(studentBranches.id, branchId)).limit(1);
   const here: Here[] = await db
-    .select({ id: events.id, title: events.title, status: events.status, startsAt: events.startsAt, venue: events.venue, isOnline: events.isOnline, description: events.description, closedAt: events.closedAt })
+    .select({ id: events.id, title: events.title, status: events.status, startsAt: events.startsAt, venue: events.venue, isOnline: events.isOnline, description: events.description, closedAt: events.closedAt, leadUserId: events.leadUserId, chairNames: events.chairNames })
     .from(events)
     .where(eq(events.branchId, branchId))
     .orderBy(events.createdAt);
@@ -188,12 +189,15 @@ async function fillIn(ctx: Context, known: Here, e: Parameters<typeof describe>[
   };
 }
 
+/** The event of a project: the one this made, or one somebody made by hand with the same title. */
+const findProject = (ctx: Context, key: string) => ctx.here.find((e) => e.id === pastEventId(ctx.branchId, `project:${key}`)) ?? ctx.here.find((e) => titleKey(e.title) === key);
+
 /** One project of the volunteer form. Without details in the file it is still made, with only its title. */
 export async function putProject(ctx: Context, title: string, file: PastEvents, firstAnswer?: Date) {
   const key = titleKey(title);
   const project = file.projects.find((p) => titleKey(p.title) === key);
   const ref = `project:${key}`;
-  const known = ctx.here.find((e) => e.id === pastEventId(ctx.branchId, ref)) ?? ctx.here.find((e) => titleKey(e.title) === key);
+  const known = findProject(ctx, key);
   const e = project ?? { title, chapters: [], type: "other" as const, start: null, end: null, venue: null, online: false, about: "" };
   const upcoming = project?.status === "upcoming";
   if (known) return { id: known.id, report: await fillIn(ctx, known, e, upcoming) };
@@ -252,3 +256,68 @@ export async function loadPastEvents(ctx: Context, file: PastEvents) {
   return { projects, listed, maybeTwice };
 }
 export type PastEventsReport = Awaited<ReturnType<typeof loadPastEvents>>;
+
+// ---------- The chairs ----------
+
+export type Chairs = { title: string; names: string[] }[];
+const chairsShape = z.record(z.string(), z.array(z.string().trim().min(1).max(80)).min(1).max(6));
+
+/** Who chaired which project, by title. It names people, so the file is private and not in the repository. */
+export function readChairs(json: unknown, file: PastEvents): { chairs: Chairs } | { problem: string } {
+  const read = chairsShape.safeParse(json);
+  if (!read.success) return { problem: 'it has to look like {"Title of a project": ["Name", "Name"]}' };
+  const chairs = Object.entries(read.data).map(([title, names]) => ({ title, names }));
+  const unknown = chairs.map((c) => c.title).filter((t) => !file.projects.some((p) => titleKey(p.title) === titleKey(t)));
+  if (unknown.length) return { problem: `not a project in past-events.json: ${unknown.join(", ")}` };
+  return { chairs };
+}
+
+/**
+ * Writes the chairs' names on their events. Names only: no account is looked up and nobody gets a permission
+ * from it. Where exactly one person who wrote "Chairperson" on the form for that event has the name, their
+ * full name is used. An event that is closed, has a Chair, or got other names on the site stays as it is.
+ */
+export async function putChairs(ctx: Context, chairs: Chairs) {
+  const report = { events: chairs.length, names: 0, set: 0, same: 0, fullNames: 0, nobodyFits: [] as string[], severalFit: [] as string[], leftAlone: [] as string[], notHere: [] as string[] };
+  const found = chairs.map((c) => ({ ...c, event: findProject(ctx, titleKey(c.title)) }));
+  const ids = found.flatMap((f) => f.event?.id ?? []);
+  const onForm = ids.length
+    ? await ctx.db
+        .select({ eventId: pastVolunteerSeats.eventId, role: pastVolunteerSeats.role, name: pastVolunteers.fullName })
+        .from(pastVolunteerSeats)
+        .innerJoin(pastVolunteers, eq(pastVolunteers.id, pastVolunteerSeats.volunteerId))
+        .where(inArray(pastVolunteerSeats.eventId, ids))
+    : [];
+  for (const { title, names, event } of found) {
+    report.names += names.length;
+    if (!event) {
+      report.notHere.push(title);
+      continue;
+    }
+    const wrote = onForm.filter((r) => r.eventId === event.id && /\bchairperson\b/i.test(r.role)).map((r) => r.name);
+    const full = names.map((name) => {
+      const fits = wrote.filter((w) => fitsName(name, w));
+      if (fits.length === 1) {
+        report.fullNames++;
+        return fits[0];
+      }
+      (fits.length ? report.severalFit : report.nobodyFits).push(event.title);
+      return name;
+    });
+    const now = event.chairNames;
+    if (now.length && now.length === full.length && now.every((n, i) => n === full[i])) {
+      report.same++;
+      continue;
+    }
+    // A run with the form can turn a first name of an earlier run into the full one.
+    const ours = now.every((n, i) => n === names[i]) && (!now.length || now.length === names.length);
+    if (event.closedAt || event.leadUserId || !ours) {
+      report.leftAlone.push(event.title);
+      continue;
+    }
+    await ctx.db.update(events).set({ chairNames: full, updatedAt: new Date() }).where(eq(events.id, event.id));
+    event.chairNames = full;
+    report.set++;
+  }
+  return report;
+}

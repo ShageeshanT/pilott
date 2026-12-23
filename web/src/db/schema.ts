@@ -322,6 +322,8 @@ export const events = pgTable(
     budgetActual: numeric("budget_actual", { precision: 12, scale: 2 }),
     // The event Chair. Mirrors the "Chair" row of the event's committee in role_assignments.
     leadUserId: uuid("lead_user_id").references(() => users.id, { onDelete: "set null" }),
+    // Who chaired it, by name only: people without an account, or not linked to one. Gives nobody any permission.
+    chairNames: text("chair_names").array().notNull().default(sql`'{}'::text[]`),
     createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
     attendeeCount: integer("attendee_count"),
     guestCount: integer("guest_count"),

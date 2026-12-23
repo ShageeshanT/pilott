@@ -35,6 +35,7 @@ import { FeedbackCard, SeatNotice, VolunteersCard, type Participant } from "@/co
 import { WaitingCard } from "@/components/features/volunteer/waiting-card";
 import { getDb } from "@/db/client";
 import { getBranchContext } from "@/lib/branch-context";
+import { chairsByName } from "@/lib/chair-names";
 import { DONE_EVENT_STATUSES, EVENT_STATUS_COLORS, EVENT_STATUS_LABELS, EVENT_TYPE_COLORS, EVENT_TYPE_LABELS, OPEN_EVENT_STATUSES, type ChipColor } from "@/lib/constants";
 import { eventTiming, joinDeadline, noDate, placesOf, placeTotals, whyNotJoin } from "@/lib/event-places";
 import { getCurrentUser } from "@/lib/auth";
@@ -65,6 +66,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
   const data = await getEvent(branch.id, eventId);
   if (!data) notFound();
   const { event, lead, closedBy, chapters: organisers, committee, teams } = data;
+  const namedChairs = chairsByName(event.chairNames, lead);
   const scope = { ...event, chapterIds: organisers.map((c) => c.id) };
   const runsIt = canManageEvent(user, scope);
   const canApprove = canApproveEvent(user, scope);
@@ -235,9 +237,16 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
                   <Link href={`/u/${lead.handle ?? lead.id}`} className="inline-flex min-h-7 items-center gap-2 hover:text-primary-text touch:min-h-10">
                     <Avatar user={lead} size="xs" /> {fullName(lead)}
                   </Link>
+                ) : namedChairs.length ? null : done ? (
+                  "Not added yet"
                 ) : (
-                  done ? "Not added yet" : "Not appointed yet"
+                  "Not appointed yet"
                 )}
+                {namedChairs.map((name) => (
+                  <span key={name} className="block break-words">
+                    {name}
+                  </span>
+                ))}
               </Detail>
               {event.estimatedHours ? (
                 <Detail icon={<Clock />} label="Time needed">

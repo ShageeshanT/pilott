@@ -138,6 +138,11 @@ export function EventForm({
                 ))}
               </Select>
             </Field>
+            {e ? (
+              <Field name="chairNames" label="Chaired by, without an account" optional hint="Names only, with a comma between them. It gives nobody any access.">
+                <Input defaultValue={e.chairNames.join(", ")} maxLength={200} />
+              </Field>
+            ) : null}
             <Field name="budgetEstimate" label="Estimated budget (LKR)" optional>
               <Input defaultValue={e?.budgetEstimate ?? ""} inputMode="decimal" placeholder="45000" />
             </Field>

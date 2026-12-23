@@ -1,6 +1,7 @@
 import { getBranchBySlug } from "@/data/branches";
 import { reportScope, yearReport } from "@/data/reports";
 import { getCurrentUser } from "@/lib/auth";
+import { chairsByName } from "@/lib/chair-names";
 import { EVENT_STATUS_LABELS, EVENT_TYPE_LABELS } from "@/lib/constants";
 import { csvResponse } from "@/lib/csv-export";
 import { formatDate, fullName } from "@/lib/utils";
@@ -32,7 +33,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/export/[slug
       time(e.startsAt),
       time(e.endsAt),
       [e.isOnline ? "Online" : null, e.venue].filter(Boolean).join(", "),
-      e.lead ? fullName(e.lead) : null,
+      [...(e.lead ? [fullName(e.lead)] : []), ...chairsByName(e.chairNames, e.lead)].join(", ") || null,
       e.volunteers,
       e.verified,
       e.waiting,

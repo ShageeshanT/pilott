@@ -323,7 +323,9 @@ npx tsx --env-file=.env scripts/import-past-volunteers.ts volunteers.xlsx --writ
 `--roster members.csv` loads IEEE's member list in the same go (`--partial` if it is only a part of it). `--events` also
 loads the branch's other events since 2019, from `web/scripts/past-events.json`; the ones before this branch year go in
 closed. That file is also where the dates, places and chapters of the form's events come from: fill in a missing date
-there and run it again. Running it again only adds what is new, and never changes what someone filled in on the site.
+there and run it again. `--chairs chairs.json` (`{"Title": ["Name"]}`)
+writes who chaired an event on it, by name only, with no permissions; that file names people, so keep it out of the repository.
+Running it again only adds what is new, and never changes what someone filled in on the site.
 
 ---
 

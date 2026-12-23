@@ -5,9 +5,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { events, tasks, userAvatars, users } from "@/db/schema";
+import { tasks, userAvatars, users } from "@/db/schema";
 import { authMessage, checkAuthPassword, deleteLoginOf, setAuthPassword } from "@/lib/amplify-auth";
 import { destroySession, endOtherSessions, getCurrentUser, type CurrentUser } from "@/lib/auth";
+import { forgetChair } from "@/lib/event-committee";
 import { amplifyAuthEnabled } from "@/lib/auth-mode";
 import { sniffImage } from "@/lib/image-type";
 import { deleteClerkUser, endClerkSession } from "@/lib/clerk-user";
@@ -270,7 +271,7 @@ export async function deleteAccount(_prev: ActionState, fd: FormData): Promise<A
   // The login goes first: if it stayed, signing in again would open an empty account.
   const db = await getDb();
   if (!(await deleteLoginOf(db, me))) return fail("Your account could not be deleted just now. Try again in a minute.");
-  await db.update(events).set({ leadUserId: null }).where(eq(events.leadUserId, me.id));
+  await forgetChair(db, me.id);
   await db.update(tasks).set({ assigneeUserId: null }).where(eq(tasks.assigneeUserId, me.id));
   await db.delete(users).where(eq(users.id, me.id));
   await deleteClerkUser(me.clerkUserId);

@@ -19,6 +19,7 @@ export function eventValues(e: Event, chapterIds: string[]): FormValues {
     isOnline: e.isOnline ? "on" : "",
     budgetEstimate: e.budgetEstimate ?? "",
     leadUserId: e.leadUserId ?? "",
+    chairNames: e.chairNames.join(", "),
     joinBy: e.joinBy ?? "",
     estimatedHours: e.estimatedHours ? String(e.estimatedHours) : "",
     albumUrl: e.albumUrl ?? "",

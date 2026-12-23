@@ -115,6 +115,11 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/b
                     <span className="text-ink-muted">, Chair</span>
                   </span>
                 </>
+              ) : event.chairNames.length ? (
+                <span className="truncate">
+                  {event.chairNames.join(", ")}
+                  <span className="text-ink-muted">, {event.chairNames.length > 1 ? "Chairs" : "Chair"}</span>
+                </span>
               ) : (
                 <span className="text-ink-muted">No chair yet</span>
               )}

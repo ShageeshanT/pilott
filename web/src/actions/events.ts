@@ -9,6 +9,7 @@ import { events, eventStatusEnum, eventTypeEnum, eventVolunteers, teams, type Ev
 import { getCurrentUser } from "@/lib/auth";
 import { fail, fromZod, idOf, SIGNED_OUT, str, succeed, type ActionState } from "@/lib/action-state";
 import { readAmount } from "@/lib/amount";
+import { readChairNames } from "@/lib/chair-names";
 import { DONE_EVENT_STATUSES, EVENT_STATUS_LABELS } from "@/lib/constants";
 import { branchMayCreateEvents } from "@/lib/billing";
 import { canApproveEvent, canManageEvent, canPropose } from "@/lib/permissions";
@@ -56,6 +57,7 @@ const eventSchema = z.object({
   // Ten digits before the point is all the column holds.
   budgetEstimate: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/, "Enter an amount like 25000 or 25000.50").optional().or(z.literal("")),
   leadUserId: z.string().uuid().optional().or(z.literal("")),
+  chairNames: z.string().max(200, "Keep it under 200 characters").optional().or(z.literal("")),
   joinBy: z.string().optional().or(z.literal("")),
   estimatedHours: z.coerce.number({ error: "Enter a whole number" }).int("Whole hours").min(1, "At least 1 hour").max(500, "Up to 500 hours").optional(),
   albumUrl: z.string().url("Enter a full link, starting with https://").regex(/^https?:\/\//i, "Enter a full link, starting with https://").max(500, "That link is too long").optional().or(z.literal("")),
@@ -84,6 +86,7 @@ const FIELD_NAMES: Record<string, string> = {
   isOnline: "online switch",
   budgetEstimate: "budget",
   leadUserId: "Chair",
+  chairNames: "chairs without an account",
   joinBy: "last day to join",
   estimatedHours: "hours per volunteer",
   albumUrl: "photo album",
@@ -131,6 +134,7 @@ function readEvent(fd: FormData) {
     isOnline: fd.get("isOnline") === "on",
     budgetEstimate: readAmount(str(fd, "budgetEstimate")),
     leadUserId: idOf(fd, "leadUserId"),
+    chairNames: str(fd, "chairNames"),
     joinBy: str(fd, "joinBy"),
     estimatedHours: str(fd, "estimatedHours") || undefined,
     albumUrl: str(fd, "albumUrl"),
@@ -240,6 +244,8 @@ export async function updateEvent(_prev: ActionState, fd: FormData): Promise<Act
       estimatedHours: e.estimatedHours ?? null,
       albumUrl: e.albumUrl || null,
       leadUserId,
+      // A form that was opened before this field existed does not send it.
+      ...(fd.has("chairNames") ? { chairNames: readChairNames(e.chairNames ?? "") } : {}),
       updatedAt: new Date(),
     })
     .where(eq(events.id, eventId));

@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
 import { eq } from "drizzle-orm";
 import type { Db } from "../src/db/client";
-import { eventChapters, events, notifications, pastVolunteers, users } from "../src/db/schema";
+import { eventChapters, events, notifications, pastVolunteers, roleAssignments, users } from "../src/db/schema";
 import { CHAPTER_CATALOG } from "../src/db/seed/catalog";
-import { loadPastEvents, pastEventsContext, readPastEvents, type PastEvents } from "../src/lib/past-events";
+import { chairsByName, fitsName, readChairNames } from "../src/lib/chair-names";
+import { forgetChair } from "../src/lib/event-committee";
+import { loadPastEvents, pastEventsContext, putChairs, readChairs, readPastEvents, type Chairs, type PastEvents } from "../src/lib/past-events";
 import { claimPastVolunteering } from "../src/lib/past-volunteering";
 import { loadPastVolunteers } from "../src/lib/past-volunteers-load";
 import { parseSriLanka } from "../src/lib/time";
@@ -38,9 +40,9 @@ const change = (edit: (f: PastEvents) => void) => {
   return f;
 };
 
-test("the file: 19 projects, and every page of the vTools list once", () => {
+test("the file: 20 projects, and every page of the vTools list once", () => {
   const sessions = theFile.projects.flatMap((p) => p.sessions ?? []);
-  assert.equal(theFile.projects.length, 19);
+  assert.equal(theFile.projects.length, 20);
   assert.equal(new Set([...theFile.events.map((e) => e.id), ...sessions.map((s) => s.id)]).size, 164);
   const codes = new Set<string>(CHAPTER_CATALOG.map((c) => c.code));
   for (const e of [...theFile.projects, ...theFile.events]) {
@@ -178,4 +180,96 @@ test("an event that is still ahead goes on the record without asking for hours",
   const [bell] = await db.select().from(notifications).where(eq(notifications.userId, u.id));
   assert.equal(bell.title, "2 events are on your record");
   assert.match(bell.body!, /once it is over/);
+});
+
+// ---------- The chairs ----------
+
+const chairs = (list: Chairs) => db.transaction(async (tx) => putChairs(await pastEventsContext(tx, branchId), list));
+const form = (...answers: Parameters<typeof answer>[0][]) => db.transaction((tx) => loadPastVolunteers(tx, branchId, answers.map(answer), theFile));
+const namesOn = async (title: string) => (await one(title)).chairNames;
+
+test("the chairs' file: titles have to be projects", () => {
+  assert.deepEqual(readChairs({ "embedx 2.0": ["Nimal"] }, theFile), { chairs: [{ title: "embedx 2.0", names: ["Nimal"] }] });
+  assert.match((readChairs({ "EmbedX 9": ["Nimal"] }, theFile) as { problem: string }).problem, /not a project.*EmbedX 9/);
+  for (const bad of [[], { Solace: "Nimal" }, { Solace: [] }, { Solace: [""] }]) assert.ok("problem" in readChairs(bad, theFile));
+});
+
+test("names: whole words only, and the appointed Chair is not shown twice", () => {
+  assert.ok(fitsName("nimal", "Nimal Perera") && fitsName("Perera Nimal", "Nimal K. Perera"));
+  assert.ok(!fitsName("Nimal", "Nimalka Perera") && !fitsName("", "Nimal Perera") && !fitsName("Nimal Silva", "Nimal Perera"));
+  assert.deepEqual(readChairNames(" Nimal ,Kasun  Silva and Dilini, "), ["Nimal", "Kasun Silva", "Dilini"]);
+  assert.deepEqual(readChairNames("Sandun Anderson"), ["Sandun Anderson"]);
+  const lead = { firstName: "Nimal", lastName: "Perera" };
+  assert.deepEqual(chairsByName(["Nimal", "Kasun"], lead), ["Kasun"]);
+  assert.deepEqual(chairsByName(["Nimal", "Kasun"], null), ["Nimal", "Kasun"]);
+});
+
+test("a chair gets the full name from the form only where exactly one chairperson of that event fits", async () => {
+  await form(
+    { name: "Nimal Perera", event: "TransitionX", role: "Chairperson", email: "n1@example.lk" },
+    { name: "Kasun Silva", event: "TransitionX", role: "Member", email: "k1@example.lk" },
+    { name: "Dilini Fernando", event: "Lumora 2.0", role: "Chairperson", email: "d1@example.lk" },
+    { name: "Ruwan Dias", event: "Solace", role: "Chairperson", email: "r1@example.lk" },
+    { name: "Ruwan Alwis", event: "Solace", role: "Chairperson", email: "r2@example.lk" },
+  );
+  await load();
+  const r = await chairs([
+    { title: "TransitionX", names: ["Nimal", "Kasun"] },
+    { title: "Solace", names: ["Ruwan"] },
+    // The chairperson of another event.
+    { title: "EmbedX 2.0", names: ["Dilini"] },
+  ]);
+  assert.deepEqual(await namesOn("TransitionX"), ["Nimal Perera", "Kasun"]);
+  assert.deepEqual([await namesOn("Solace"), await namesOn("EmbedX 2.0")], [["Ruwan"], ["Dilini"]]);
+  assert.deepEqual([r.names, r.set, r.fullNames, r.nobodyFits, r.severalFit], [4, 3, 1, ["TransitionX", "EmbedX 2.0"], ["Solace"]]);
+});
+
+test("a chair's name gives nobody an account, a seat or a permission", async () => {
+  const u = await account(db, { email: "nimal@example.lk", name: "Nimal Perera" });
+  await load();
+  const seats = await db.select().from(roleAssignments);
+  await chairs([{ title: "Solace", names: ["Nimal"] }]);
+  assert.deepEqual(await db.select().from(roleAssignments), seats);
+  assert.equal((await one("Solace")).leadUserId, null);
+  assert.deepEqual(await recordOf(db, u.id), []);
+  assert.equal((await db.select().from(notifications)).length, 0);
+});
+
+test("chairs again: nothing changes, a first name can become the full one, and the site's own names stay", async () => {
+  await load();
+  const list: Chairs = [{ title: "Solace", names: ["Nimal"] }, { title: "TransitionX", names: ["Kasun"] }, { title: "Battle Arena", names: ["Dilini"] }, { title: "Lumora 2.0", names: ["Ruwan"] }];
+  const lead = await account(db, { email: "lead@example.lk", name: "Someone Else" });
+  await db.update(events).set({ leadUserId: lead.id }).where(eq(events.title, "Battle Arena"));
+  await db.update(events).set({ closedAt: new Date() }).where(eq(events.title, "Lumora 2.0"));
+  assert.deepEqual((await chairs(list)).leftAlone, ["Battle Arena", "Lumora 2.0"]);
+  const rows = await all();
+  const second = await chairs(list);
+  assert.deepEqual([second.set, second.same], [0, 2]);
+  assert.deepEqual(await all(), rows);
+
+  await db.update(events).set({ chairNames: ["Kasun de Silva"] }).where(eq(events.title, "TransitionX"));
+  await form({ name: "Nimal Perera", event: "Solace", role: "Chairperson", email: "n1@example.lk" }, { name: "Kasun Bandara", event: "TransitionX", role: "Chairperson", email: "k1@example.lk" });
+  await chairs(list);
+  assert.deepEqual([await namesOn("Solace"), await namesOn("TransitionX")], [["Nimal Perera"], ["Kasun de Silva"]]);
+  // Running it without the form's people does not take the full name away again.
+  await load();
+  assert.equal((await chairs(list)).same, 1);
+});
+
+test("an event that is not there yet is reported, not made", async () => {
+  const r = await chairs([{ title: "BioForgeX", names: ["Nimal"] }]);
+  assert.deepEqual([r.notHere, r.set, (await all()).length], [["BioForgeX"], 0, 0]);
+});
+
+test("deleting an account takes the full name off the events too, and nobody else's", async () => {
+  await form({ name: "Nimal Perera", event: "Solace", role: "Chairperson", email: "nimal@example.lk" });
+  await load();
+  await chairs([{ title: "Solace", names: ["Nimal"] }, { title: "TransitionX", names: ["Kasun Silva"] }]);
+  const u = await account(db, { email: "nimal@example.lk", name: "Nimal Perera" });
+  const namesake = await account(db, { email: "other@example.lk", name: "Kasun Silva" });
+  await claimPastVolunteering(db, u.id);
+  await forgetChair(db, namesake.id);
+  assert.deepEqual(await namesOn("TransitionX"), ["Kasun Silva"]);
+  await forgetChair(db, u.id);
+  assert.deepEqual(await namesOn("Solace"), []);
 });

@@ -23,7 +23,7 @@ export default async function PrivacyPage() {
             <strong>What you do in the branch:</strong> events, tasks, teams, positions, volunteering hours, letters and awards.
           </li>
           <li>
-            <strong>The branch&apos;s volunteer form:</strong> if you filled it in before you had an account, your answers wait here until you sign up: name, email, phone, faculty, registration and member number, and the events you worked on. They then move to your account. Until then only the people running those events see your name and what you did, and the SB ExCom also your email and registration number.
+            <strong>The branch&apos;s volunteer form:</strong> if you filled it in before you had an account, your answers wait here until you sign up: name, email, phone, faculty, registration and member number, and the events you worked on. They then move to your account. Until then only the people running those events see your name and what you did, and the SB ExCom also your email and registration number. If you chaired one of them, your name also stands on its page, for everyone in the branch.
           </li>
           <li>
             <strong>To keep accounts safe:</strong> when you signed in, and how often a wrong password was tried.

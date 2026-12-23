@@ -17,6 +17,7 @@ written so that someone who has seen nothing else can do it.
 5. With the branch's IEEE vTools list: "the dates are here update everything and make everything work fine", and yes to
    adding the events outside the 19 projects too
 6. "sync and redeploy when i turn on my lap"
+7. The chairs of the events, by name ("Ignore all phone numbers pls just use the names")
 
 The laptop that holds the data files and the AWS sign-in is off. So: **write and test the code in the
 cloud with made-up data. The real files are loaded, and the site deployed, from the laptop.**
@@ -24,8 +25,8 @@ cloud with made-up data. The real files are loaded, and the site deployed, from 
 ## Rules
 
 - Do not deploy, and do not write to the live database, from the cloud.
-- Two private files stay on the laptop: `web/.data/inbox/volunteers.xlsx` and `web/.data/inbox/roster.csv`.
-  Never commit them, anything in `web/.data/` or `web/data/`, or any `.env` file. No real names, emails,
+- Three private files stay out of the repository: `web/.data/inbox/volunteers.xlsx` and `web/.data/inbox/roster.csv`
+  (only on the laptop), and `web/.data/inbox/chairs.json` (see step 1). Never commit them, anything in `web/.data/` or `web/data/`, or any `.env` file. No real names, emails,
   phone numbers or member numbers in code, tests, comments, commits or this file.
 - Commits read as the owner's own work: use the author of the latest commit on this branch, with no
   Co-Authored-By or Claude lines. Push to `cloud-handoff` only. Pushing to `main` deploys the old Vercel site.
@@ -38,7 +39,7 @@ cloud with made-up data. The real files are loaded, and the site deployed, from 
 Run everything from `web/`, one step at a time, and stop when a result is not what is written here. The owner has
 asked for all of it. Deploy first, then load: the new tables come with the deploy.
 
-You need Node 24, the repository, the two private files in `web/.data/inbox/`, and an AWS CLI with the
+You need Node 24, the repository, the three private files in `web/.data/inbox/`, and an AWS CLI with the
 `amplifygen3` commands. The README has a section on this hosting.
 
 1. Get the branch and check it. First `git status`: if something on the laptop is not committed, keep it (a branch of
@@ -53,6 +54,14 @@ You need Node 24, the repository, the two private files in `web/.data/inbox/`, a
    npm run build
    ```
 
+   Then put the chairs' names in `web/.data/inbox/chairs.json`. They are in the owner's Pilott chat, and as a file of that
+   name in its files. The owner sent phone numbers with them and asked to ignore those: use none. It looks like this, with
+   titles as in `scripts/past-events.json`:
+
+   ```json
+   { "TransitionX": ["First name", "First name"], "Solace": ["First name"] }
+   ```
+
 2. Sign in to AWS (the owner does that in their browser), and back up the live database. Put today's date in the name.
    The dump needs Docker running, or `--pg-dump` with the path of a local `pg_dump`. After 7 days without a visit the
    database is paused: `aws amplifygen3 backend resume --app pilott` wakes it.
@@ -64,7 +73,8 @@ You need Node 24, the repository, the two private files in `web/.data/inbox/`, a
 
    Look at the file: it has to end properly and hold `ieee_members` rows. No backup, no deploy.
 
-3. Deploy. Migration `0014` (`migrations/20261222192602_past_volunteers.sql`) runs by itself. Never use
+3. Deploy. Migrations `0014` (`migrations/20261222192602_past_volunteers.sql`) and `0015`
+   (`migrations/20261223144931_chair_names.sql`, one new column) run by themselves. Never use
    `--allow-destroy`.
 
    ```bash
@@ -79,7 +89,7 @@ You need Node 24, the repository, the two private files in `web/.data/inbox/`, a
 5. **Dry run.** Saves nothing.
 
    ```bash
-   npx tsx --env-file=.data/live.env scripts/import-past-volunteers.ts .data/inbox/volunteers.xlsx --roster .data/inbox/roster.csv --events
+   npx tsx --env-file=.data/live.env scripts/import-past-volunteers.ts .data/inbox/volunteers.xlsx --roster .data/inbox/roster.csv --events --chairs .data/inbox/chairs.json
    ```
 
    The first line has to say `Database: Amplify, …`. If it says "the embedded one on this computer", stop.
@@ -93,10 +103,16 @@ You need Node 24, the repository, the two private files in `web/.data/inbox/`, a
    | Answers / Rows left out | 374 / none |
    | People | about 248. A few more is fine (see "Who is the same person") |
    | Places on events, plus answered again | together 374, about 335 + 39 |
-   | Events (the 19 projects) | 19, all "new", LegacIEEE and Leadspring 2.0 "still ahead", none "not in scripts/past-events.json" |
+   | Events (the 19 projects on the form) | 19, all "new", LegacIEEE and Leadspring 2.0 "still ahead", none "not in scripts/past-events.json" |
    | Events in the file, besides the projects | 128: "New" and "Already in Pilott" together |
-   | Projects nobody filled the form in for | 0 |
-   | Without a date | IEEE IAS SLIIT Editorial, Solace, Leadspring 2.0, IEEE RAS SLIIT Magazine Team, Battle Arena |
+   | Projects nobody filled the form in for | BioForgeX. If the form does have it: "none", and 20 events above |
+   | Without a date | IEEE IAS SLIIT Editorial, Solace, Leadspring 2.0, IEEE RAS SLIIT Magazine Team, Battle Arena, BioForgeX |
+   | Chairs: Events / names in the file | 19 / 22 |
+   | Events that got their chairs now | 19 |
+   | Full name found on the form | not known before: how many of the 22 wrote "Chairperson" for that event |
+   | Name as given, nobody on the form fits | the other events, BioForgeX among them. Not a problem: the first name is shown |
+   | Name as given, more than one fits | the first name is shown, the ExCom can write the full one |
+   | Left alone | none |
 
    - **"The branch has no PES chapter in Pilott"** (or another one): add that chapter on the site first and do the dry run
      again. An event that is there already does not get its chapters later. The file uses WIE, CS, PES, IAS, RAS, EMBS and ComSoc.
@@ -107,7 +123,7 @@ You need Node 24, the repository, the two private files in `web/.data/inbox/`, a
 6. **For real**, the same with `--write`. Then run step 5 once more: everything has to say 0 new.
 
    ```bash
-   npx tsx --env-file=.data/live.env scripts/import-past-volunteers.ts .data/inbox/volunteers.xlsx --roster .data/inbox/roster.csv --events --write
+   npx tsx --env-file=.data/live.env scripts/import-past-volunteers.ts .data/inbox/volunteers.xlsx --roster .data/inbox/roster.csv --events --chairs .data/inbox/chairs.json --write
    ```
 
 7. Delete `web/.data/live.env`. Look at the live site as a visitor. The owner signs in, not the assistant. Ask them to open
@@ -125,6 +141,8 @@ on the event's page ("Add the date").
 
 The member list can also be uploaded on the site instead (Admin console → Imports), now that it works. Then
 leave out `--roster` above, and keep the box "This is the branch's full member list" ticked: it should say 24. Do that before step 5, because the list proves member numbers.
+
+The chairs can also be loaded later, on their own: `--chairs .data/inbox/chairs.json` without the other files.
 
 ## What was built
 
@@ -171,13 +189,15 @@ left as it was.
 
 ### 3. The events: dates, places, and the other 128
 
-- `scripts/past-events.json` holds the 19 projects and 128 other events, back to 2019, with date, place, type, organising
+- `scripts/past-events.json` holds 20 projects (the 19 on the form, and BioForgeX) and 128 other events, back to 2019, with date, place, type, organising
   chapters and where it comes from. No contact or speaker names. The branch's vTools list has 164 pages: 36 of them are
   sessions of a project (all the TransitionX workshops, for example) and stand in its description, not as events of their own.
 - `src/lib/past-events.ts` loads it. An event always gets the same id, so a second run finds it even after someone renamed
   or moved it. One that somebody made by hand is found by its title and a date within 60 days. Only empty fields are ever filled in.
 - Events before the current branch year (July 2026) go in **closed**: they ask nobody for a report, and nobody can add
-  hours to them. The SB ExCom can reopen one. This year's, and all 19 projects, stay open.
+  hours to them. The SB ExCom can reopen one. This year's, and all projects, stay open.
+- **BioForgeX** was named by the owner on 23 December. Nothing about it on the branch's and chapters' sites, SLIIT's, IEEE vTools
+  or by searching. It goes in without a date or place, as "Planning", because that asks nobody for a report. EMBS is taken from its name.
 - LegacIEEE (24 January 2027) and Leadspring 2.0 (no date yet) go in as "Planning". They stand under "Now" on people's
   records and as "In progress" on the CV, are not on letters, and ask for no hours until someone marks them completed.
   Like every event in planning, they also show among the events to join, and count towards the limit of events at one time.
@@ -195,6 +215,20 @@ own site (LegacIEEE, IAS Odyssey), and vTools for the rest. The "check" lines in
   Meeting May 2021, CodeCon 2.0, Synergy Springs 2025, and the TransitionX kickoff. The calendar's day is used.
 - **The end in IEEE's calendar can't be right, so none is set:** SLIITXtreme 3.0 and 4.0, sysout 1.0, WebWrap 1.0, the
   Joybots launch, the second Industry360 webinar.
+
+### 4. The chairs
+
+- New column `events.chair_names`: names only, shown as the Chair on the event's page, in the list and in the report's CSV.
+  It looks up no account and gives nobody a permission or a badge. `src/lib/chair-names.ts`, and `putChairs` in `src/lib/past-events.ts`.
+- `--chairs chairs.json` fills it. The owner gave first names. The full name is used only where exactly one person who wrote
+  "Chairperson" on the form **for that event** has that name as a whole word. Otherwise it stays as given. The script prints
+  titles and counts, never the names.
+- That these people were the chairs is read from the question the owner answered.
+- An event that is closed, already has a Chair, or got other names on the site is left alone. A second run changes nothing.
+- To put a person's account there: Edit on the event, "Event chair". That is a real appointment, with its permissions. Their own
+  name is then not shown twice; a second chair stays by name. The field "Chaired by, without an account" beside it corrects the names.
+- Someone who deletes their account takes their full name off the events too, if they had a history from the form. The privacy
+  page says that a chair's name is shown to the branch.
 
 ### Who may claim what
 
@@ -229,8 +263,8 @@ An email or number that ends up under two people opens neither history. So "Peop
 
 - **Not tested: the two real files, and Amplify itself** (its database, its emailed links, the deploy). Google
   sign-in was tested with the app's own stand-in. Clerk was not tested; it uses the same code after sign-in.
-- **Not looked at by eye:** the screens changed on the evening of the 23rd (event page, event tiles, banner, Home). They
-  were tested in the running app by what they say. The changes are words and one link, no layout.
+- **Not looked at by eye:** the screens changed on the evening of the 23rd (event page and its edit form, event tiles, banner, Home). They
+  were tested in the running app by what they say. The changes are words, one link and one form field, no layout.
 - Hours for an event without a date count in the year they are written down.
 - If an event that this loaded is deleted on the site, the next run with `--events` puts it back. Take its line out of the file first
   (and lower the 164 in `tests/past-events.test.ts`).
@@ -248,15 +282,28 @@ An email or number that ends up under two people opens neither history. So "Peop
 
 They got all of these in one list on 23 December. Without an answer, it stays as it is now.
 
+- BioForgeX: is it over, when and where was it, and is it EMBS?
 - Dates of Solace and Battle Arena (not found on the branch's and chapters' sites, SLIIT's news or by searching), and later
   Leadspring 2.0. Whether the two magazine teams should have a date at all
 - Places of EmbedX 2.0, CellSpell 2.0 and IEEE Day/Tessera
-- Hours: volunteers write their own and the ExCom checks them. Chairs are not set. Profile photos stay out.
+- Hours: volunteers write their own and the ExCom checks them. Profile photos stay out.
 
-Answered: the 24 people missing from the new roster stay, as non-paid members (see "The roster upload"). The events outside
+Answered: the chairs, by name (nobody was named for the IAS Editorial). The 24 people missing from the new roster stay, as non-paid members (see "The roster upload"). The events outside
 the 19 go in. IEEE Day/Tessera is taken as one event.
 
 ## Raw test output
+
+### Later that evening: the chairs and BioForgeX
+
+```text
+tsc: exit 0   eslint: exit 0   build: exit 0
+$ TEST_POSTGRES=… npm test       61 tests, 61 pass, 0 fail, 0 skipped
+$ npm test  (in memory)          61 tests, 60 pass, 0 fail, 1 skipped
+running app, chairs:             19 of 19 pass (dry run saves nothing and prints no names, second run changes nothing,
+                                 no role or account changes, event page, list, CSV, the edit form, an appointed Chair)
+running app, events:             27 of 27 pass, again on this code
+signing up, claiming, linking:   41 of 41 pass, again on this code
+```
 
 ### The evening of 23 December: events, dates and the rest
 

@@ -12,6 +12,9 @@
  * every other event in that file, and works without the form too. An event that is in Pilott already only
  * gets what is still empty on it.
  *
+ * --chairs chairs.json writes who chaired which project on it: {"Title": ["Name", "Name"]}. That file names
+ * people, so it stays out of the repository. It gives nobody any permission.
+ *
  * Everything happens in one transaction: all of it or nothing. A dry run does the same work and then
  * takes it back, so its counts are the real ones. Safe to run again: it only adds what is new. It
  * prints counts, never people.
@@ -24,7 +27,7 @@ import { getDb, onAmplify, type Db } from "../src/db/client";
 import { ieeeMembers, memberImports, studentBranches, users } from "../src/db/schema";
 import { autoMap } from "../src/lib/csv";
 import { logLine } from "../src/lib/db-error";
-import { loadPastEvents, pastEventsContext, readPastEvents, type PastEventReport, type PastEvents } from "../src/lib/past-events";
+import { loadPastEvents, pastEventsContext, putChairs, readChairs, readPastEvents, type Chairs, type PastEventReport, type PastEvents } from "../src/lib/past-events";
 import { loadPastVolunteers } from "../src/lib/past-volunteers-load";
 import { importRoster } from "../src/lib/roster";
 import { readRosterFile, type RosterFile } from "../src/lib/roster-file";
@@ -121,7 +124,7 @@ async function loadEvents(db: Db, branchId: string, file: PastEvents) {
   line("New", fresh.length);
   line("Already in Pilott", r.listed.length - fresh.length);
   line("Got something that was missing", r.listed.filter((e) => e.filled.length).length);
-  line("Projects nobody filled the form in for, made now", r.projects.filter((e) => e.state === "new").length);
+  line("Projects nobody filled the form in for, made now", r.projects.filter((e) => e.state === "new").map((e) => e.title).join(", ") || "none");
   const undated = all.filter((e) => !e.date);
   if (undated.length) line("Without a date", undated.map((e) => e.title).join(", "));
   for (const e of r.listed.filter((e) => e.state === "already there, not finished")) console.log(`    ${e.title}: ${e.state}`);
@@ -132,6 +135,33 @@ async function loadEvents(db: Db, branchId: string, file: PastEvents) {
     console.log("\n  In Pilott on the same day as an event of the file. If two are the same event, one has to go:");
     for (const m of r.maybeTwice) console.log(`    ${m.day}  "${m.title}" in Pilott, "${m.listed.join('", "')}" in the file`);
   }
+}
+
+function readChairsFile(file: string, known: PastEvents) {
+  let json: unknown;
+  try {
+    json = JSON.parse(new TextDecoder().decode(readBytes(file)));
+  } catch (err) {
+    if (err instanceof Stop) throw err;
+    throw new Stop(`${path.basename(file)} is not a JSON file.`);
+  }
+  const read = readChairs(json, known);
+  if ("problem" in read) throw new Stop(`${path.basename(file)}: ${read.problem}`);
+  return read.chairs;
+}
+
+async function loadChairs(db: Db, branchId: string, file: string, chairs: Chairs) {
+  const r = await putChairs(await pastEventsContext(db, branchId), chairs);
+  const titles = (list: string[]) => [...new Set(list)].join(", ") || "none";
+  console.log(`\nChairs: ${path.basename(file)}`);
+  line("Events / names in the file", `${r.events} / ${r.names}`);
+  line("Events that got their chairs now", r.set);
+  line("Had the same names already", r.same);
+  line("Full name found on the form", `${r.fullNames} of ${r.names}`);
+  line("Name as given, nobody on the form fits", titles(r.nobodyFits));
+  line("Name as given, more than one fits", titles(r.severalFit));
+  line("Left alone (closed, or the site says otherwise)", titles(r.leftAlone));
+  if (r.notHere.length) line("Not in Pilott, so nothing to write it on", titles(r.notHere));
 }
 
 async function loadForm(db: Db, branchId: string, file: string, form: ReturnType<typeof readForm>, known: PastEvents) {
@@ -155,14 +185,15 @@ async function loadForm(db: Db, branchId: string, file: string, form: ReturnType
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { roster: { type: "string" }, branch: { type: "string", default: "sliit" }, events: { type: "boolean", default: false }, write: { type: "boolean", default: false }, partial: { type: "boolean", default: false } },
+    options: { roster: { type: "string" }, branch: { type: "string", default: "sliit" }, events: { type: "boolean", default: false }, chairs: { type: "string" }, write: { type: "boolean", default: false }, partial: { type: "boolean", default: false } },
   });
-  if (positionals.length > 1 || (!positionals.length && !values.roster && !values.events)) {
-    throw new Stop("Usage: npx tsx --env-file=.env scripts/import-past-volunteers.ts [volunteers.xlsx] [--roster <members.csv> [--partial]] [--events] [--branch sliit] [--write]");
+  if (positionals.length > 1 || (!positionals.length && !values.roster && !values.events && !values.chairs)) {
+    throw new Stop("Usage: npx tsx --env-file=.env scripts/import-past-volunteers.ts [volunteers.xlsx] [--roster <members.csv> [--partial]] [--events] [--chairs <chairs.json>] [--branch sliit] [--write]");
   }
   // Every file is read before the database is touched.
   const form = positionals[0] ? readForm(positionals[0]) : null;
   const known = readEvents();
+  const chairs = values.chairs ? readChairsFile(values.chairs, known) : null;
   const roster = values.roster ? readRosterFile(readBytes(values.roster)) : null;
   if (roster && "problem" in roster) throw new Stop(`${path.basename(values.roster!)}: ${roster.problem}`);
 
@@ -177,6 +208,8 @@ async function main() {
       if (roster) await loadRoster(tx, branch.id, values.roster!, roster, !values.partial);
       if (form) await loadForm(tx, branch.id, positionals[0], form, known);
       if (values.events) await loadEvents(tx, branch.id, known);
+      // Last, when the events and the people of the form are there.
+      if (chairs) await loadChairs(tx, branch.id, values.chairs!, chairs);
       if (!values.write) throw new DryRun();
     });
     console.log("\nSaved.");

@@ -1,6 +1,7 @@
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { events, roleAssignments } from "@/db/schema";
+import { events, pastVolunteers, roleAssignments, users } from "@/db/schema";
+import { fullName } from "@/lib/utils";
 
 /**
  * Makes `userId` the event's Chair. There is one Chair seat: whoever held it becomes Vice Chair,
@@ -36,5 +37,19 @@ export async function clearEventSeats(db: Db, eventId: string, teamIds: string[]
   await db.delete(roleAssignments).where(and(eq(roleAssignments.scopeType, "event"), eq(roleAssignments.scopeId, eventId)));
   for (const teamId of teamIds) {
     await db.delete(roleAssignments).where(and(eq(roleAssignments.scopeType, "team"), eq(roleAssignments.scopeId, teamId)));
+  }
+}
+
+/** Before an account is deleted: no event keeps it as its Chair, nor their full name as someone who chaired it. */
+export async function forgetChair(db: Db, userId: string) {
+  await db.update(events).set({ leadUserId: null }).where(eq(events.leadUserId, userId));
+  const accounts = await db.select({ firstName: users.firstName, lastName: users.lastName }).from(users).where(eq(users.id, userId));
+  const form = await db.select({ name: pastVolunteers.fullName, branchId: pastVolunteers.branchId }).from(pastVolunteers).where(eq(pastVolunteers.userId, userId));
+  // Only where they have a history from the form: a namesake's event is somebody else's.
+  for (const { name, branchId } of form.flatMap((f) => [f, ...accounts.map((a) => ({ name: fullName(a), branchId: f.branchId }))])) {
+    await db
+      .update(events)
+      .set({ chairNames: sql`array_remove(${events.chairNames}, ${name}::text)` })
+      .where(and(eq(events.branchId, branchId), sql`${name}::text = any(${events.chairNames})`));
   }
 }

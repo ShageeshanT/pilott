@@ -72,6 +72,7 @@ const eventColumns = {
   reportSubmittedAt: events.reportSubmittedAt,
   closedAt: events.closedAt,
   createdAt: events.createdAt,
+  chairNames: events.chairNames,
 };
 
 /** Everyone with a seat on these events: the committee, a team, or signed up as a volunteer. */
