@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { eventVolunteers, ieeeMembers, notifications, pastVolunteers, pastVolunteerSeats, roleAssignments, users, type PastVolunteer } from "@/db/schema";
+import { events, eventVolunteers, ieeeMembers, notifications, pastVolunteers, pastVolunteerSeats, roleAssignments, users, type PastVolunteer } from "@/db/schema";
+import { DONE_EVENT_STATUSES } from "./constants";
 import { logLine } from "./db-error";
 import { fullName, pluralize } from "./utils";
 import { cleanFormNumber, namesTouch, studentIdOfEmail } from "./volunteer-form";
@@ -20,14 +21,15 @@ async function addToRecord(db: Db, person: { id: string; inBranch: boolean }, br
     .insert(eventVolunteers)
     .values(seats.map((s) => ({ branchId, eventId: s.eventId, userId: person.id, role: s.role, status: "registered" as const })))
     .onConflictDoNothing({ target: [eventVolunteers.eventId, eventVolunteers.userId] })
-    .returning({ id: eventVolunteers.id });
+    .returning({ eventId: eventVolunteers.eventId });
   if (added.length && person.inBranch) {
+    const over = await db.select({ id: events.id }).from(events).where(and(inArray(events.id, added.map((a) => a.eventId)), inArray(events.status, DONE_EVENT_STATUSES)));
     await db.insert(notifications).values({
       userId: person.id,
       branchId,
       kind: "volunteer",
-      title: `${pluralize(added.length, "past event")} ${added.length === 1 ? "is" : "are"} on your record`,
-      body: "From the branch's volunteer form. Add your hours, so the ExCom can verify them.",
+      title: `${pluralize(added.length, over.length === added.length ? "past event" : "event")} ${added.length === 1 ? "is" : "are"} on your record`,
+      body: `From the branch's volunteer form. ${over.length ? "Add your hours, so the ExCom can verify them." : "You can add your hours once it is over."}`,
       path: "/volunteer",
     });
   }

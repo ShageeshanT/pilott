@@ -107,8 +107,12 @@ export default async function BranchHome({ params }: PageProps<"/b/[slug]">) {
   if (openLetters) {
     todo.push({ key: "letters", icon: FileText, text: `${pluralize(openLetters, "letter")} to prepare`, hint: "Volunteers are waiting for them", href: `${base}/service-letters` });
   }
-  for (const row of cards.completed) {
-    if (!canManageEvent(user, { ...row.event, chapterIds: row.chapterIds })) continue;
+  const toReport = cards.completed.filter((row) => canManageEvent(user, { ...row.event, chapterIds: row.chapterIds }));
+  if (toReport.length > 3) {
+    // One line for all of them, so a long list does not push everything else out of sight.
+    todo.push({ key: "reports", icon: ClipboardList, text: `${toReport.length} past events need a report`, hint: "How many came, and what it cost", href: `${base}/events?status=past` });
+  }
+  for (const row of toReport.length > 3 ? [] : toReport) {
     todo.push({ key: `r${row.event.id}`, icon: ClipboardList, text: `Report on ${row.event.title}`, hint: "How many came, and what it cost", href: `${base}/events/${row.event.id}`, action: <ReportEventDialog event={row.event} size="sm" /> });
   }
 

@@ -44,6 +44,12 @@ export function formatDateTime(d: Date | string | null | undefined) {
   return formatDate(d, "d MMM yyyy, h:mm a");
 }
 
+/** When an event is. One stored at midnight has a day but no known time, so none is shown. */
+export function formatWhen(d: Date | null | undefined, day = "d MMM yyyy") {
+  if (!d) return "—";
+  return formatDate(d, formatDate(d, "HH:mm") === "00:00" ? day : `${day}, h:mm a`);
+}
+
 export function formatRelative(d: Date | string | null | undefined) {
   if (!d) return "—";
   const date = typeof d === "string" ? new Date(d) : d;

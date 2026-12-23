@@ -5,7 +5,7 @@ import { Organisers } from "@/components/ui/chapter-logo";
 import { DateTile } from "@/components/ui/date-tile";
 import { DONE_EVENT_STATUSES, EVENT_TYPE_LABELS } from "@/lib/constants";
 import { noDate } from "@/lib/event-places";
-import { cn, formatDate } from "@/lib/utils";
+import { cn, formatWhen } from "@/lib/utils";
 
 /** One event in a list (Events, Open events): who runs it, when and where, and where the viewer stands. */
 export function ProjectTile({
@@ -43,7 +43,7 @@ export function ProjectTile({
             <h3 className="line-clamp-2 break-words text-[15.5px] leading-snug transition-colors group-hover:text-primary-text">{event.title}</h3>
             <p className="mt-1 text-[12.5px] text-ink-muted">
               {EVENT_TYPE_LABELS[event.type]}
-              {` · ${event.startsAt ? formatDate(event.startsAt, "EEE d MMM yyyy, h:mm a") : noDate(event.status)}`}
+              {` · ${event.startsAt ? formatWhen(event.startsAt, "EEE d MMM yyyy") : noDate(event.status)}`}
             </p>
             {event.isOnline || event.venue ? (
               <p className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-ink-muted">

@@ -1,35 +1,11 @@
 import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { chapterCatalog, chapters, eventChapters, events, pastVolunteers, pastVolunteerSeats, roleAssignments, users } from "@/db/schema";
-import { DONE_EVENT_STATUSES } from "./constants";
+import { pastVolunteers, pastVolunteerSeats, roleAssignments, users } from "@/db/schema";
+import { pastEventsContext, putProject, type PastEventReport, type PastEvents } from "./past-events";
 import { addForClaimed, claimWithin } from "./past-volunteering";
 import { dropShared, groupPeople, hasKeys, mergeKeys, samePerson, titleKey, type FormAnswer, type FormPerson } from "./volunteer-form";
 
 /** Loads the answers of the volunteer form. Used by scripts/import-past-volunteers.ts only. */
-
-/** Which chapter ran each event, by its code in the chapter catalog. Null: the Student Branch itself. */
-const RUN_BY: Record<string, string | null> = {
-  "IEEE Day/Tessera": null,
-  TransitionX: null,
-  LegacIEEE: null,
-  "IEEE IAS SLIIT Editorial": "IAS",
-  "Path to Internship 2026": "IAS",
-  Industry360: "IAS",
-  "IAS Odyssey": "IAS",
-  Techpulse: "IAS",
-  IndustryCast: "IAS",
-  Solace: "IAS",
-  "Leadspring 2.0": "IAS",
-  "IEEE RAS SLIIT Magazine Team": "RAS",
-  "EmbedX 2.0": "RAS",
-  "Battle Arena": "RAS",
-  "Electroverse 2.0": "RAS",
-  "Lumora 2.0": "PES",
-  "Cybershield 5.0": "CS",
-  "SLIITXtreme 5.0": "CS",
-  "CellSpell 2.0": "EMBS",
-};
-const RUN_BY_TITLE = new Map(Object.entries(RUN_BY).map(([title, code]) => [titleKey(title), code]));
 
 export type LoadReport = {
   answers: number;
@@ -41,46 +17,24 @@ export type LoadReport = {
   /** People left with nothing to recognise them by: only the ExCom can link them. */
   withoutKeys: number;
   seats: { added: number; known: number };
-  events: { title: string; people: number; state: "new" | "already there" | "already there, not finished"; chapter: string | null; note: string | null }[];
+  events: (PastEventReport & { people: number })[];
   /** Accounts that got events now. */
   accounts: number;
   accountEvents: number;
 };
 
-async function loadEvents(db: Db, branchId: string, people: FormPerson[], answers: FormAnswer[]) {
-  const here = await db.select({ id: events.id, title: events.title, status: events.status }).from(events).where(eq(events.branchId, branchId)).orderBy(events.createdAt);
-  const byTitle = new Map<string, (typeof here)[number]>();
-  for (const e of here) if (!byTitle.has(titleKey(e.title))) byTitle.set(titleKey(e.title), e);
-  const chapterRows = await db
-    .select({ id: chapters.id, code: chapterCatalog.code })
-    .from(chapters)
-    .innerJoin(chapterCatalog, eq(chapterCatalog.id, chapters.catalogId))
-    .where(eq(chapters.branchId, branchId));
-
+/** The events on the form: made or found, with what scripts/past-events.json knows about them. */
+async function loadEvents(db: Db, branchId: string, people: FormPerson[], answers: FormAnswer[], file: PastEvents) {
+  const ctx = await pastEventsContext(db, branchId);
   const ids = new Map<string, string>();
   const report: LoadReport["events"] = [];
   const titles = new Map(answers.toReversed().map((a) => [titleKey(a.event), a.event]));
   for (const [key, title] of titles) {
-    const onIt = people.filter((p) => p.seats.some((s) => titleKey(s.event) === key)).length;
-    const code = RUN_BY_TITLE.get(key);
-    const chapter = code ? (chapterRows.find((c) => c.code === code) ?? null) : null;
-    const known = byTitle.get(key);
-    if (known) {
-      // Someone may have corrected it since, so an event that is there already stays as it is.
-      ids.set(key, known.id);
-      report.push({ title, people: onIt, state: DONE_EVENT_STATUSES.includes(known.status) ? "already there" : "already there, not finished", chapter: null, note: null });
-      continue;
-    }
     // Lists and reports go by this while the event has no date of its own.
     const first = answers.filter((a) => titleKey(a.event) === key && a.at).map((a) => a.at!.getTime());
-    const [made] = await db
-      .insert(events)
-      .values({ branchId, title, type: "other", status: "completed", chapterId: chapter?.id ?? null, ...(first.length ? { createdAt: new Date(Math.min(...first)) } : {}) })
-      .returning({ id: events.id });
-    if (chapter) await db.insert(eventChapters).values({ eventId: made.id, chapterId: chapter.id });
-    ids.set(key, made.id);
-    const note = code === undefined ? "not in the chapter table, so it counts as a Student Branch event" : code && !chapter ? `the branch has no ${code} chapter in Pilott, so none is set` : null;
-    report.push({ title, people: onIt, state: "new", chapter: chapter?.code ?? null, note });
+    const event = await putProject(ctx, title, file, first.length ? new Date(Math.min(...first)) : undefined);
+    ids.set(key, event.id);
+    report.push({ ...event.report, people: people.filter((p) => p.seats.some((s) => titleKey(s.event) === key)).length });
   }
   return { ids, report };
 }
@@ -89,9 +43,9 @@ async function loadEvents(db: Db, branchId: string, people: FormPerson[], answer
  * Loads everything, and then hands their events to the people who already have an account. Run it inside
  * a transaction. Running it again only adds what is new.
  */
-export async function loadPastVolunteers(db: Db, branchId: string, answers: FormAnswer[]): Promise<LoadReport> {
+export async function loadPastVolunteers(db: Db, branchId: string, answers: FormAnswer[], file: PastEvents): Promise<LoadReport> {
   const people = groupPeople(answers);
-  const { ids, report } = await loadEvents(db, branchId, people, answers);
+  const { ids, report } = await loadEvents(db, branchId, people, answers, file);
 
   const stored = await db.select().from(pastVolunteers).where(eq(pastVolunteers.branchId, branchId));
   const used = new Set<string>();

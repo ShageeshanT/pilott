@@ -5,7 +5,7 @@ import { Art, EVENT_ART } from "@/components/ui/art";
 import { ButtonLink } from "@/components/ui/button";
 import { Organisers } from "@/components/ui/chapter-logo";
 import { LinkedText } from "@/components/ui/linked-text";
-import { cn, formatDate } from "@/lib/utils";
+import { cn, formatWhen } from "@/lib/utils";
 import { BannerDialog } from "./banner-dialog";
 import { BannerRail } from "./banner-rail";
 import { Poster } from "./poster";
@@ -51,7 +51,7 @@ function Banner({ banner: b, choices, branchId, base, admin }: { banner: HomeBan
         {ev ? (
           <ul className="mt-2.5 flex flex-wrap gap-x-3.5 gap-y-1 text-[12.5px] text-ink-secondary [&_svg]:size-3.5 [&_svg]:shrink-0">
             <li className="inline-flex items-center gap-1.5">
-              <CalendarDays /> {ev.startsAt ? formatDate(ev.startsAt, "EEE d MMM, h:mm a") : "Date to be decided"}
+              <CalendarDays /> {ev.startsAt ? formatWhen(ev.startsAt, "EEE d MMM") : "Date to be decided"}
             </li>
             {ev.isOnline || ev.venue ? (
               <li className="inline-flex min-w-0 max-w-full items-center gap-1.5">

@@ -3,10 +3,14 @@
  * unless you add --write. From web/:
  *
  *   npx tsx --env-file=.env scripts/import-past-volunteers.ts volunteers.xlsx
- *   npx tsx --env-file=.env scripts/import-past-volunteers.ts volunteers.xlsx --roster roster.csv --write
+ *   npx tsx --env-file=.env scripts/import-past-volunteers.ts volunteers.xlsx --roster roster.csv --events --write
  *
  * The member list counts as the whole branch: whoever is not on it stays, and shows as unpaid. Add
  * --partial for a file with only some of the members, and everyone else is left as they are.
+ *
+ * The dates, places and chapters of the events come from scripts/past-events.json. --events also loads
+ * every other event in that file, and works without the form too. An event that is in Pilott already only
+ * gets what is still empty on it.
  *
  * Everything happens in one transaction: all of it or nothing. A dry run does the same work and then
  * takes it back, so its counts are the real ones. Safe to run again: it only adds what is new. It
@@ -20,6 +24,7 @@ import { getDb, onAmplify, type Db } from "../src/db/client";
 import { ieeeMembers, memberImports, studentBranches, users } from "../src/db/schema";
 import { autoMap } from "../src/lib/csv";
 import { logLine } from "../src/lib/db-error";
+import { loadPastEvents, pastEventsContext, readPastEvents, type PastEventReport, type PastEvents } from "../src/lib/past-events";
 import { loadPastVolunteers } from "../src/lib/past-volunteers-load";
 import { importRoster } from "../src/lib/roster";
 import { readRosterFile, type RosterFile } from "../src/lib/roster-file";
@@ -89,8 +94,44 @@ async function loadRoster(db: Db, branchId: string, file: string, roster: Roster
   if (roster.errors.length) line("Lines that did not read cleanly", roster.errors.length);
 }
 
-async function loadForm(db: Db, branchId: string, file: string, form: ReturnType<typeof readForm>) {
-  const r = await loadPastVolunteers(db, branchId, form.answers);
+function readEvents(): PastEvents {
+  const read = readPastEvents(JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "past-events.json"), "utf8")));
+  if ("problem" in read) throw new Stop(`past-events.json: ${read.problem}`);
+  return read.file;
+}
+
+const about = (e: PastEventReport) =>
+  [
+    e.state === "new" ? e.chapters.join(" + ") || "Student Branch" : null,
+    e.date ? e.date.slice(0, 10) : "no date",
+    e.state,
+    e.upcoming && e.state !== "already there, not finished" ? "still ahead" : null,
+    e.filled.length ? `added its ${e.filled.join(", ")}` : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+async function loadEvents(db: Db, branchId: string, file: PastEvents) {
+  const r = await loadPastEvents(await pastEventsContext(db, branchId), file);
+  const all = [...r.projects, ...r.listed];
+  const fresh = r.listed.filter((e) => e.state === "new");
+  console.log("\nOther events: past-events.json");
+  line("Events in the file, besides the projects", r.listed.length);
+  line("New", fresh.length);
+  line("Already in Pilott", r.listed.length - fresh.length);
+  line("Got something that was missing", r.listed.filter((e) => e.filled.length).length);
+  line("Projects nobody filled the form in for, made now", r.projects.filter((e) => e.state === "new").length);
+  const undated = all.filter((e) => !e.date);
+  if (undated.length) line("Without a date", undated.map((e) => e.title).join(", "));
+  for (const e of r.listed.filter((e) => e.note || e.state === "already there, not finished")) console.log(`    ${e.title}: ${e.note ?? e.state}`);
+  if (r.maybeTwice.length) {
+    console.log("\n  In Pilott on the same day as an event of the file. If two are the same event, one has to go:");
+    for (const m of r.maybeTwice) console.log(`    ${m.day}  "${m.title}" in Pilott, "${m.listed.join('", "')}" in the file`);
+  }
+}
+
+async function loadForm(db: Db, branchId: string, file: string, form: ReturnType<typeof readForm>, known: PastEvents) {
+  const r = await loadPastVolunteers(db, branchId, form.answers, known);
   console.log(`\nVolunteer form: ${path.basename(file)}`);
   line("Answers", r.answers);
   if (form.skipped) line("Rows without a name or an event, left out", form.skipped);
@@ -102,7 +143,7 @@ async function loadForm(db: Db, branchId: string, file: string, form: ReturnType
   line("Accounts that got their events now", `${r.accounts} (${r.accountEvents} events)`);
   console.log(`\nEvents: ${r.events.length}`);
   for (const e of r.events) {
-    line(e.title, `${String(e.people).padStart(3)} people, ${e.chapter ?? (e.state === "new" ? "Student Branch" : "chapters unchanged")}, ${e.state}`);
+    line(e.title, `${String(e.people).padStart(3)} people, ${about(e)}`);
     if (e.note) console.log(`    ${e.note}`);
   }
 }
@@ -110,13 +151,14 @@ async function loadForm(db: Db, branchId: string, file: string, form: ReturnType
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { roster: { type: "string" }, branch: { type: "string", default: "sliit" }, write: { type: "boolean", default: false }, partial: { type: "boolean", default: false } },
+    options: { roster: { type: "string" }, branch: { type: "string", default: "sliit" }, events: { type: "boolean", default: false }, write: { type: "boolean", default: false }, partial: { type: "boolean", default: false } },
   });
-  if (positionals.length > 1 || (!positionals.length && !values.roster)) {
-    throw new Stop("Usage: npx tsx --env-file=.env scripts/import-past-volunteers.ts <volunteers.xlsx> [--roster <members.csv> [--partial]] [--branch sliit] [--write]");
+  if (positionals.length > 1 || (!positionals.length && !values.roster && !values.events)) {
+    throw new Stop("Usage: npx tsx --env-file=.env scripts/import-past-volunteers.ts [volunteers.xlsx] [--roster <members.csv> [--partial]] [--events] [--branch sliit] [--write]");
   }
-  // Both files are read before the database is touched.
+  // Every file is read before the database is touched.
   const form = positionals[0] ? readForm(positionals[0]) : null;
+  const known = readEvents();
   const roster = values.roster ? readRosterFile(readBytes(values.roster)) : null;
   if (roster && "problem" in roster) throw new Stop(`${path.basename(values.roster!)}: ${roster.problem}`);
 
@@ -129,7 +171,8 @@ async function main() {
     await db.transaction(async (tx) => {
       // The member list first: it proves member numbers, and the form is matched by those too.
       if (roster) await loadRoster(tx, branch.id, values.roster!, roster, !values.partial);
-      if (form) await loadForm(tx, branch.id, positionals[0], form);
+      if (form) await loadForm(tx, branch.id, positionals[0], form, known);
+      if (values.events) await loadEvents(tx, branch.id, known);
       if (!values.write) throw new DryRun();
     });
     console.log("\nSaved.");

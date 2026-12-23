@@ -40,7 +40,7 @@ import { eventTiming, joinDeadline, noDate, placesOf, placeTotals, whyNotJoin } 
 import { getCurrentUser } from "@/lib/auth";
 import { waitingOnEvent } from "@/lib/past-volunteering";
 import { branchIdsOf, canApproveEvent, canEditTask, canManageBranch, canManageEvent, isEventExcom, isMoneyTeam, isTeamMember } from "@/lib/permissions";
-import { chapterShort, cn, formatDateTime, formatDay, fullName, pluralize } from "@/lib/utils";
+import { chapterShort, cn, formatDateTime, formatDay, formatWhen, fullName, pluralize } from "@/lib/utils";
 
 export async function generateMetadata({ params }: PageProps<"/b/[slug]/events/[eventId]">) {
   const { slug, eventId } = await params;
@@ -212,8 +212,13 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
           <CardContent className="pt-0">
             <dl className="grid gap-4 sm:grid-cols-2">
               <Detail icon={<CalendarDays />} label="When">
-                {event.startsAt ? formatDateTime(event.startsAt) : noDate(event.status)}
-                {event.endsAt ? <span className="block text-xs font-normal text-ink-muted">until {formatDateTime(event.endsAt)}</span> : null}
+                {event.startsAt ? formatWhen(event.startsAt) : noDate(event.status)}
+                {event.endsAt ? <span className="block text-xs font-normal text-ink-muted">until {formatWhen(event.endsAt)}</span> : null}
+                {!event.startsAt && canManage ? (
+                  <Link href={`${base}/events/${event.id}?edit=1#f-startsAt`} className="flex min-h-7 items-center text-xs text-primary-text underline-offset-4 hover:underline touch:min-h-10">
+                    Add the date
+                  </Link>
+                ) : null}
               </Detail>
               <Detail icon={event.isOnline ? <Video /> : <MapPin />} label="Where">
                 {event.isOnline ? "Online" : event.venue ? <LinkedText text={event.venue} /> : done ? "Place not added yet" : "To be decided"}

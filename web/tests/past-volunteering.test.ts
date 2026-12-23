@@ -12,9 +12,10 @@ import { claimPastVolunteering, linkPastVolunteer, waitingOnEvent } from "../src
 import { loadPastVolunteers } from "../src/lib/past-volunteers-load";
 import { canApproveEvent, canEditTask, canManageBranch, canManageEvent } from "../src/lib/permissions";
 import { linkAccounts, linkByConfirmedEmail, linkByMemberNumber } from "../src/lib/roster";
+import { formatWhen } from "../src/lib/utils";
 import type { FormAnswer } from "../src/lib/volunteer-form";
 import { freshDb } from "./db";
-import { account, answer, branchOf, onRoster, recordOf } from "./people";
+import { account, answer, branchOf, onRoster, recordOf, theFile } from "./people";
 
 let db: Db;
 let real: boolean;
@@ -33,7 +34,7 @@ beforeEach(async () => {
   await db.delete(ieeeMembers);
 });
 
-const load = (answers: FormAnswer[]) => db.transaction((tx) => loadPastVolunteers(tx, branchId, answers));
+const load = (answers: FormAnswer[]) => db.transaction((tx) => loadPastVolunteers(tx, branchId, answers, theFile));
 const waiting = async () => (await db.select({ name: pastVolunteers.fullName }).from(pastVolunteers).where(isNull(pastVolunteers.userId))).map((r) => r.name).sort();
 
 test("by the address they signed up with, whatever name they use", async () => {
@@ -220,7 +221,7 @@ test("the script hands events to people who already have an account", async () =
 test("a dry run leaves nothing behind", async () => {
   await assert.rejects(
     db.transaction(async (tx) => {
-      const r = await loadPastVolunteers(tx, branchId, [answer({ name: "Nimal Perera", email: "nimal@example.lk" })]);
+      const r = await loadPastVolunteers(tx, branchId, [answer({ name: "Nimal Perera", email: "nimal@example.lk" })], theFile);
       assert.equal(r.people.added, 1);
       throw new Error("take it back");
     }),
@@ -230,21 +231,26 @@ test("a dry run leaves nothing behind", async () => {
   assert.equal((await db.select().from(events)).length, 0);
 });
 
-test("events: the right chapter, finished, no date, and one that is there already stays as it was", async () => {
-  const [mine] = await db.insert(events).values({ branchId, title: "solace", type: "social", status: "planning" }).returning();
-  const r = await load(["Solace", "EmbedX 2.0", "TransitionX", "CellSpell 2.0", "Something Else"].map((event, i) => answer({ name: `Person Number${"abcde"[i]}`, email: `p${i}@example.lk`, event, at: `2025-0${i + 1}-02T04:00:00Z` })));
+test("events: made with what the file knows, and one that is there already only gets what was empty", async () => {
+  const [mine] = await db.insert(events).values({ branchId, title: "transitionx", type: "social", status: "planning", venue: "Somewhere else" }).returning();
+  const r = await load(["TransitionX", "EmbedX 2.0", "IEEE Day/Tessera", "CellSpell 2.0", "Solace", "Something Else"].map((event, i) => answer({ name: `Person Number${"abcdef"[i]}`, email: `p${i}@example.lk`, event, at: `2025-0${i + 1}-02T04:00:00Z` })));
   const all = await db.select().from(events);
-  assert.equal(all.length, 5);
+  assert.equal(all.length, 6);
   const by = (t: string) => all.find((e) => e.title === t)!;
-  assert.deepEqual([by("solace").id, by("solace").status, by("solace").type], [mine.id, "planning", "social"]);
-  assert.equal(r.events.find((e) => e.title === "Solace")?.state, "already there, not finished");
+  const kept = by("transitionx");
+  assert.deepEqual([kept.id, kept.status, kept.type, kept.venue], [mine.id, "planning", "social", "Somewhere else"]);
+  assert.equal(kept.startsAt?.toISOString(), "2026-08-21T04:30:00.000Z");
+  assert.deepEqual(r.events.find((e) => e.title === "transitionx")?.filled, ["date", "description"]);
+  assert.equal(r.events.find((e) => e.title === "transitionx")?.state, "already there, not finished");
   const ras = by("EmbedX 2.0");
-  assert.deepEqual([ras.status, ras.type, ras.startsAt, ras.closedAt], ["completed", "other", null, null]);
+  assert.deepEqual([ras.status, ras.type, ras.closedAt], ["completed", "workshop", null]);
+  assert.equal(formatWhen(ras.startsAt), "15 Nov 2026");
   assert.equal(ras.createdAt.toISOString(), "2025-02-02T04:00:00.000Z");
-  assert.deepEqual((await db.select().from(eventChapters).where(eq(eventChapters.eventId, ras.id))).map((c) => c.chapterId), [ras.chapterId]);
-  assert.equal(by("TransitionX").chapterId, null);
+  assert.ok((await db.select().from(eventChapters).where(eq(eventChapters.eventId, ras.id))).some((c) => c.chapterId === ras.chapterId));
+  assert.equal(by("IEEE Day/Tessera").chapterId, null);
+  assert.equal(by("Solace").startsAt, null);
   assert.match(r.events.find((e) => e.title === "CellSpell 2.0")?.note ?? "", /no EMBS chapter/);
-  assert.match(r.events.find((e) => e.title === "Something Else")?.note ?? "", /not in the chapter table/);
+  assert.match(r.events.find((e) => e.title === "Something Else")?.note ?? "", /not in scripts\/past-events.json/);
 });
 
 test("a lead or a chairperson from the form can't run the event", async () => {

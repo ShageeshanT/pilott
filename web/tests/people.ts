@@ -1,9 +1,19 @@
+import fs from "node:fs";
+import path from "node:path";
 import { and, eq, inArray } from "drizzle-orm";
 import type { Db } from "../src/db/client";
 import { chapterCatalog, chapters, events, eventVolunteers, ieeeMembers, roleAssignments, studentBranches, users } from "../src/db/schema";
+import { readPastEvents, type PastEvents } from "../src/lib/past-events";
 import { cleanEmail, cleanFormNumber, cleanStudentId, type FormAnswer } from "../src/lib/volunteer-form";
 
-/** Made-up people only. */
+/** Made-up people only. The events are the real ones. */
+
+export const fileText = fs.readFileSync(path.join(import.meta.dirname, "../scripts/past-events.json"), "utf8");
+export const theFile = ((): PastEvents => {
+  const read = readPastEvents(JSON.parse(fileText));
+  if ("problem" in read) throw new Error(read.problem);
+  return read.file;
+})();
 
 export async function bootstrapLike(db: Db) {
   const catalog = await db

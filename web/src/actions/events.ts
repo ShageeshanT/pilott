@@ -19,7 +19,7 @@ import { eventValues, keepOthers, mergeNote, roleRows } from "@/lib/form-values"
 import { inBranch } from "@/lib/membership";
 import { eventApproverIds, eventPeopleIds, notify } from "@/lib/notify";
 import { dayKey, parseSriLanka } from "@/lib/time";
-import { formatDate } from "@/lib/utils";
+import { formatDate, formatWhen } from "@/lib/utils";
 
 const CLOSED = "This event is closed. The SB ExCom can reopen it.";
 
@@ -263,7 +263,7 @@ export async function updateEvent(_prev: ActionState, fd: FormData): Promise<Act
   // Anyone who planned around the old time or place hears about the new one.
   const moved = ev.startsAt?.getTime() !== details.startsAt?.getTime() || (ev.venue ?? "") !== (e.venue ?? "");
   if (moved && details.startsAt && ["approved", "planning", "scheduled"].includes(ev.status)) {
-    const when = formatDate(details.startsAt, "EEE d MMM, h:mm a");
+    const when = formatWhen(details.startsAt, "EEE d MMM");
     await notify(db, await eventPeopleIds(db, eventId), { branchId: ev.branchId, kind: "event", title: `"${e.title}" changed`, body: e.venue ? `Now ${when}, ${e.venue}` : `Now ${when}`, path: `/events/${eventId}` }, me.id);
   }
   revalidatePath("/", "layout");
