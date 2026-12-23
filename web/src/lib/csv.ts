@@ -101,6 +101,9 @@ export function autoMap(headers: string[]): ColumnMapping {
   return mapping;
 }
 
+/** What bytes 80 to 9F mean in Windows-1252. The five it leaves empty stay as they are. */
+const WINDOWS_1252 = [..."€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ"];
+
 /**
  * The text of an uploaded file, whatever it was saved as. IEEE's "Detailed View" export is called .csv
  * but is UTF-16 with tabs, and Excel on Windows saves its own old alphabet. The mark at the start of
@@ -126,7 +129,8 @@ export function decodeText(bytes: Uint8Array): string {
       try {
         text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
       } catch {
-        text = read("windows-1252");
+        // Some versions of Node 24 leave the letters 80 to 9F (curly quotes, dashes, €) as control characters.
+        text = read("windows-1252").replace(/[\u0080-\u009f]/g, (c) => WINDOWS_1252[c.charCodeAt(0) - 0x80]);
       }
     }
   }
