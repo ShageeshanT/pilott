@@ -1,10 +1,11 @@
 # Handoff: roster upload fix and past volunteering
 
-Written 23 December 2026, updated the same day when the code was finished. Branch `cloud-handoff`, cut from
-`volunteer-features`. The app is in `web/`. Delete this file before the branch is merged.
+Written 23 December 2026, last updated that evening. Branch `cloud-handoff`, cut from `volunteer-features`.
+The app is in `web/`. Delete this file before the branch is merged.
 
-**Where it stands:** both pieces are built and tested with made-up data. Nothing is deployed, and no live
-database was touched. What is left happens on the laptop: load the two real files and deploy (next section).
+**Where it stands:** everything is built, tested with made-up people and pushed. Nothing is deployed, and no live
+database was touched. What is left happens on the laptop: sync, back up, deploy, load. "On the laptop" below is
+written so that someone who has seen nothing else can do it.
 
 ## What the owner asked for
 
@@ -13,6 +14,9 @@ database was touched. What is left happens on the laptop: load the two real file
    past volunteered history"
 3. "if there any other details u need about them lemme know"
 4. "fix these and deploy the fix"
+5. With the branch's IEEE vTools list: "the dates are here update everything and make everything work fine", and yes to
+   adding the events outside the 19 projects too
+6. "sync and redeploy when i turn on my lap"
 
 The laptop that holds the data files and the AWS sign-in is off. So: **write and test the code in the
 cloud with made-up data. The real files are loaded, and the site deployed, from the laptop.**
@@ -31,9 +35,14 @@ cloud with made-up data. The real files are loaded, and the site deployed, from 
 
 ## On the laptop: deploy, then load the real files
 
-Run everything from `web/`, one step at a time. Deploy first: the new tables come with it.
+Run everything from `web/`, one step at a time, and stop when a result is not what is written here. The owner has
+asked for all of it. Deploy first, then load: the new tables come with the deploy.
 
-1. Get the branch and check it.
+You need Node 24, the repository, the two private files in `web/.data/inbox/`, and an AWS CLI with the
+`amplifygen3` commands. The README has a section on this hosting.
+
+1. Get the branch and check it. First `git status`: if something on the laptop is not committed, keep it (a branch of
+   its own, or `git stash`) and tell the owner. Never throw it away.
 
    ```bash
    git fetch origin cloud-handoff && git switch cloud-handoff && git pull
@@ -44,12 +53,16 @@ Run everything from `web/`, one step at a time. Deploy first: the new tables com
    npm run build
    ```
 
-2. Sign in to AWS, and back up the live database. Put today's date in the name.
+2. Sign in to AWS (the owner does that in their browser), and back up the live database. Put today's date in the name.
+   The dump needs Docker running, or `--pg-dump` with the path of a local `pg_dump`. After 7 days without a visit the
+   database is paused: `aws amplifygen3 backend resume --app pilott` wakes it.
 
    ```bash
    aws login
    aws amplifygen3 db dump --app pilott --env production --output-file .data/backups/2026-12-24.sql
    ```
+
+   Look at the file: it has to end properly and hold `ieee_members` rows. No backup, no deploy.
 
 3. Deploy. Migration `0014` (`migrations/20261222192602_past_volunteers.sql`) runs by itself. Never use
    `--allow-destroy`.
@@ -60,12 +73,13 @@ Run everything from `web/`, one step at a time. Deploy first: the new tables com
 
 4. Put the live environment's four values in `web/.data/live.env` (never committed, never uploaded):
    `AMPLIFY_BACKEND_BRANCH_ARN`, `AMPLIFY_DATABASE_HOST`, `AMPLIFY_DATABASE_PORT`, `AMPLIFY_DATABASE_NAME`. They are
-   the ones `scripts/setup-db.ts` ran with. The password is made from the `aws login` of step 2.
+   the ones `scripts/setup-db.ts` ran with, so they may still be in `web/.data/`. If not, `aws amplifygen3 backend help`
+   should say how to print them (not tried from the cloud). The password is made from the `aws login` of step 2.
 
 5. **Dry run.** Saves nothing.
 
    ```bash
-   npx tsx --env-file=.data/live.env scripts/import-past-volunteers.ts .data/inbox/volunteers.xlsx --roster .data/inbox/roster.csv
+   npx tsx --env-file=.data/live.env scripts/import-past-volunteers.ts .data/inbox/volunteers.xlsx --roster .data/inbox/roster.csv --events
    ```
 
    The first line has to say `Database: Amplify, …`. If it says "the embedded one on this computer", stop.
@@ -79,19 +93,35 @@ Run everything from `web/`, one step at a time. Deploy first: the new tables com
    | Answers / Rows left out | 374 / none |
    | People | about 248. A few more is fine (see "Who is the same person") |
    | Places on events, plus answered again | together 374, about 335 + 39 |
-   | Events | 19, all "new", none "not in the chapter table" |
+   | Events (the 19 projects) | 19, all "new", LegacIEEE and Leadspring 2.0 "still ahead", none "not in scripts/past-events.json" |
+   | Events in the file, besides the projects | 128: "New" and "Already in Pilott" together |
+   | Projects nobody filled the form in for | 0 |
+   | Without a date | IEEE IAS SLIIT Editorial, Solace, Leadspring 2.0, IEEE RAS SLIIT Magazine Team, Battle Arena |
 
-   If a line says "the branch has no PES chapter in Pilott" (or another one), add that chapter on the site first
-   and do the dry run again. The script never changes an event that is already there, so it would not be fixed later.
-   If an event says "already there, not finished", someone made one with the same title: look at it first.
+   - **"The branch has no PES chapter in Pilott"** (or another one): add that chapter on the site first and do the dry run
+     again. An event that is there already does not get its chapters later. The file uses WIE, CS, PES, IAS, RAS, EMBS and ComSoc.
+   - **"already there, not finished":** someone made an event with the same title. Look at it before you go on.
+   - **"In Pilott on the same day as an event of the file":** maybe the same event under another title. Show the owner the
+     pairs. If they are the same, give the one in Pilott the title from the file, and it is used instead of a second one.
 
 6. **For real**, the same with `--write`. Then run step 5 once more: everything has to say 0 new.
 
    ```bash
-   npx tsx --env-file=.data/live.env scripts/import-past-volunteers.ts .data/inbox/volunteers.xlsx --roster .data/inbox/roster.csv --write
+   npx tsx --env-file=.data/live.env scripts/import-past-volunteers.ts .data/inbox/volunteers.xlsx --roster .data/inbox/roster.csv --events --write
    ```
 
-7. Delete `web/.data/live.env`. Look at the live site as a visitor. The owner signs in, not the assistant.
+7. Delete `web/.data/live.env`. Look at the live site as a visitor. The owner signs in, not the assistant. Ask them to open
+   one finished event, LegacIEEE and their own record, because nobody has looked at the newest screens by eye (see
+   "Not finished").
+
+If something goes wrong: the load is one transaction, so a failed run leaves nothing behind. After a wrong deploy, tell
+the owner before you put the backup back, because that takes away whatever people did since.
+
+**Waiting for the owner's yes, not a step to run:** clearing the old live server logs (see "The roster upload"). They were
+asked on 23 December.
+
+If they send a missing date: put it in `scripts/past-events.json` under "start" and run step 5 and 6 again, or type it in
+on the event's page ("Add the date").
 
 The member list can also be uploaded on the site instead (Admin console → Imports), now that it works. Then
 leave out `--roster` above, and keep the box "This is the branch's full member list" ticked: it should say 24. Do that before step 5, because the list proves member numbers.
@@ -139,6 +169,33 @@ left as it was.
 - Privacy page: a paragraph on the volunteer form.
 - Tests in `web/tests/` (`npm test`). README updated.
 
+### 3. The events: dates, places, and the other 128
+
+- `scripts/past-events.json` holds the 19 projects and 128 other events, back to 2019, with date, place, type, organising
+  chapters and where it comes from. No contact or speaker names. The branch's vTools list has 164 pages: 36 of them are
+  sessions of a project (all the TransitionX workshops, for example) and stand in its description, not as events of their own.
+- `src/lib/past-events.ts` loads it. An event always gets the same id, so a second run finds it even after someone renamed
+  or moved it. One that somebody made by hand is found by its title and a date within 60 days. Only empty fields are ever filled in.
+- Events before the current branch year (July 2026) go in **closed**: they ask nobody for a report, and nobody can add
+  hours to them. The SB ExCom can reopen one. This year's, and all 19 projects, stay open.
+- LegacIEEE (24 January 2027) and Leadspring 2.0 (no date yet) go in as "Planning". They stand under "Now" on people's
+  records and as "In progress" on the CV, are not on letters, and ask for no hours until someone marks them completed.
+  Like every event in planning, they also show among the events to join, and count towards the limit of events at one time.
+- A project with several days starts with its first session and ends with its last. Hours count in the branch year of the
+  **start**: Cybershield 5.0, Path to Internship 2026 and Industry360 (and Techpulse) began before July, so they count in 2025/26.
+- A date without a time is stored as midnight, and the app shows no time for it.
+- The ExCom's Home has one line for all missing reports when there are more than three.
+
+Where the dates of the 19 come from: the owner (EmbedX 2.0, CellSpell 2.0, IEEE Day/Tessera, Lumora 2.0), the event's
+own site (LegacIEEE, IAS Odyssey), and vTools for the rest. The "check" lines in the file say what should be looked at:
+
+- **Lumora 2.0:** the owner says 4 July 2026, IEEE's page "Lumora - Phase 2" 11 July. Taken as the same event.
+- **IndustryCast:** taken to be IEEE's "Industry360Cast", episode 1. **Techpulse:** the launch of the 2025 issue.
+- **IEEE's calendar and the text of its page disagree on the day:** CodeCon (2020), IEEE Member Registrations '20, Monthly
+  Meeting May 2021, CodeCon 2.0, Synergy Springs 2025, and the TransitionX kickoff. The calendar's day is used.
+- **The end in IEEE's calendar can't be right, so none is set:** SLIITXtreme 3.0 and 4.0, sysout 1.0, WebWrap 1.0, the
+  Joybots launch, the second Industry360 webinar.
+
 ### Who may claim what
 
 Needs a confirmed address and a seat in the branch, never the Student Branch account, and one of:
@@ -159,7 +216,7 @@ An email or number that ends up under two people opens neither history. So "Peop
 ## Decisions made without the owner
 
 - The script does a dry run unless you add `--write`.
-- An event that is already in Pilott with the same title is used as it is: its status, chapter and dates stay.
+- An event that is already in Pilott with the same title is used: its status, chapters and whatever is filled in stay.
 - Chairpersons from the form get the word "Chairperson", never "Chair", which is what the "Chaired an event" badge
   looks for. They wrote it themselves.
 - Names typed all in capitals are written the usual way.
@@ -172,12 +229,16 @@ An email or number that ends up under two people opens neither history. So "Peop
 
 - **Not tested: the two real files, and Amplify itself** (its database, its emailed links, the deploy). Google
   sign-in was tested with the app's own stand-in. Clerk was not tested; it uses the same code after sign-in.
-- Hours for an event without a date count in the year they are written down. **Add the dates before people start**, or
-  old work lands in 2026/27.
-- The ExCom's Home will ask for a report on each of the 19 events, and the past events have a "File report" button.
+- **Not looked at by eye:** the screens changed on the evening of the 23rd (event page, event tiles, banner, Home). They
+  were tested in the running app by what they say. The changes are words and one link, no layout.
+- Hours for an event without a date count in the year they are written down.
+- If an event that this loaded is deleted on the site, the next run with `--events` puts it back. Take its line out of the file first
+  (and lower the 164 in `tests/past-events.test.ts`).
+- The 128 other events were read from IEEE's pages by several
+  assistants, and only the list of start dates was compared as a whole.
 - Linking the wrong account can't be undone with one button: take the person off each event, add the right one.
 - If someone deletes their account and the script runs again with the same file, their answers come back as "not
-  signed up yet". Take their rows out of the file first. The same for a renamed event: it would be made again.
+  signed up yet". Take their rows out of the file first.
 - An upload that was never run keeps the whole file, addresses included, until it is run or deleted under Imports.
 - With `EMAIL_CODES=off` and no Amplify, anyone can sign up with any address, and so claim. That was already so for
   IEEE membership. The live site proves every address.
@@ -185,18 +246,72 @@ An email or number that ends up under two people opens neither history. So "Peop
 
 ## Details to ask the owner for
 
-- The date (and place) of each of the 19 events. First, see above.
-- Whether every one of the 19 is over
-- Hours per person or per role, or whether volunteers write their own (as it works now)
-- Who chaired each event, since only a few answers say so
-- What kind of event each one is (all "Other" now), and whether the chapter table in
-  `src/lib/past-volunteers-load.ts` is right
-- Whether "IEEE Day/Tessera" is one event or two
-- The profile photos, if they are wanted: the Drive folder has to be shared or downloaded
+They got all of these in one list on 23 December. Without an answer, it stays as it is now.
 
-Answered: the 24 people missing from the new roster stay, as non-paid members (see "The roster upload").
+- Dates of Solace and Battle Arena (not found on the branch's and chapters' sites, SLIIT's news or by searching), and later
+  Leadspring 2.0. Whether the two magazine teams should have a date at all
+- Places of EmbedX 2.0, CellSpell 2.0 and IEEE Day/Tessera
+- Hours: volunteers write their own and the ExCom checks them. Chairs are not set. Profile photos stay out.
+
+Answered: the 24 people missing from the new roster stay, as non-paid members (see "The roster upload"). The events outside
+the 19 go in. IEEE Day/Tessera is taken as one event.
 
 ## Raw test output
+
+### The evening of 23 December: events, dates and the rest
+
+Made-up people, the real events. Node 24, Postgres 16, the app running in development mode.
+
+```text
+$ tsc --noEmit
+tsc: exit 0
+$ eslint src scripts tests
+eslint: exit 0
+$ npm run build
+build: exit 0
+$ TEST_POSTGRES=… npm test
+ℹ tests 54
+ℹ pass 54
+ℹ fail 0
+ℹ skipped 0
+$ npm test                        (in memory)
+ℹ tests 54
+ℹ pass 53
+ℹ fail 0
+ℹ skipped 1
+
+# the load with --events, then the pages, in the running app
+PASS dry run saves nothing
+PASS write
+PASS projects and the rest are in
+PASS second run: nothing
+PASS events alone works too
+PASS Home: one line for the reports
+PASS open completed events are few
+PASS past list opens
+PASS upcoming list has the two that are ahead
+PASS LegacIEEE: its day, no made-up hour
+PASS LegacIEEE asks for no report
+PASS Leadspring: date to be decided, link to add it
+PASS the edit form has that field
+PASS Solace: no date yet, can be added
+PASS TransitionX: span and sessions
+PASS an old one: closed, on vTools, can be reopened
+PASS reports 2026 opens
+PASS reports 2025 opens
+PASS reports 2019 opens
+PASS 2019/20 has nothing left to close
+PASS chapter page
+PASS record: what is ahead under Now, the rest under Finished
+PASS asked for hours only on the finished one
+PASS no hours form before it is over
+PASS hours form for the finished one
+PASS letter offers the finished one only
+PASS a volunteer sees an old event
+# signing up, claiming and linking, again on this code: 41 of 41 pass
+```
+
+### Before that
 
 Node 24, 23 December 2026, made-up people only. Journey j4 (Google), the guards and the screens ran before the last change,
 the one about people who are not on a new list; everything else ran after it.

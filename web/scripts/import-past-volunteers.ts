@@ -28,6 +28,7 @@ import { loadPastEvents, pastEventsContext, readPastEvents, type PastEventReport
 import { loadPastVolunteers } from "../src/lib/past-volunteers-load";
 import { importRoster } from "../src/lib/roster";
 import { readRosterFile, type RosterFile } from "../src/lib/roster-file";
+import { pluralize } from "../src/lib/utils";
 import { readAnswers } from "../src/lib/volunteer-form";
 import { readXlsx } from "../src/lib/xlsx";
 
@@ -123,7 +124,10 @@ async function loadEvents(db: Db, branchId: string, file: PastEvents) {
   line("Projects nobody filled the form in for, made now", r.projects.filter((e) => e.state === "new").length);
   const undated = all.filter((e) => !e.date);
   if (undated.length) line("Without a date", undated.map((e) => e.title).join(", "));
-  for (const e of r.listed.filter((e) => e.note || e.state === "already there, not finished")) console.log(`    ${e.title}: ${e.note ?? e.state}`);
+  for (const e of r.listed.filter((e) => e.state === "already there, not finished")) console.log(`    ${e.title}: ${e.state}`);
+  const notes = new Map<string, string[]>();
+  for (const e of r.listed) if (e.note) notes.set(e.note, [...(notes.get(e.note) ?? []), e.title]);
+  for (const [note, titles] of notes) line(note[0].toUpperCase() + note.slice(1), pluralize(titles.length, "event"));
   if (r.maybeTwice.length) {
     console.log("\n  In Pilott on the same day as an event of the file. If two are the same event, one has to go:");
     for (const m of r.maybeTwice) console.log(`    ${m.day}  "${m.title}" in Pilott, "${m.listed.join('", "')}" in the file`);

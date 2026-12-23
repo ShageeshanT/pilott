@@ -248,7 +248,6 @@ test("events: made with what the file knows, and one that is there already only 
   assert.equal(ras.createdAt.toISOString(), "2025-02-02T04:00:00.000Z");
   assert.ok((await db.select().from(eventChapters).where(eq(eventChapters.eventId, ras.id))).some((c) => c.chapterId === ras.chapterId));
   assert.equal(by("IEEE Day/Tessera").chapterId, null);
-  assert.equal(by("Solace").startsAt, null);
   assert.match(r.events.find((e) => e.title === "CellSpell 2.0")?.note ?? "", /no EMBS chapter/);
   assert.match(r.events.find((e) => e.title === "Something Else")?.note ?? "", /not in scripts\/past-events.json/);
 });

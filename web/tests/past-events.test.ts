@@ -64,7 +64,7 @@ test("the file: a mistake is named, not loaded", () => {
     return "problem" in r ? r.problem : "";
   };
   assert.match(problem((f) => (f.projects.find((p) => p.title === "Solace")!.start = "15.11.2026")), /^Solace: start: not a date/);
-  assert.match(problem((f) => (f.projects.find((p) => p.title === "Solace")!.end = "2026-11-15")), /Solace has an end but no start/);
+  assert.match(problem((f) => Object.assign(f.projects.find((p) => p.title === "Solace")!, { start: null, end: "2026-11-15" })), /Solace has an end but no start/);
   assert.match(problem((f) => (f.events[0].end = "2019-01-01")), /ends before it starts/);
   assert.match(problem((f) => (f.events[1].id = f.events[0].id)), /in there twice/);
 });
@@ -149,7 +149,7 @@ test("one title in two years is two events, and a look-alike on the same day is 
 });
 
 test("a date that comes later: from the file while it is empty, never over one that was typed in", async () => {
-  await load();
+  await load(change((f) => f.projects.forEach((p) => ["Solace", "Battle Arena"].includes(p.title) && Object.assign(p, { start: null, end: null }))));
   const later = change((f) => {
     f.projects.find((p) => p.title === "Solace")!.start = "2026-09-12";
     f.projects.find((p) => p.title === "Battle Arena")!.start = "2026-09-13";
@@ -163,7 +163,12 @@ test("a date that comes later: from the file while it is empty, never over one t
 
 test("an event that is still ahead goes on the record without asking for hours", async () => {
   const form = [answer({ name: "Nimal Perera", email: "nimal@example.lk", event: "LegacIEEE" }), answer({ name: "Nimal Perera", email: "nimal@example.lk", event: "Leadspring 2.0" })];
-  const r = await db.transaction((tx) => loadPastVolunteers(tx, branchId, form, theFile));
+  const ahead = change((f) => {
+    f.projects.find((p) => p.title === "Leadspring 2.0")!.start = null;
+    f.projects.find((p) => p.title === "LegacIEEE")!.start = "2027-01-24";
+    for (const p of f.projects) if (["Leadspring 2.0", "LegacIEEE"].includes(p.title)) p.status = "upcoming";
+  });
+  const r = await db.transaction((tx) => loadPastVolunteers(tx, branchId, form, ahead));
   assert.deepEqual(r.events.map((e) => [e.title, e.state, e.upcoming]).sort(), [["Leadspring 2.0", "new", true], ["LegacIEEE", "new", true]]);
   assert.deepEqual([(await one("LegacIEEE")).status, formatWhen((await one("LegacIEEE")).startsAt)], ["planning", "24 Jan 2027"]);
   assert.deepEqual([(await one("Leadspring 2.0")).status, (await one("Leadspring 2.0")).startsAt], ["planning", null]);

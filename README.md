@@ -320,7 +320,10 @@ npx tsx --env-file=.env scripts/import-past-volunteers.ts volunteers.xlsx       
 npx tsx --env-file=.env scripts/import-past-volunteers.ts volunteers.xlsx --write   # for real
 ```
 
-`--roster members.csv` loads IEEE's member list in the same go (`--partial` if it is only a part of it). Running it again only adds what is new.
+`--roster members.csv` loads IEEE's member list in the same go (`--partial` if it is only a part of it). `--events` also
+loads the branch's other events since 2019, from `web/scripts/past-events.json`; the ones before this branch year go in
+closed. That file is also where the dates, places and chapters of the form's events come from: fill in a missing date
+there and run it again. Running it again only adds what is new, and never changes what someone filled in on the site.
 
 ---
 
@@ -391,7 +394,7 @@ Run from `web/`.
 | `npm run build` / `npm start` | Production build and serve |
 | `npm run typecheck` | `next typegen` + `tsc --noEmit` |
 | `npm run lint` | ESLint |
-| `npm test` | Tests for reading the roster and the volunteer form, and for who may claim which history. In memory; `TEST_POSTGRES=<a throwaway server>` runs them on a real Postgres |
+| `npm test` | Tests for reading the roster, the volunteer form and the past events, and for who may claim which history. In memory; `TEST_POSTGRES=<a throwaway server>` runs them on a real Postgres |
 | `npm run db:generate` | Generate a migration from the schema |
 
 ---
