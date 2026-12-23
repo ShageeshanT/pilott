@@ -201,6 +201,12 @@ function rankOfRole(role: string): (typeof SENIOR)[number] {
   return !r || /\b(member|volunteer|n\/?a)\b/.test(r) ? "member" : "other";
 }
 
+/** On the branch's form "Chairperson" and "Vice Chair" were picked as the team, with "Lead" beside them. */
+function rankOfAnswer(team: string, role: string) {
+  const rank = rankOfRole(squash(team));
+  return rank === "chair" || rank === "vice" ? rank : rankOfRole(squash(role));
+}
+
 /** "Program/Coordination" → "Program and coordination". Short names such as "PR" and "IT" keep their capitals. */
 function teamName(raw: string) {
   const t = squash(raw.replace(/\s*[/&]\s*/g, " and ").replace(/\bteam\b/gi, " "));
@@ -210,7 +216,7 @@ function teamName(raw: string) {
 }
 
 function oneRole(teamRaw: string, roleRaw: string) {
-  const rank = rankOfRole(squash(roleRaw));
+  const rank = rankOfAnswer(teamRaw, roleRaw);
   const team = teamName(teamRaw);
   if (rank === "chair") return "Chairperson";
   if (rank === "vice") return "Vice Chair";
@@ -224,7 +230,7 @@ function oneRole(teamRaw: string, roleRaw: string) {
 /** Everything someone did on one event as one line, the most senior first. Once per team. */
 export function roleText(answers: { team: string; role: string }[]) {
   const seats = answers
-    .map((a, i) => ({ i, text: oneRole(a.team, a.role), rank: SENIOR.indexOf(rankOfRole(squash(a.role))), team: teamName(a.team).toLowerCase() }))
+    .map((a, i) => ({ i, text: oneRole(a.team, a.role), rank: SENIOR.indexOf(rankOfAnswer(a.team, a.role)), team: teamName(a.team).toLowerCase() }))
     .sort((a, b) => a.rank - b.rank || a.i - b.i);
   const teams = new Set<string>();
   const out: string[] = [];

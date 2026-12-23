@@ -33,6 +33,11 @@ test("roles in plain words, never one that means something to the app", () => {
   assert.equal(one("", "Chairperson"), "Chairperson");
   assert.equal(one("N/A", "Vice Chairperson"), "Vice Chair");
   assert.equal(one("", "Vice Chair"), "Vice Chair");
+  // On the real form the title stands in the team's column.
+  assert.equal(one("Chairperson", "Lead"), "Chairperson");
+  assert.equal(one("Chairpersion", "Co Lead"), "Chairperson");
+  assert.equal(one("Vice Chair", "Lead"), "Vice Chair");
+  assert.equal(roleText([{ team: "Finance", role: "Lead" }, { team: "Vice Chair", role: "Lead" }]), "Vice Chair, Finance team lead");
   assert.equal(one("", "Member"), "Volunteer");
   assert.equal(roleText([{ team: "Design", role: "Member" }, { team: "Finance", role: "Lead" }]), "Finance team lead, Design team member");
   assert.equal(roleText([{ team: "Finance", role: "Member" }, { team: "Finance", role: "Lead" }]), "Finance team lead");
