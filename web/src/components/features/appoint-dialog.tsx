@@ -8,11 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input, Select } from "@/components/ui/input";
+import { PersonPicker } from "@/components/ui/person-picker";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { BRANCH_POSITIONS, CHAPTER_POSITIONS, EVENT_POSITIONS } from "@/lib/constants";
 import { fullName } from "@/lib/utils";
 
-export type PersonOption = { id: string; firstName: string; lastName: string; email: string };
+export type PersonOption = { id: string; firstName: string; lastName: string; email: string; canChair?: boolean };
 export type ChapterOption = { id: string; name: string };
 export type AppointMode = "branch" | "chapter" | "event";
 
@@ -50,6 +51,7 @@ export function AppointDialog({
   people,
   presetUserId,
   defaultPosition,
+  canAppointChair = true,
   trigger,
   open,
   onOpenChange,
@@ -62,6 +64,8 @@ export function AppointDialog({
   people: PersonOption[];
   presetUserId?: string;
   defaultPosition?: string;
+  /** Student Branch account or ExCom. Event OC cannot name the Chair. */
+  canAppointChair?: boolean;
   trigger?: React.ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -70,7 +74,14 @@ export function AppointDialog({
   const isOpen = open ?? innerOpen;
   const setOpen = onOpenChange ?? setInnerOpen;
   const copy = COPY[mode];
-  const preset = presetUserId ? people.find((p) => p.id === presetUserId) : undefined;
+  const positions = mode === "event" && !canAppointChair ? copy.positions.filter((p) => p !== "Chair") : copy.positions;
+  const initialPosition = defaultPosition && positions.includes(defaultPosition) ? defaultPosition : positions[0];
+  const [position, setPosition] = React.useState(initialPosition);
+  React.useEffect(() => {
+    if (isOpen) setPosition(initialPosition);
+  }, [isOpen, initialPosition]);
+  const listed = mode === "event" && position === "Chair" ? people.filter((p) => p.canChair) : people;
+  const preset = presetUserId ? listed.find((p) => p.id === presetUserId) : undefined;
   const needsChapterPick = mode === "chapter" && !chapterId;
   const hasTerm = mode !== "event";
 
@@ -98,27 +109,26 @@ export function AppointDialog({
             </Field>
           ) : null}
           <Field name="userId" label="Person">
-            {preset ? (
+            {presetUserId && !preset && position === "Chair" ? (
+              <p className="text-sm text-ink-secondary">This person is a volunteer. Only SB or chapter ExCom can chair an event. Pick Vice Chair or another seat, or appoint an officer.</p>
+            ) : preset ? (
               <div>
                 <input type="hidden" name="userId" value={preset.id} />
                 <Input name="" value={`${fullName(preset)} · ${preset.email}`} readOnly />
               </div>
+            ) : listed.length ? (
+              <PersonPicker key={`${position}-${listed.length}`} people={listed} required showEmail />
             ) : (
-              <Select required defaultValue="">
-                <option value="" disabled>
-                  Choose a person
-                </option>
-                {people.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {fullName(p)} · {p.email}
-                  </option>
-                ))}
-              </Select>
+              <p className="text-sm text-ink-secondary">No ExCom officers in the list. Appoint someone to the SB or a chapter ExCom first.</p>
             )}
           </Field>
-          <Field name="positionTitle" label="Position">
-            <Select defaultValue={defaultPosition && copy.positions.includes(defaultPosition) ? defaultPosition : copy.positions[0]}>
-              {copy.positions.map((p) => (
+          <Field
+            name="positionTitle"
+            label="Position"
+            hint={mode === "event" ? (canAppointChair ? "Chair is appointed by the Student Branch account or ExCom. Volunteers cannot chair." : "The Student Branch account or ExCom appoints the Chair. You can fill the other seats.") : undefined}
+          >
+            <Select value={position} onChange={(e) => setPosition(e.target.value)}>
+              {positions.map((p) => (
                 <option key={p} value={p}>
                   {p}
                 </option>

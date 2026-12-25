@@ -63,7 +63,13 @@ export function PeopleDirectory({
     });
   }, [people, q, filter]);
 
-  const peopleOptions: PersonOption[] = people.map((p) => ({ id: p.user.id, firstName: p.user.firstName, lastName: p.user.lastName, email: p.user.email }));
+  const peopleOptions: PersonOption[] = people.map((p) => ({
+    id: p.user.id,
+    firstName: p.user.firstName,
+    lastName: p.user.lastName,
+    email: p.user.email,
+    canChair: p.roles.some((r) => r.role === "owner" || (r.role === "excom" && (r.scopeType === "branch" || r.scopeType === "chapter"))),
+  }));
 
   function toggle(id: string) {
     setSelected((prev) => {
@@ -104,11 +110,11 @@ export function PeopleDirectory({
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-2 animate-fade-up">
-        <div className="relative min-w-60 flex-1">
+        <div className="relative min-w-0 w-full basis-full sm:min-w-60 sm:flex-1 sm:basis-auto">
           <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-ink-muted" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, handle, programme or member number" className="rounded-full bg-surface pl-11" />
         </div>
-        <div className="inline-flex gap-1 rounded-full bg-surface p-1">
+        <div className="scrollbar-thin inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-surface p-1">
           {FILTERS.map((f) => (
             <button key={f.key} type="button" onClick={() => setFilter(f.key)} className={cn("h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-200", filter === f.key ? "bg-line-strong text-ink" : "text-ink-secondary hover:bg-hover hover:text-ink")}>
               {f.label}

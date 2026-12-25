@@ -18,8 +18,15 @@ declare global {
   var __pilottMigrations: string | undefined;
 }
 
+/** Accept a real URL, and a copy-pasted `DATABASE_URL=postgresql://…` line. */
+function databaseUrl() {
+  let url = process.env.DATABASE_URL?.trim() ?? "";
+  if (/^DATABASE_URL=/i.test(url)) url = url.replace(/^DATABASE_URL=/i, "").trim();
+  return url;
+}
+
 function usesPostgres() {
-  return /^postgres(ql)?:\/\//i.test(process.env.DATABASE_URL?.trim() ?? "");
+  return /^postgres(ql)?:\/\//i.test(databaseUrl());
 }
 
 /** Changes whenever a migration is added: the journal lists them all. */
@@ -38,7 +45,7 @@ async function migrateOpen(db: Db) {
 }
 
 async function connect(setup: boolean): Promise<Db> {
-  const url = process.env.DATABASE_URL?.trim();
+  const url = databaseUrl();
   if (url && /^postgres(ql)?:\/\//i.test(url)) {
     const { drizzle } = await import("drizzle-orm/postgres-js");
     const { migrate } = await import("drizzle-orm/postgres-js/migrator");

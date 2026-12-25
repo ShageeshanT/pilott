@@ -119,7 +119,7 @@ const DEMO: DemoPerson[] = [
   { email: "ravindu@demo.pilott.local", firstName: "Ravindu", lastName: "Silva", headline: "RAS Vice Chair · Computer Systems Engineering 2028", degreeProgram: "Computer Systems Engineering", graduationYear: 2028, verified: true, memberNumber: "99001004" },
   { email: "pasindu@demo.pilott.local", firstName: "Pasindu", lastName: "Wickramasinghe", headline: "IAS Chair · Electrical Engineering 2027", degreeProgram: "Electrical Engineering", graduationYear: 2027, verified: true, memberNumber: "99001005" },
   { email: "dilini@demo.pilott.local", firstName: "Dilini", lastName: "Jayasuriya", headline: "Volunteer · Data Science 2028", degreeProgram: "Data Science", graduationYear: 2028, verified: true, memberNumber: "99001006" },
-  { email: "maleesha@demo.pilott.local", firstName: "Maleesha", lastName: "Gunasekara", headline: "Event Chair · Software Engineering 2027", degreeProgram: "Software Engineering", graduationYear: 2027, verified: true, memberNumber: "99001007" },
+  { email: "maleesha@demo.pilott.local", firstName: "Maleesha", lastName: "Gunasekara", headline: "Volunteer · Software Engineering 2027", degreeProgram: "Software Engineering", graduationYear: 2027, verified: true, memberNumber: "99001007" },
   { email: "amaya@demo.pilott.local", firstName: "Amaya", lastName: "Senanayake", headline: "Volunteer · Information Systems 2029", degreeProgram: "Information Systems", graduationYear: 2029, verified: true, memberNumber: "99001008" },
   { email: "tharindu@demo.pilott.local", firstName: "Tharindu", lastName: "Rajapaksha", headline: "Volunteer · Computer Networks 2028", degreeProgram: "Computer Networks", graduationYear: 2028, verified: false, memberNumber: "99001009" },
   { email: "ishara@demo.pilott.local", firstName: "Ishara", lastName: "Mendis", headline: "Volunteer · Interactive Media 2029", degreeProgram: "Interactive Media", graduationYear: 2029, verified: false, memberNumber: "99001010" },
@@ -344,7 +344,7 @@ export async function seedSliitSamples(db: Db, branch: { id: string; university:
     budgetActual: "74200.00",
     attendeeCount: 96,
     guestCount: 8,
-    leadUserId: maleesha.id,
+    leadUserId: kavindu.id,
     createdById: maleesha.id,
   });
   const agm = await ensureEvent(db, {
@@ -424,8 +424,8 @@ export async function seedSliitSamples(db: Db, branch: { id: string; university:
     { userId: nuwan.id, scopeType: "event", scopeId: ieeeDay.id, branchId: b, role: "excom", positionTitle: "Chair" },
     { userId: sachini.id, scopeType: "event", scopeId: ieeeDay.id, branchId: b, role: "excom", positionTitle: "Vice Chair" },
     { userId: pasindu.id, scopeType: "event", scopeId: webinar.id, branchId: b, role: "excom", positionTitle: "Chair" },
-    { userId: maleesha.id, scopeType: "event", scopeId: sprint.id, branchId: b, role: "excom", positionTitle: "Chair" },
-    { userId: kavindu.id, scopeType: "event", scopeId: sprint.id, branchId: b, role: "excom", positionTitle: "Vice Chair" },
+    { userId: kavindu.id, scopeType: "event", scopeId: sprint.id, branchId: b, role: "excom", positionTitle: "Chair" },
+    { userId: maleesha.id, scopeType: "event", scopeId: sprint.id, branchId: b, role: "excom", positionTitle: "Vice Chair" },
     { userId: nuwan.id, scopeType: "event", scopeId: agm.id, branchId: b, role: "excom", positionTitle: "Chair" },
     { userId: pasindu.id, scopeType: "event", scopeId: cancelled.id, branchId: b, role: "excom", positionTitle: "Chair" },
     { userId: ravindu.id, scopeType: "team", scopeId: visitLogistics.id, branchId: b, role: "lead" },
@@ -600,8 +600,8 @@ export async function seedSliitSamples(db: Db, branch: { id: string; university:
   console.log("[pilott]   sliit.ieee@gmail.com     Student Branch account (approve / admin console)");
   console.log("[pilott]   nuwan@demo.pilott.local   SB Chair");
   console.log("[pilott]   sachini@demo.pilott.local SB Secretary + WIE Chair (verify feedback, letters)");
-  console.log("[pilott]   kavindu@demo.pilott.local CS Secretary + WSO2 visit chair");
-  console.log("[pilott]   maleesha@demo.pilott.local CodeSprint chair (hours waiting on Home)");
+  console.log("[pilott]   kavindu@demo.pilott.local CS Secretary + WSO2 visit / CodeSprint chair");
+  console.log("[pilott]   maleesha@demo.pilott.local CodeSprint vice chair (volunteer; cannot chair)");
   console.log("[pilott]   amaya@demo.pilott.local   volunteer (own activity, feedback due, propose only)");
 }
 

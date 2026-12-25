@@ -8,9 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
+import { PersonPicker } from "@/components/ui/person-picker";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { MONTHS } from "@/lib/constants";
-import { fullName } from "@/lib/utils";
 
 type Person = { id: string; firstName: string; lastName: string; email: string };
 
@@ -29,16 +29,7 @@ export function AwardDialog({ branchId, people, month, year }: { branchId: strin
           <input type="hidden" name="branchId" value={branchId} />
           <FormError />
           <Field name="userId" label="Person">
-            <Select required defaultValue="">
-              <option value="" disabled>
-                Choose a person
-              </option>
-              {people.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {fullName(p)} · {p.email}
-                </option>
-              ))}
-            </Select>
+            <PersonPicker people={people} required showEmail />
           </Field>
           <Field name="title" label="Award">
             <Input defaultValue="Volunteer of the Month" required minLength={3} maxLength={80} />

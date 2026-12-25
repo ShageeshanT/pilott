@@ -37,11 +37,14 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
 
   // The branch account has no personal volunteering record. Skip that work on every home open.
   const personal = !user.isOwner;
+  // Branch-wide feed is for the SB account and ExCom only. Event OC / team seats must not
+  // lift a volunteer into seeing other people's join requests, letters, and proposals.
+  const seeBranchActivity = ctx.isManager;
   const [stats, cards, myTasks, activity, teams, record, registry, joinRequests, leaveRequests, toVerify] = await Promise.all([
     ctx.isManager ? branchStats(branch.id) : null,
     homeEventCards(branch.id),
     listTasks(branch.id, { status: "open", assigneeId: user.id }),
-    recentActivity(branch.id, 7, ctx.volunteerOnly ? user.id : undefined),
+    recentActivity(branch.id, 7, seeBranchActivity ? undefined : user.id),
     user.isOwner ? Promise.resolve([]) : listTeams(branch.id),
     personal ? getVolunteerRecord(user.id, branch.id) : null,
     personal ? getRegistry(branch.id, user.id) : null,
@@ -225,7 +228,7 @@ export default async function BranchDashboard({ params }: PageProps<"/b/[slug]">
 
           {activity.length ? (
           <Card>
-            <CardHeader title={ctx.volunteerOnly ? "Your activity" : "Recent activity"} />
+            <CardHeader title={seeBranchActivity ? "Recent activity" : "Your activity"} />
             <CardContent className="space-y-2.5 pt-0">
               {activity.length ? (
                 activity.map(({ activity: a, actor }) => (

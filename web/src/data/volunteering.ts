@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import {
   awards,
@@ -7,6 +7,7 @@ import {
   events,
   eventVolunteers,
   roleAssignments,
+  serviceLetterMessages,
   serviceLetterRequests,
   teams,
   users,
@@ -340,7 +341,12 @@ export const volunteerNavCounts = cache(async (branchId: string, user: CurrentUs
       db
         .select({ n: count() })
         .from(serviceLetterRequests)
-        .where(and(eq(serviceLetterRequests.branchId, branchId), inArray(serviceLetterRequests.status, ["pending", "in_progress"]))),
+        .where(
+          and(
+            eq(serviceLetterRequests.branchId, branchId),
+            or(eq(serviceLetterRequests.appealOpen, true), inArray(serviceLetterRequests.status, ["pending", "in_progress"])),
+          ),
+        ),
       getJoinRequests(branchId, user),
       getLeaveRequests(branchId, user),
     ]);
@@ -360,7 +366,12 @@ export const volunteerNavCounts = cache(async (branchId: string, user: CurrentUs
       ? db
           .select({ n: count() })
           .from(serviceLetterRequests)
-          .where(and(eq(serviceLetterRequests.branchId, branchId), inArray(serviceLetterRequests.status, ["pending", "in_progress"])))
+          .where(
+            and(
+              eq(serviceLetterRequests.branchId, branchId),
+              or(eq(serviceLetterRequests.appealOpen, true), inArray(serviceLetterRequests.status, ["pending", "in_progress"])),
+            ),
+          )
       : [{ n: 0 }],
   ]);
   const toVerify = await getFeedbackToVerify(branchId, user);
@@ -417,7 +428,37 @@ export async function listServiceLetters(branchId: string) {
     .from(serviceLetterRequests)
     .innerJoin(users, eq(users.id, serviceLetterRequests.userId))
     .where(eq(serviceLetterRequests.branchId, branchId))
-    .orderBy(sql`case when ${serviceLetterRequests.status} in ('pending', 'in_progress') then 0 else 1 end`, asc(serviceLetterRequests.neededBy));
+    .orderBy(
+      sql`case when ${serviceLetterRequests.appealOpen} then 0 when ${serviceLetterRequests.status} in ('pending', 'in_progress') then 1 else 2 end`,
+      asc(serviceLetterRequests.neededBy),
+    );
+}
+
+export async function listLetterMessages(requestId: string) {
+  const db = await getDb();
+  return db
+    .select({
+      message: serviceLetterMessages,
+      author: publicUserColumns,
+    })
+    .from(serviceLetterMessages)
+    .leftJoin(users, eq(users.id, serviceLetterMessages.authorUserId))
+    .where(eq(serviceLetterMessages.requestId, requestId))
+    .orderBy(asc(serviceLetterMessages.createdAt));
+}
+
+export async function listLetterMessagesForRequests(requestIds: string[]) {
+  if (!requestIds.length) return [];
+  const db = await getDb();
+  return db
+    .select({
+      message: serviceLetterMessages,
+      author: publicUserColumns,
+    })
+    .from(serviceLetterMessages)
+    .leftJoin(users, eq(users.id, serviceLetterMessages.authorUserId))
+    .where(inArray(serviceLetterMessages.requestId, requestIds))
+    .orderBy(asc(serviceLetterMessages.createdAt));
 }
 
 export async function listAwards(branchId: string) {

@@ -229,7 +229,7 @@ export async function getUserProfile(idOrHandle: string) {
   };
 }
 
-/** Small list for selects: everyone in the branch. */
+/** Small list for selects: everyone in the branch. `canChair` is SB/chapter ExCom or the branch account. */
 export async function branchPeopleOptions(branchId: string) {
   const db = await getDb();
   const rows = await db
@@ -238,5 +238,16 @@ export async function branchPeopleOptions(branchId: string) {
     .innerJoin(users, eq(users.id, roleAssignments.userId))
     .where(eq(roleAssignments.branchId, branchId))
     .orderBy(asc(users.firstName), asc(users.lastName));
-  return rows;
+  const officers = await db
+    .selectDistinct({ userId: roleAssignments.userId })
+    .from(roleAssignments)
+    .innerJoin(users, eq(users.id, roleAssignments.userId))
+    .where(
+      and(
+        eq(roleAssignments.branchId, branchId),
+        or(eq(users.isOwner, true), and(inArray(roleAssignments.role, ["owner", "excom"]), inArray(roleAssignments.scopeType, ["branch", "chapter"]))),
+      ),
+    );
+  const canChair = new Set(officers.map((r) => r.userId));
+  return rows.map((r) => ({ ...r, canChair: canChair.has(r.id) }));
 }

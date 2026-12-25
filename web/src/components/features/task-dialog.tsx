@@ -10,9 +10,9 @@ import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Dialog, DialogContent, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
+import { PersonPicker } from "@/components/ui/person-picker";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { TASK_PRIORITY_LABELS, TASK_STATUS_LABELS, TASK_STATUS_ORDER } from "@/lib/constants";
-import { fullName } from "@/lib/utils";
 
 export type TaskOptions = {
   events: { id: string; title: string }[];
@@ -76,14 +76,7 @@ export function TaskDialog({
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
             <Field name="assigneeUserId" label="Who" optional>
-              <Select defaultValue={t?.assigneeUserId ?? defaults?.assigneeUserId ?? ""}>
-                <option value="">Unassigned</option>
-                {options.people.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {fullName(p)}
-                  </option>
-                ))}
-              </Select>
+              <PersonPicker people={options.people} defaultValue={t?.assigneeUserId ?? defaults?.assigneeUserId ?? ""} emptyLabel="Unassigned" showEmail={false} />
             </Field>
             <Field name="eventId" label="Event" optional>
               <Select defaultValue={t?.eventId ?? defaults?.eventId ?? ""}>

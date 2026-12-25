@@ -9,9 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
+import { PersonPicker } from "@/components/ui/person-picker";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { LEADERSHIP_POLL_LABELS, OC_ROLES } from "@/lib/constants";
-import { fullName } from "@/lib/utils";
 
 const pill =
   "flex cursor-pointer items-center justify-center rounded-xl bg-raised px-3 py-2 text-[13px] font-medium text-ink-secondary ring-1 ring-transparent transition-colors duration-200 hover:text-ink has-[:checked]:bg-primary-bg has-[:checked]:text-primary-text has-[:checked]:ring-primary-ring has-[:focus-visible]:ring-primary";
@@ -92,16 +92,7 @@ export function InviteVolunteerDialog({ eventId, people }: { eventId: string; pe
           <input type="hidden" name="eventId" value={eventId} />
           <FormError />
           <Field name="userId" label="Person">
-            <Select required defaultValue="">
-              <option value="" disabled>
-                Choose a person
-              </option>
-              {people.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {fullName(p)} · {p.email}
-                </option>
-              ))}
-            </Select>
+            <PersonPicker people={people} required showEmail />
           </Field>
           <Field name="role" label="What they will do" hint="Shown on their record and their service letter.">
             <Input list={listId} defaultValue="OC Member" maxLength={60} required />

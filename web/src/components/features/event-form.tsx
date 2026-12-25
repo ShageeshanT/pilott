@@ -8,9 +8,10 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Checkbox, Hint, Input, Select, Switch, Textarea } from "@/components/ui/input";
+import { PersonPicker } from "@/components/ui/person-picker";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { EVENT_TYPE_LABELS } from "@/lib/constants";
-import { chapterShort, fullName, toDateTimeLocal } from "@/lib/utils";
+import { chapterShort, toDateTimeLocal } from "@/lib/utils";
 
 function mayApproveNow(branchWide: boolean, picked: string[], approvable: string[]) {
   if (branchWide) return true;
@@ -27,12 +28,13 @@ export function EventForm({
   canApproveBranchWide = false,
   approvableChapterIds = [],
   pickChair = true,
+  chairChapterIds = [],
   cancelHref,
 }: {
   branchId: string;
   branchSlug: string;
   chapters: { id: string; name: string }[];
-  people: { id: string; firstName: string; lastName: string }[];
+  people: { id: string; firstName: string; lastName: string; canChair?: boolean }[];
   event?: Event;
   /** The chapters already organising the event being edited. */
   chapterIds?: string[];
@@ -40,13 +42,16 @@ export function EventForm({
   canApproveBranchWide?: boolean;
   /** Chapter ids whose ExCom this person sits on. */
   approvableChapterIds?: string[];
-  /** Officers pick a chair. Volunteers who propose are not seated as Chair. */
+  /** SB account or SB ExCom: may name the Chair even on a branch-wide event. */
   pickChair?: boolean;
+  /** Chapter ids whose ExCom may name the Chair once that chapter is organising the event. */
+  chairChapterIds?: string[];
   cancelHref: string;
 }) {
   const e = event;
   const [picked, setPicked] = React.useState<string[]>(() => [...(chapterIds ?? [])]);
   const approveNow = !e && mayApproveNow(canApproveBranchWide, picked, approvableChapterIds);
+  const showChair = pickChair || picked.some((id) => chairChapterIds.includes(id));
 
   function toggleChapter(id: string, on: boolean) {
     setPicked((cur) => (on ? (cur.includes(id) ? cur : [...cur, id]) : cur.filter((x) => x !== id)));
@@ -126,19 +131,12 @@ export function EventForm({
         <Card>
           <CardHeader title="Committee" />
           <CardContent className="space-y-4 pt-0">
-            {pickChair ? (
-            <Field name="leadUserId" label="Event chair" hint="Chairs the organizing committee. Defaults to you.">
-              <Select defaultValue={e?.leadUserId ?? ""}>
-                <option value="">Me</option>
-                {people.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {fullName(p)}
-                  </option>
-                ))}
-              </Select>
+            {showChair ? (
+            <Field name="leadUserId" label="Event chair" hint="Optional. Leave empty and appoint later. The proposer is not the Chair.">
+              <PersonPicker people={people.filter((p) => p.canChair !== false)} defaultValue={e?.leadUserId ?? ""} emptyLabel="Not appointed yet" />
             </Field>
             ) : (
-              <p className="text-xs text-ink-muted">You are proposing this event. The Student Branch account approves it and appoints the Chair. You are not seated as Chair.</p>
+              <p className="text-xs text-ink-muted">You are proposing this event. The Student Branch account or ExCom appoints the Chair. You are not seated as Chair.</p>
             )}
             <Field name="budgetEstimate" label="Estimated budget (LKR)" optional>
               <Input defaultValue={e?.budgetEstimate ?? ""} inputMode="decimal" placeholder="45000" />

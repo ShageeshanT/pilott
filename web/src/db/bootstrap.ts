@@ -62,11 +62,20 @@ export async function bootstrap(db: Db) {
       })
       .returning();
     console.log(`[pilott] Student Branch account ready: ${email}`);
-  } else if (!sb.isOwner || !sb.emailVerifiedAt || !sb.onboardedAt) {
-    await db
-      .update(users)
-      .set({ isOwner: true, emailVerifiedAt: sb.emailVerifiedAt ?? new Date(), onboardedAt: sb.onboardedAt ?? new Date() })
-      .where(eq(users.id, sb.id));
+  } else {
+    const production = process.env.NODE_ENV === "production" || !!process.env.VERCEL;
+    const password = process.env.OWNER_PASSWORD;
+    const usablePassword = password && password !== "change-me-please" && password.length >= 8 ? password : null;
+    const patch: { isOwner?: boolean; emailVerifiedAt?: Date; onboardedAt?: Date; passwordHash?: string; updatedAt: Date } = { updatedAt: new Date() };
+    if (!sb.isOwner) patch.isOwner = true;
+    if (!sb.emailVerifiedAt) patch.emailVerifiedAt = new Date();
+    if (!sb.onboardedAt) patch.onboardedAt = new Date();
+    // Production never overwrites the password. Locally, keep it in sync with OWNER_PASSWORD so
+    // the Student Branch account can be signed in after a seed or a .env change.
+    if (!production && usablePassword) patch.passwordHash = await hashPassword(usablePassword);
+    if (patch.isOwner || patch.emailVerifiedAt || patch.onboardedAt || patch.passwordHash) {
+      await db.update(users).set(patch).where(eq(users.id, sb.id));
+    }
   }
   // There is exactly one Student Branch account. An earlier owner (for example the person who set
   // the app up) keeps every seat they hold, such as SB Chair, but not the platform-owner flag.

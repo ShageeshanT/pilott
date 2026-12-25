@@ -26,7 +26,7 @@ import type { InvitePerson } from "@/components/features/volunteer/event-dialogs
 import { FeedbackCard, SeatNotice, VolunteersCard, type Participant } from "@/components/features/volunteer/event-volunteers";
 import { getBranchContext } from "@/lib/branch-context";
 import { DONE_EVENT_STATUSES, EVENT_STATUS_COLORS, EVENT_STATUS_LABELS, EVENT_TYPE_COLORS, EVENT_TYPE_LABELS, OPEN_EVENT_STATUSES, type ChipColor } from "@/lib/constants";
-import { canApproveEvent, canEditTask, canManageEvent, canSeeEventPeople, isEventExcom, isTeamMember } from "@/lib/permissions";
+import { canAppointEventChair, canApproveEvent, canEditTask, canManageEvent, canSeeEventPeople, isEventExcom, isTeamMember } from "@/lib/permissions";
 import { chapterShort, cn, formatDateTime, fullName, pluralize } from "@/lib/utils";
 
 function money(v: string | null) {
@@ -44,6 +44,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
   const { event, lead, chapters: organisers, committee, teams } = data;
   const scope = { ...event, chapterIds: organisers.map((c) => c.id) };
   const canManage = canManageEvent(user, scope);
+  const canAppointChair = canAppointEventChair(user, scope);
   const canApprove = canApproveEvent(user, scope);
   const editing = sp.edit === "1" && canManage;
 
@@ -66,6 +67,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
           people={options.people}
           event={event}
           chapterIds={scope.chapterIds}
+          pickChair={canAppointChair}
           canApproveBranchWide={false}
           approvableChapterIds={[]}
           cancelHref={`${base}/events/${event.id}`}
@@ -199,7 +201,8 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
                   branchId={branch.id}
                   eventId={event.id}
                   people={options.people}
-                  defaultPosition={hasChair ? "Vice Chair" : "Chair"}
+                  canAppointChair={canAppointChair}
+                  defaultPosition={hasChair || !canAppointChair ? "Vice Chair" : "Chair"}
                   trigger={
                     <Button variant="secondary" size="sm">
                       <UserPlus /> Appoint

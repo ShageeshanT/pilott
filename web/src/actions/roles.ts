@@ -7,10 +7,10 @@ import { getDb } from "@/db/client";
 import { chapters, events, eventVolunteers, roleAssignments, studentBranches, teams, users } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { fail, optStr, str, strList, succeed, type ActionState } from "@/lib/action-state";
-import { canManageBranch, canManageChapter, canManageEvent, canManageTeam } from "@/lib/permissions";
+import { canAppointEventChair, canManageBranch, canManageChapter, canManageEvent, canManageTeam } from "@/lib/permissions";
 import { logActivity } from "@/lib/activity";
 import { withChapters, withTeamChapters } from "@/lib/event-chapters";
-import { setEventChair } from "@/lib/event-committee";
+import { setEventChair, userMayChairEvent } from "@/lib/event-committee";
 import { fullName } from "@/lib/utils";
 
 const dateOpt = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal(""));
@@ -102,10 +102,17 @@ export async function assignEventOfficer(_prev: ActionState, fd: FormData): Prom
   const db = await getDb();
   const [ev] = await db.select().from(events).where(eq(events.id, eventId)).limit(1);
   if (!ev) return fail("Event not found.");
-  if (!canManageEvent(me, await withChapters(db, ev))) return fail("Only the event committee or the ExCom above it can appoint here.");
+  const scoped = await withChapters(db, ev);
+  if (!canManageEvent(me, scoped)) return fail("Only the event committee or the ExCom above it can appoint here.");
   if (!userId) return fail("Pick a person.", { userId: "Required" });
   if (!(await inBranch(userId, ev.branchId))) return fail("That person is not part of this branch yet.");
   const positionTitle = optStr(fd, "positionTitle") ?? "Committee Member";
+  if (positionTitle === "Chair") {
+    if (!canAppointEventChair(me, scoped)) return fail("Only the Student Branch account or ExCom can appoint the Chair.");
+    if (!(await userMayChairEvent(db, userId, ev.branchId))) {
+      return fail("Only someone on the SB or chapter ExCom can be event Chair. Volunteers stay on teams or as committee members.");
+    }
+  }
 
   await db
     .insert(roleAssignments)
@@ -140,17 +147,16 @@ export async function removeRole(fd: FormData): Promise<ActionState> {
     await db.delete(roleAssignments).where(eq(roleAssignments.id, id));
   } else if (ra.scopeType === "event") {
     const [ev] = await db.select().from(events).where(eq(events.id, ra.scopeId!)).limit(1);
-    if (!ev || !canManageEvent(me, await withChapters(db, ev))) return fail("Not allowed.");
+    if (!ev) return fail("Not allowed.");
+    const scoped = await withChapters(db, ev);
+    if (!canManageEvent(me, scoped)) return fail("Not allowed.");
+    if (ra.positionTitle === "Chair" && !canAppointEventChair(me, scoped)) {
+      return fail("Only the Student Branch account or ExCom can remove the Chair.");
+    }
     await db.delete(roleAssignments).where(eq(roleAssignments.id, id));
     if (ev.leadUserId === ra.userId) {
-      // The Chair left: hand the event to whoever else sits on the committee, or nobody.
-      const [next] = await db
-        .select({ userId: roleAssignments.userId })
-        .from(roleAssignments)
-        .where(and(eq(roleAssignments.scopeType, "event"), eq(roleAssignments.scopeId, ev.id)))
-        .limit(1);
-      if (next) await setEventChair(db, ev.id, next.userId, me.id);
-      else await db.update(events).set({ leadUserId: null, updatedAt: new Date() }).where(eq(events.id, ev.id));
+      // Chair is named by the Student Branch account or ExCom, not by whoever is next on the committee.
+      await db.update(events).set({ leadUserId: null, updatedAt: new Date() }).where(eq(events.id, ev.id));
     }
   } else if (ra.scopeType === "team") {
     const [team] = await db.select().from(teams).where(eq(teams.id, ra.scopeId!)).limit(1);

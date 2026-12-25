@@ -27,13 +27,13 @@ export function DialogContent({
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim/60 backdrop-blur-[2px] data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out" />
       <DialogPrimitive.Content
         className={cn(
-          "fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-[28px] bg-surface shadow-[var(--shadow-pop)] outline-none data-[state=open]:animate-pop data-[state=closed]:animate-pop-out",
+          "fixed left-1/2 top-1/2 z-50 flex max-h-[min(90vh,100dvh-1.5rem)] w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-[24px] bg-surface shadow-[var(--shadow-pop)] outline-none data-[state=open]:animate-pop data-[state=closed]:animate-pop-out sm:w-[calc(100%-2rem)] sm:rounded-[28px]",
           widths[size],
           className,
         )}
         {...props}
       >
-        <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-3">
+        <div className="flex items-start justify-between gap-3 px-4 pt-4 pb-3 sm:gap-4 sm:px-6 sm:pt-5">
           <div>
             <DialogPrimitive.Title className="text-[19px] font-semibold leading-tight tracking-[-0.01em]">{title}</DialogPrimitive.Title>
             {description ? (
@@ -46,12 +46,20 @@ export function DialogContent({
             <X className="size-4" />
           </DialogPrimitive.Close>
         </div>
-        <div className="scrollbar-thin overflow-y-auto px-6 pb-6 pt-1">{children}</div>
+        <div className="scrollbar-thin overflow-y-auto px-4 pb-5 pt-1 sm:px-6 sm:pb-6">{children}</div>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );
 }
 
 export function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("mt-5 flex items-center justify-end gap-2", className)} {...props} />;
+  return (
+    <div
+      className={cn(
+        "mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end [&_button]:w-full sm:[&_button]:w-auto",
+        className,
+      )}
+      {...props}
+    />
+  );
 }

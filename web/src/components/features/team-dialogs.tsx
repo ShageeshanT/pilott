@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Checkbox, Input, Select, Textarea } from "@/components/ui/input";
+import { PersonPicker } from "@/components/ui/person-picker";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { CHIP_COLORS, EVENT_TEAM_SUGGESTIONS } from "@/lib/constants";
 import { chipClass } from "@/components/ui/badge";
@@ -114,14 +115,7 @@ export function TeamDialog({
           ) : null}
           {!team ? (
             <Field name="leadUserId" label="Team lead" optional>
-              <Select defaultValue="">
-                <option value="">Decide later</option>
-                {people.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {fullName(p)}
-                  </option>
-                ))}
-              </Select>
+              <PersonPicker people={people} emptyLabel="Decide later" />
             </Field>
           ) : null}
           {team ? (

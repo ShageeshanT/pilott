@@ -10,10 +10,10 @@ import { getCurrentUser } from "@/lib/auth";
 import { fail, fromZod, str, succeed, type ActionState } from "@/lib/action-state";
 import { EVENT_STATUS_LABELS } from "@/lib/constants";
 import { branchMayCreateEvents } from "@/lib/billing";
-import { canApproveEvent, canManageEvent, canPropose, isVolunteerOnly } from "@/lib/permissions";
+import { canAppointEventChair, canApproveEvent, canManageEvent, canPropose } from "@/lib/permissions";
 import { logActivity } from "@/lib/activity";
 import { branchChapterIds, setEventChapters, withChapters } from "@/lib/event-chapters";
-import { clearEventSeats, setEventChair } from "@/lib/event-committee";
+import { clearEventSeats, setEventChair, userMayChairEvent } from "@/lib/event-committee";
 
 const eventSchema = z.object({
   title: z.string().min(3, "Give the event a title").max(160),
@@ -70,6 +70,16 @@ export async function createEvent(_prev: ActionState, fd: FormData): Promise<Act
   const chapterId = chapterIds[0] ?? null;
   const approveNow = fd.get("approveNow") === "on" && canApproveEvent(me, { branchId, chapterId, chapterIds });
 
+  // Anyone in the branch may propose. The proposer is never seated as Chair;
+  // the Student Branch account or ExCom appoints the Chair afterwards.
+  let leadUserId: string | null = null;
+  if (e.leadUserId && canAppointEventChair(me, { branchId, chapterId, chapterIds })) {
+    if (!(await userMayChairEvent(db, e.leadUserId, branchId))) {
+      return fail("Only someone on the SB or chapter ExCom can be event Chair.");
+    }
+    leadUserId = e.leadUserId;
+  }
+
   const [event] = await db
     .insert(events)
     .values({
@@ -84,13 +94,12 @@ export async function createEvent(_prev: ActionState, fd: FormData): Promise<Act
       venue: e.venue || null,
       isOnline: e.isOnline,
       budgetEstimate: e.budgetEstimate || null,
-      leadUserId: isVolunteerOnly(me, branchId) ? null : e.leadUserId || me.id,
+      leadUserId,
       createdById: me.id,
     })
     .returning();
 
   await setEventChapters(db, event.id, chapterIds);
-  // Volunteers who propose are not made Chair. Officers appoint the committee after approval.
   if (event.leadUserId) await setEventChair(db, event.id, event.leadUserId, me.id);
 
   await logActivity(db, { branchId, actorUserId: me.id, action: "event.created", entityType: "event", entityId: event.id, summary: `Event "${event.title}" ${approveNow ? "created and approved" : "proposed"}` });
@@ -105,7 +114,8 @@ export async function updateEvent(_prev: ActionState, fd: FormData): Promise<Act
   const db = await getDb();
   const [ev] = await db.select().from(events).where(eq(events.id, eventId)).limit(1);
   if (!ev) return fail("Event not found.");
-  if (!canManageEvent(me, await withChapters(db, ev))) return fail("Not allowed.");
+  const scoped = await withChapters(db, ev);
+  if (!canManageEvent(me, scoped)) return fail("Not allowed.");
   const parsed = readEvent(fd);
   if (!parsed.success) return fromZod(parsed.error);
   const e = parsed.data;
@@ -114,7 +124,17 @@ export async function updateEvent(_prev: ActionState, fd: FormData): Promise<Act
   if (startsAt && endsAt && endsAt < startsAt) return fail("End must be after start.", { endsAt: "Before start" });
   const chapterIds = await branchChapterIds(db, ev.branchId, e.chapterIds);
   if (chapterIds.length !== new Set(e.chapterIds).size) return fail("One of those chapters was not found.", { chapterIds: "Pick again" });
-  const leadUserId = e.leadUserId || ev.leadUserId;
+  let leadUserId = ev.leadUserId;
+  const nextLead = e.leadUserId || ev.leadUserId;
+  if (nextLead !== ev.leadUserId) {
+    if (!canAppointEventChair(me, { branchId: ev.branchId, chapterId: chapterIds[0] ?? null, chapterIds })) {
+      return fail("Only the Student Branch account or ExCom can appoint the Chair.");
+    }
+    if (nextLead && !(await userMayChairEvent(db, nextLead, ev.branchId))) {
+      return fail("Only someone on the SB or chapter ExCom can be event Chair.");
+    }
+    leadUserId = nextLead;
+  }
 
   await db
     .update(events)

@@ -311,7 +311,7 @@ export function AppShell({
           </div>
         </header>
         <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
-          <main className={cn("mx-auto w-full px-3.5 py-4 sm:px-6 lg:px-8 lg:py-7", wide ? "max-w-[1360px]" : "max-w-6xl")}>
+          <main className={cn("mx-auto w-full overflow-x-hidden px-3.5 py-4 sm:px-6 lg:px-8 lg:py-7", wide ? "max-w-[1360px]" : "max-w-6xl")}>
             {/* Each top-level block of the page (or its loading skeleton) settles in as it arrives. */}
             <div className="page-in">{children}</div>
           </main>

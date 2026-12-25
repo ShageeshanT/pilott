@@ -1,6 +1,6 @@
 import { CalendarClock, Clock, Download, FileCheck2, FileText } from "lucide-react";
-import { getServiceLetter, getVolunteerRecord } from "@/data/volunteering";
-import { ServiceLetterForm } from "@/components/features/volunteer/letter-forms";
+import { getServiceLetter, getVolunteerRecord, listLetterMessages } from "@/data/volunteering";
+import { LetterThread, ServiceLetterForm, VolunteerLetterFollowUp } from "@/components/features/volunteer/letter-forms";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants, ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -22,9 +22,9 @@ function Rule({ icon, children }: { icon: React.ReactNode; children: React.React
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3 py-2.5 text-[13.5px]">
-      <dt className="text-ink-secondary">{label}</dt>
-      <dd className="font-semibold tabular-nums">{children}</dd>
+    <div className="flex items-start justify-between gap-3 py-2.5 text-[13.5px]">
+      <dt className="shrink-0 text-ink-secondary">{label}</dt>
+      <dd className="min-w-0 text-right font-semibold tabular-nums">{children}</dd>
     </div>
   );
 }
@@ -35,6 +35,14 @@ export default async function ServiceLetterPage({ params }: PageProps<"/b/[slug]
   const { branch, user, base } = await getBranchContext(slug);
   const year = new Date().getFullYear();
   const [existing, record] = await Promise.all([getServiceLetter(branch.id, user.id, year), getVolunteerRecord(user.id, branch.id)]);
+  const thread = existing ? await listLetterMessages(existing.id) : [];
+  const messages = thread.map((r) => ({
+    id: r.message.id,
+    kind: r.message.kind,
+    body: r.message.body,
+    createdAt: r.message.createdAt,
+    author: r.author,
+  }));
   const experiences = record.past.map((e) => ({
     eventId: e.event.id,
     title: e.event.title,
@@ -80,11 +88,17 @@ export default async function ServiceLetterPage({ params }: PageProps<"/b/[slug]
               </Notice>
             ) : null}
             {canDownload ? (
-              <a href={`/api/service-letter/${existing.id}`} className={buttonVariants({ className: "mt-4" })}>
+              <a href={`/api/service-letter/${existing.id}`} className={buttonVariants({ className: "mt-4 w-full sm:w-auto" })}>
                 <Download /> Download the letter (PDF)
               </a>
             ) : null}
-            <p className="mt-4 text-[12.5px] text-ink-muted">One request a year. For changes, talk to the SB ExCom.</p>
+            {existing.appealOpen ? (
+              <Notice tone="warning" className="mt-4" title="Appeal with the ExCom">
+                They have your note and will reply or re-issue the letter if it needs to change.
+              </Notice>
+            ) : null}
+            <LetterThread items={messages} />
+            <VolunteerLetterFollowUp requestId={existing.id} />
           </CardContent>
         </Card>
       ) : experiences.length ? (

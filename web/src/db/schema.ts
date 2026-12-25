@@ -473,9 +473,29 @@ export const serviceLetterRequests = pgTable(
     // Internal note from the ExCom; the volunteer only sees it when the request is rejected.
     adminNote: text("admin_note"),
     processedById: uuid("processed_by_id").references(() => users.id, { onDelete: "set null" }),
+    // Volunteer asked the ExCom to look again (wrong hours, missing event, a problem with the PDF).
+    appealOpen: boolean("appeal_open").notNull().default(false),
     ...timestamps,
   },
   (t) => [uniqueIndex("service_letters_user_year_idx").on(t.branchId, t.userId, t.year), index("service_letters_branch_status_idx").on(t.branchId, t.status)],
+);
+
+export const serviceLetterMessageKindEnum = pgEnum("service_letter_message_kind", ["appeal", "comment", "reply", "reissue"]);
+export type ServiceLetterMessageKind = (typeof serviceLetterMessageKindEnum.enumValues)[number];
+
+export const serviceLetterMessages = pgTable(
+  "service_letter_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    requestId: uuid("request_id")
+      .notNull()
+      .references(() => serviceLetterRequests.id, { onDelete: "cascade" }),
+    authorUserId: uuid("author_user_id").references(() => users.id, { onDelete: "set null" }),
+    kind: serviceLetterMessageKindEnum("kind").notNull(),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("service_letter_messages_request_idx").on(t.requestId, t.createdAt)],
 );
 
 export const awards = pgTable(
@@ -574,6 +594,7 @@ export type Activity = typeof activityLog.$inferSelect;
 export type EventVolunteer = typeof eventVolunteers.$inferSelect;
 export type VolunteerFeedback = typeof volunteerFeedback.$inferSelect;
 export type ServiceLetterRequest = typeof serviceLetterRequests.$inferSelect;
+export type ServiceLetterMessage = typeof serviceLetterMessages.$inferSelect;
 export type Award = typeof awards.$inferSelect;
 export type BranchSubscription = typeof branchSubscriptions.$inferSelect;
 export type BillingEvent = typeof billingEvents.$inferSelect;

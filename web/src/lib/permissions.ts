@@ -91,6 +91,11 @@ export function canManageEvent(u: CurrentUser, ev: ChapterScoped & { id: string;
   return canManageBranch(u, ev.branchId) || onAChapterExcom(u, ev);
 }
 
+/** Names the event Chair: Student Branch account, SB ExCom, or the ExCom of a chapter organising it. Not the event OC. */
+export function canAppointEventChair(u: CurrentUser, ev: ChapterScoped & { branchId: string }) {
+  return canManageBranch(u, ev.branchId) || onAChapterExcom(u, ev);
+}
+
 /**
  * Approving, cancelling or deleting an event is only the Student Branch account.
  * SB and chapter ExCom may propose and then run the event; they cannot approve their own (or anyone else's) proposal.

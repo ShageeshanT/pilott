@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { awards, events, eventVolunteers, leadershipPollEnum, roleAssignments, serviceLetterRequests, serviceLetterStatusEnum, users, volunteerFeedback } from "@/db/schema";
+import { awards, events, eventVolunteers, leadershipPollEnum, roleAssignments, serviceLetterMessages, serviceLetterRequests, serviceLetterStatusEnum, users, volunteerFeedback } from "@/db/schema";
 import { findSeat, getVolunteerRecord } from "@/data/volunteering";
 import { getCurrentUser } from "@/lib/auth";
 import { fail, fromZod, str, strList, succeed, type ActionState } from "@/lib/action-state";
@@ -383,6 +383,90 @@ export async function updateServiceLetter(_prev: ActionState, fd: FormData): Pro
   }
   revalidatePath("/", "layout");
   return succeed("Request updated.");
+}
+
+const letterMessageSchema = z.object({
+  body: z.string().trim().min(8, "Write a bit more so they know what to look at").max(2000),
+  kind: z.enum(["appeal", "comment", "reply"]),
+});
+
+/** Volunteer: appeal or comment. ExCom: reply. Re-issue is a separate action. */
+export async function postLetterMessage(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const me = await getCurrentUser();
+  if (!me) return fail("Sign in first.");
+  const requestId = str(fd, "requestId");
+  if (!UUID.safeParse(requestId).success) return fail("Request not found.");
+  const parsed = letterMessageSchema.safeParse({ body: str(fd, "body"), kind: str(fd, "kind") || "comment" });
+  if (!parsed.success) return fromZod(parsed.error);
+  const db = await getDb();
+  const [row] = await db.select().from(serviceLetterRequests).where(eq(serviceLetterRequests.id, requestId)).limit(1);
+  if (!row) return fail("Request not found.");
+  const asExcom = canManageBranch(me, row.branchId);
+  const asOwner = row.userId === me.id;
+  if (!asExcom && !asOwner) return fail("Not allowed.");
+  const kind = parsed.data.kind;
+  if (kind === "reply" && !asExcom) return fail("The ExCom sends the reply.");
+  if ((kind === "appeal" || kind === "comment") && !asOwner) return fail("Use Reply from here.");
+
+  await db.insert(serviceLetterMessages).values({ requestId: row.id, authorUserId: me.id, kind, body: parsed.data.body });
+  if (kind === "appeal" || kind === "comment") {
+    await db.update(serviceLetterRequests).set({ appealOpen: true, updatedAt: new Date() }).where(eq(serviceLetterRequests.id, row.id));
+  } else if (kind === "reply" && fd.get("closeAppeal") === "on") {
+    await db.update(serviceLetterRequests).set({ appealOpen: false, updatedAt: new Date() }).where(eq(serviceLetterRequests.id, row.id));
+  }
+  const name = await personName(row.userId);
+  await logActivity(db, {
+    branchId: row.branchId,
+    actorUserId: me.id,
+    action: kind === "reply" ? "letter.reply" : "letter.appeal",
+    entityType: "user",
+    entityId: row.userId,
+    summary: kind === "reply" ? `ExCom replied on ${name}'s service letter` : `${name} ${kind === "appeal" ? "appealed" : "commented on"} their service letter`,
+  });
+  revalidatePath("/", "layout");
+  return succeed(kind === "reply" ? "Reply sent." : kind === "appeal" ? "Appeal sent. The ExCom will review it." : "Comment sent.");
+}
+
+/** SB ExCom prepares the letter again after an appeal (PDF is generated from current verified hours). */
+export async function reissueServiceLetter(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const me = await getCurrentUser();
+  if (!me) return fail("Sign in first.");
+  const requestId = str(fd, "requestId");
+  if (!UUID.safeParse(requestId).success) return fail("Request not found.");
+  const note = str(fd, "body").trim().slice(0, 2000);
+  const db = await getDb();
+  const [row] = await db.select().from(serviceLetterRequests).where(eq(serviceLetterRequests.id, requestId)).limit(1);
+  if (!row) return fail("Request not found.");
+  if (!canManageBranch(me, row.branchId)) return fail("Only the SB ExCom can re-issue a letter.");
+  await db
+    .update(serviceLetterRequests)
+    .set({ status: "ready", appealOpen: false, processedById: me.id, updatedAt: new Date() })
+    .where(eq(serviceLetterRequests.id, row.id));
+  await db.insert(serviceLetterMessages).values({
+    requestId: row.id,
+    authorUserId: me.id,
+    kind: "reissue",
+    body: note || "The letter was prepared again. Download the new PDF.",
+  });
+  const name = await personName(row.userId);
+  await logActivity(db, { branchId: row.branchId, actorUserId: me.id, action: "letter.reissued", entityType: "user", entityId: row.userId, summary: `${name}'s service letter was re-issued` });
+  revalidatePath("/", "layout");
+  return succeed("Letter re-issued. They can download the updated PDF.");
+}
+
+/** Close an appeal after a reply, without changing the letter. */
+export async function closeLetterAppeal(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const me = await getCurrentUser();
+  if (!me) return fail("Sign in first.");
+  const requestId = str(fd, "requestId");
+  if (!UUID.safeParse(requestId).success) return fail("Request not found.");
+  const db = await getDb();
+  const [row] = await db.select().from(serviceLetterRequests).where(eq(serviceLetterRequests.id, requestId)).limit(1);
+  if (!row) return fail("Request not found.");
+  if (!canManageBranch(me, row.branchId)) return fail("Only the SB ExCom can close an appeal.");
+  await db.update(serviceLetterRequests).set({ appealOpen: false, updatedAt: new Date() }).where(eq(serviceLetterRequests.id, row.id));
+  revalidatePath("/", "layout");
+  return succeed("Appeal closed.");
 }
 
 // ---------- Awards ----------

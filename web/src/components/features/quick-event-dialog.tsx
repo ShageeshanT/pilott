@@ -44,7 +44,7 @@ export function QuickEventDialog({
         description={
           canApproveNow
             ? "A title is enough. Tick approve if it should skip the proposal queue."
-            : "A title is enough. Add dates, venue and budget once it is approved."
+            : "A title is enough. Add dates, venue and budget once it is approved. You are not seated as Chair."
         }
       >
         <ActionForm key={String(open)} action={createEvent} className="space-y-4">
