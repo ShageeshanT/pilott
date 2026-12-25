@@ -8,7 +8,7 @@ import { branchRank, canManageBranch, RANK } from "@/lib/permissions";
 import { listBranches } from "@/data/branches";
 import { volunteerNavCounts } from "@/data/volunteering";
 import { SIDEBAR_COOKIE } from "@/lib/sidebar";
-import type { NavGroup, ShellUser } from "./app-shell";
+import type { NavGroup, NavItem, ShellUser } from "./app-shell";
 
 export function toShellUser(u: CurrentUser): ShellUser {
   return {
@@ -58,9 +58,9 @@ export async function branchNav(user: CurrentUser, branch: { id: string; slug: s
   const proposed = proposedRow?.n ?? 0;
 
   const volunteerOnly = !user.isOwner && branchRank(user, branch.id) <= RANK.volunteer;
-  const mainItems = [
-    { href: base, label: "Home", icon: "home" as const, exact: true, badge: waiting.toVerify || undefined },
-    { href: `${base}/events`, label: "Events", icon: "calendar" as const, badge: proposed || undefined },
+  const mainItems: NavItem[] = [
+    { href: base, label: "Home", icon: "home", exact: true, badge: waiting.toVerify || undefined },
+    { href: `${base}/events`, label: "Events", icon: "calendar", badge: proposed || undefined },
   ];
   if (!volunteerOnly) {
     mainItems.push(

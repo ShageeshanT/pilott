@@ -75,6 +75,9 @@ export type Engagement = {
   /** The event teams they sit on. */
   teams: string[];
   feedback: PublicFeedback | null;
+  /** True when they hold a named OC seat (not only an event-team membership). */
+  onRegistry: boolean;
+  leaveReason: string | null;
 };
 
 /** A seat that runs all year rather than for one event: SB ExCom, a chapter ExCom, a standing team. */
