@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BadgeCheck, Check, ClipboardList, HandHeart, Hourglass, Mail, Star, UserMinus, Users, X } from "lucide-react";
-import { removeVolunteer, respondToInvite, reviewJoinRequest, withdrawFromEvent } from "@/actions/volunteering";
+import { removeVolunteer, respondToInvite, reviewJoinRequest, reviewLeaveRequest, withdrawFromEvent } from "@/actions/volunteering";
 import type { PublicUser } from "@/data/people";
 import type { PublicFeedback, VolunteerRecord } from "@/data/volunteering";
 import type { EventVolunteer, VolunteerFeedback } from "@/db/schema";
@@ -12,7 +12,7 @@ import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Notice } from "@/components/ui/notice";
 import { LEADERSHIP_POLL_LABELS, MAX_ACTIVE_OCS, OC_STATUS_COLORS, OC_STATUS_LABELS } from "@/lib/constants";
 import { fullName, pluralize } from "@/lib/utils";
-import { AskToVolunteerDialog, InviteVolunteerDialog, VerifyFeedbackDialog, type InvitePerson } from "./event-dialogs";
+import { AskToVolunteerDialog, InviteVolunteerDialog, LeaveOcDialog, VerifyFeedbackDialog, type InvitePerson } from "./event-dialogs";
 
 export type SeatRow = { seat: EventVolunteer; user: PublicUser };
 export type Participant = { user: PublicUser; role: string };
@@ -124,19 +124,22 @@ export function SeatNotice({
     );
   }
   if (mySeat?.status === "registered") {
+    if (mySeat.leaveReason) {
+      return (
+        <Notice className="mt-4" icon={<Hourglass />} title="Leave request sent">
+          You stay on this OC until an officer approves it. Reason: “{mySeat.leaveReason}”
+        </Notice>
+      );
+    }
     return (
       <Notice
         className="mt-4"
         tone="success"
         icon={<BadgeCheck />}
         title={`You are on this OC as ${mySeat.role}`}
-        action={
-          <ConfirmButton action={withdrawFromEvent} payload={{ eventId: event.id }} size="sm" variant="ghost" confirm="Leave this OC? Your slot is freed.">
-            Leave the OC
-          </ConfirmButton>
-        }
+        action={<LeaveOcDialog eventId={event.id} eventTitle={event.title} />}
       >
-        It shows on your volunteering record. Feedback opens when the event is completed.
+        It shows on your volunteering record. To leave, send a reason; an officer has to approve it.
       </Notice>
     );
   }
@@ -156,6 +159,7 @@ export function VolunteersCard({ eventId, rows, canManage, canInvite, people }: 
   if (!shown.length && !canInvite) return null;
   const registered = rows.filter((r) => r.seat.status === "registered").length;
   const waiting = rows.filter((r) => r.seat.status === "requested").length;
+  const leaving = rows.filter((r) => r.seat.status === "registered" && r.seat.leaveReason).length;
   return (
     <Card id="volunteers" className="scroll-mt-6">
       <CardHeader
@@ -163,7 +167,7 @@ export function VolunteersCard({ eventId, rows, canManage, canInvite, people }: 
         icon={<Users />}
         description={
           shown.length
-            ? [registered ? `${registered} on the OC` : null, canManage && waiting ? `${waiting} asked to join` : null].filter(Boolean).join("·") || "Invitations sent, nobody confirmed yet."
+            ? [registered ? `${registered} on the OC` : null, canManage && waiting ? `${waiting} asked to join` : null, canManage && leaving ? `${leaving} asked to leave` : null].filter(Boolean).join(" · ") || "Invitations sent, nobody confirmed yet."
             : "People who help on the day without a committee seat or a team. Members can also ask to join from the project registry."
         }
         actions={canInvite ? <InviteVolunteerDialog eventId={eventId} people={people} /> : null}
@@ -177,7 +181,13 @@ export function VolunteersCard({ eventId, rows, canManage, canInvite, people }: 
                 <Link href={`/u/${user.handle ?? user.id}`} className="block truncate text-sm font-semibold hover:text-primary-text">
                   {fullName(user)}
                 </Link>
-                <div className="truncate text-xs text-ink-muted">{seat.status === "requested" && seat.note ? `“${seat.note}”` : seat.role}</div>
+                <div className="truncate text-xs text-ink-muted">
+                  {seat.status === "registered" && seat.leaveReason
+                    ? `Wants to leave: “${seat.leaveReason}”`
+                    : seat.status === "requested" && seat.note
+                      ? `“${seat.note}”`
+                      : seat.role}
+                </div>
               </div>
               {seat.status !== "registered" || canManage ? (
                 <Badge color={OC_STATUS_COLORS[seat.status]} size="xs">
@@ -192,6 +202,15 @@ export function VolunteersCard({ eventId, rows, canManage, canInvite, people }: 
                     </ConfirmButton>
                     <ConfirmButton action={reviewJoinRequest} payload={{ seatId: seat.id, answer: "decline" }} size="xs" variant="ghost" confirm={`Decline ${user.firstName}'s request?`}>
                       Decline
+                    </ConfirmButton>
+                  </span>
+                ) : seat.status === "registered" && seat.leaveReason ? (
+                  <span className="flex items-center gap-1.5">
+                    <ConfirmButton action={reviewLeaveRequest} payload={{ seatId: seat.id, answer: "accept" }} size="xs" confirm={`Remove ${fullName(user)} from the OC?`}>
+                      <Check /> Approve leave
+                    </ConfirmButton>
+                    <ConfirmButton action={reviewLeaveRequest} payload={{ seatId: seat.id, answer: "decline" }} size="xs" variant="ghost">
+                      Keep on OC
                     </ConfirmButton>
                   </span>
                 ) : (

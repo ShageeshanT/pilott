@@ -106,7 +106,7 @@ export const getVolunteerRecord = cache(async (userId: string, branchId?: string
   }
   const [roles, seats, awardRows] = await Promise.all([
     db.select().from(roleAssignments).where(and(...roleConds)).orderBy(asc(roleAssignments.createdAt)),
-    db.select({ eventId: eventVolunteers.eventId, role: eventVolunteers.role }).from(eventVolunteers).where(and(...seatConds)),
+    db.select({ eventId: eventVolunteers.eventId, role: eventVolunteers.role, leaveReason: eventVolunteers.leaveReason }).from(eventVolunteers).where(and(...seatConds)),
     db.select().from(awards).where(and(...awardConds)).orderBy(desc(awards.periodYear), desc(awards.createdAt)),
   ]);
 
@@ -120,18 +120,22 @@ export const getVolunteerRecord = cache(async (userId: string, branchId?: string
   const chapterMap = new Map(chapterRows.map((c) => [c.id, c]));
 
   // One entry per event, keeping the most senior seat as the headline role.
-  const seatByEvent = new Map<string, { role: string; rank: number; teams: string[] }>();
-  const put = (eventId: string, role: string, rank: number, team?: string) => {
+  const seatByEvent = new Map<string, { role: string; rank: number; teams: string[]; onRegistry: boolean; leaveReason: string | null }>();
+  const put = (eventId: string, role: string, rank: number, extra?: { team?: string; onRegistry?: boolean; leaveReason?: string | null }) => {
     const cur = seatByEvent.get(eventId);
     if (!cur) {
-      seatByEvent.set(eventId, { role, rank, teams: team ? [team] : [] });
+      seatByEvent.set(eventId, { role, rank, teams: extra?.team ? [extra.team] : [], onRegistry: extra?.onRegistry ?? false, leaveReason: extra?.leaveReason ?? null });
       return;
     }
     if (rank > cur.rank) {
       cur.role = role;
       cur.rank = rank;
     }
-    if (team && !cur.teams.includes(team)) cur.teams.push(team);
+    if (extra?.team && !cur.teams.includes(extra.team)) cur.teams.push(extra.team);
+    if (extra?.onRegistry) {
+      cur.onRegistry = true;
+      cur.leaveReason = extra.leaveReason ?? cur.leaveReason;
+    }
   };
   const standing: StandingSeat[] = [];
   for (const r of roles) {
@@ -142,7 +146,7 @@ export const getVolunteerRecord = cache(async (userId: string, branchId?: string
     } else if (r.scopeType === "team") {
       const team = teamMap.get(r.scopeId);
       if (!team) continue;
-      if (team.eventId) put(team.eventId, r.role === "lead" ? "Team lead" : "Team member", r.role === "lead" ? 3 : 2, team.name);
+      if (team.eventId) put(team.eventId, r.role === "lead" ? "Team lead" : "Team member", r.role === "lead" ? 3 : 2, { team: team.name });
       else standing.push({ id: r.id, title: r.role === "lead" ? "Team lead" : "Team member", where: team.name, kind: "team", ...term });
     } else if (r.scopeType === "chapter") {
       standing.push({ id: r.id, title: r.positionTitle ?? "Committee member", where: chapterMap.get(r.scopeId)?.name ?? "Chapter", kind: "chapter", ...term });
@@ -150,7 +154,7 @@ export const getVolunteerRecord = cache(async (userId: string, branchId?: string
       standing.push({ id: r.id, title: r.positionTitle ?? "ExCom member", where: "Student Branch ExCom", kind: "branch", ...term });
     }
   }
-  for (const s of seats) put(s.eventId, s.role, 1);
+  for (const s of seats) put(s.eventId, s.role, 1, { onRegistry: true, leaveReason: s.leaveReason });
   const kindOrder = { branch: 0, chapter: 1, team: 2 };
   standing.sort((a, b) => kindOrder[a.kind] - kindOrder[b.kind]);
 
@@ -167,7 +171,7 @@ export const getVolunteerRecord = cache(async (userId: string, branchId?: string
   const feedbackMap = new Map(feedbackRows.map((f) => [f.eventId, f as PublicFeedback]));
   const engagements: Engagement[] = eventRows.map(({ event, chapterNames: names }) => {
     const seat = seatByEvent.get(event.id)!;
-    return { event, chapterNames: names, role: seat.role, teams: seat.teams, feedback: feedbackMap.get(event.id) ?? null };
+    return { event, chapterNames: names, role: seat.role, teams: seat.teams, feedback: feedbackMap.get(event.id) ?? null, onRegistry: seat.onRegistry, leaveReason: seat.leaveReason };
   });
 
   const active = engagements.filter((e) => OPEN_EVENT_STATUSES.includes(e.event.status)).sort(byStart(1));
@@ -284,12 +288,37 @@ export async function getJoinRequests(branchId: string, user: CurrentUser) {
   return rows.filter((r) => canManageEvent(user, { ...r.event, chapterIds: r.chapterIds }));
 }
 
+/** Registered volunteers who asked to leave an event this person runs. */
+export async function getLeaveRequests(branchId: string, user: CurrentUser) {
+  const db = await getDb();
+  const rows = await db
+    .select({
+      seat: { id: eventVolunteers.id, role: eventVolunteers.role, leaveReason: eventVolunteers.leaveReason, createdAt: eventVolunteers.updatedAt },
+      person: publicUserColumns,
+      event: managedEventColumns,
+      chapterIds,
+    })
+    .from(eventVolunteers)
+    .innerJoin(events, eq(events.id, eventVolunteers.eventId))
+    .innerJoin(users, eq(users.id, eventVolunteers.userId))
+    .where(and(eq(eventVolunteers.branchId, branchId), eq(eventVolunteers.status, "registered"), sql`${eventVolunteers.leaveReason} is not null`))
+    .orderBy(asc(eventVolunteers.updatedAt));
+  return rows.filter((r) => canManageEvent(user, { ...r.event, chapterIds: r.chapterIds }));
+}
+
 /** Feedback written by other people on events this person runs, still waiting to be verified. */
 export async function getFeedbackToVerify(branchId: string, user: CurrentUser) {
   const db = await getDb();
   const rows = await db
     .select({
-      feedback: { id: volunteerFeedback.id, userId: volunteerFeedback.userId, hours: volunteerFeedback.hours, submittedAt: volunteerFeedback.submittedAt },
+      feedback: {
+        id: volunteerFeedback.id,
+        userId: volunteerFeedback.userId,
+        hours: volunteerFeedback.hours,
+        impactStatement: volunteerFeedback.impactStatement,
+        skills: volunteerFeedback.skills,
+        submittedAt: volunteerFeedback.submittedAt,
+      },
       person: publicUserColumns,
       event: managedEventColumns,
       chapterIds,
@@ -307,14 +336,16 @@ export const volunteerNavCounts = cache(async (branchId: string, user: CurrentUs
   const db = await getDb();
   // The branch account has no personal volunteering record. Skip rebuilding it on every page.
   if (user.isOwner) {
-    const [[letters], requests] = await Promise.all([
+    const [[letters], joins, leaves] = await Promise.all([
       db
         .select({ n: count() })
         .from(serviceLetterRequests)
         .where(and(eq(serviceLetterRequests.branchId, branchId), inArray(serviceLetterRequests.status, ["pending", "in_progress"]))),
       getJoinRequests(branchId, user),
+      getLeaveRequests(branchId, user),
     ]);
-    return { feedbackDue: 0, registry: requests.length, letters: letters?.n ?? 0 };
+    const toVerify = await getFeedbackToVerify(branchId, user);
+    return { feedbackDue: 0, registry: joins.length + leaves.length, letters: letters?.n ?? 0, toVerify: toVerify.length };
   }
   const canRunEvents = user.roles.some((r) => r.branchId === branchId && (r.role === "excom" || r.role === "owner")) || user.isOwner;
   const [record, [invites], requests, [letters]] = await Promise.all([
@@ -324,7 +355,7 @@ export const volunteerNavCounts = cache(async (branchId: string, user: CurrentUs
       .from(eventVolunteers)
       .innerJoin(events, eq(events.id, eventVolunteers.eventId))
       .where(and(eq(eventVolunteers.userId, user.id), eq(eventVolunteers.branchId, branchId), eq(eventVolunteers.status, "invited"), inArray(events.status, OPEN_EVENT_STATUSES))),
-    canRunEvents ? getJoinRequests(branchId, user) : [],
+    canRunEvents ? Promise.all([getJoinRequests(branchId, user), getLeaveRequests(branchId, user)]).then(([j, l]) => [...j, ...l]) : [],
     canManageBranch(user, branchId)
       ? db
           .select({ n: count() })
@@ -332,7 +363,8 @@ export const volunteerNavCounts = cache(async (branchId: string, user: CurrentUs
           .where(and(eq(serviceLetterRequests.branchId, branchId), inArray(serviceLetterRequests.status, ["pending", "in_progress"])))
       : [{ n: 0 }],
   ]);
-  return { feedbackDue: record.feedbackDue.length, registry: (invites?.n ?? 0) + requests.length, letters: letters?.n ?? 0 };
+  const toVerify = await getFeedbackToVerify(branchId, user);
+  return { feedbackDue: record.feedbackDue.length, registry: (invites?.n ?? 0) + requests.length, letters: letters?.n ?? 0, toVerify: toVerify.length };
 });
 
 /** The registry seats on one event (invited, asked, registered), oldest first. */

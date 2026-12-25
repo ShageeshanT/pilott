@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Check, FolderOpen, Layers, X } from "lucide-react";
-import { respondToInvite, reviewJoinRequest, withdrawFromEvent } from "@/actions/volunteering";
-import { getJoinRequests, getRegistry } from "@/data/volunteering";
+import { respondToInvite, reviewJoinRequest, reviewLeaveRequest, withdrawFromEvent } from "@/actions/volunteering";
+import { getJoinRequests, getLeaveRequests, getRegistry } from "@/data/volunteering";
+import { LeaveOcDialog } from "@/components/features/volunteer/event-dialogs";
 import { ProjectTile } from "@/components/features/volunteer/project-tile";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -32,7 +33,11 @@ export default async function RegistryPage({ params }: PageProps<"/b/[slug]/regi
   const { slug } = await params;
   const ctx = await getBranchContext(slug);
   const { branch, user, base } = ctx;
-  const [registry, joinRequests] = await Promise.all([getRegistry(branch.id, user.id), getJoinRequests(branch.id, user)]);
+  const [registry, joinRequests, leaveRequests] = await Promise.all([
+    getRegistry(branch.id, user.id),
+    getJoinRequests(branch.id, user),
+    getLeaveRequests(branch.id, user),
+  ]);
   const { slots, invites, registered, requests, available } = registry;
   const eventHref = (id: string) => `${base}/events/${id}#volunteers`;
 
@@ -55,6 +60,38 @@ export default async function RegistryPage({ params }: PageProps<"/b/[slug]/regi
           <Notice tone="warning" icon={<Layers />} title={`You are on ${slots.used} organizing committees`}>
             The limit is {MAX_ACTIVE_OCS} at a time. You can still look around; joining opens again when one of your events is completed or you leave it.
           </Notice>
+        ) : null}
+
+        {leaveRequests.length ? (
+          <Group title="Asked to leave" hint="Approve to remove them from the OC, or keep them on.">
+            <Card className="divide-y divide-line">
+              {leaveRequests.map(({ seat, person, event }) => (
+                <div key={seat.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+                  <Avatar user={person} size="sm" />
+                  <div className="min-w-0 flex-1 basis-56">
+                    <p className="truncate text-[13.5px]">
+                      <Link href={`/u/${person.handle ?? person.id}`} className="font-semibold hover:text-primary-text">
+                        {fullName(person)}
+                      </Link>
+                      <span className="text-ink-muted"> asked to leave </span>
+                      <Link href={eventHref(event.id)} className="font-semibold hover:text-primary-text">
+                        {event.title}
+                      </Link>
+                    </p>
+                    <p className="truncate text-[12.5px] text-ink-muted">{seat.leaveReason ? `“${seat.leaveReason}”` : ""}</p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <ConfirmButton action={reviewLeaveRequest} payload={{ seatId: seat.id, answer: "accept" }} size="sm" confirm={`Remove ${fullName(person)} from the OC?`}>
+                      <Check /> Approve leave
+                    </ConfirmButton>
+                    <ConfirmButton action={reviewLeaveRequest} payload={{ seatId: seat.id, answer: "decline" }} size="sm" variant="ghost">
+                      Keep on OC
+                    </ConfirmButton>
+                  </div>
+                </div>
+              ))}
+            </Card>
+          </Group>
         ) : null}
 
         {joinRequests.length ? (
@@ -132,6 +169,15 @@ export default async function RegistryPage({ params }: PageProps<"/b/[slug]/regi
                     <Badge color="mint" size="xs">
                       {e.role}
                     </Badge>
+                  }
+                  footer={
+                    e.onRegistry ? (
+                      e.leaveReason ? (
+                        <span className="text-[12px] text-ink-muted">Leave request with the officers</span>
+                      ) : (
+                        <LeaveOcDialog eventId={e.event.id} eventTitle={e.event.title} />
+                      )
+                    ) : null
                   }
                 />
               ))}

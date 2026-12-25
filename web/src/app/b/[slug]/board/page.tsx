@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Board } from "@/components/features/board";
 import { TaskDialog } from "@/components/features/task-dialog";
 import { TaskFilters } from "@/components/features/task-filters";
+import { redirect } from "next/navigation";
 import { getBranchContext } from "@/lib/branch-context";
 import { canEditTask } from "@/lib/permissions";
 
@@ -14,6 +15,7 @@ export default async function BoardPage({ params, searchParams }: PageProps<"/b/
   const sp = await searchParams;
   const ctx = await getBranchContext(slug);
   const { branch, base, user } = ctx;
+  if (ctx.volunteerOnly) redirect(base);
   const eventId = typeof sp.event === "string" && sp.event ? sp.event : null;
   const teamId = typeof sp.team === "string" && sp.team ? sp.team : null;
   const mine = sp.mine === "1";

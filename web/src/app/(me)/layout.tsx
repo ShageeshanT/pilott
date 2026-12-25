@@ -4,7 +4,7 @@ import { branchNav, branchShortName, ownerNav, sidebarCollapsed, toShellUser } f
 import { getBranchBySlug } from "@/data/branches";
 import { requireUser } from "@/lib/auth";
 import { branchMayCreateEvents } from "@/lib/billing";
-import { canManageBranch, isInBranch } from "@/lib/permissions";
+import { isInBranch } from "@/lib/permissions";
 import { homeFor } from "@/lib/routing";
 
 /** Profile and join pages keep the same sidebar as the person's branch, so nothing jumps around. */
@@ -35,7 +35,7 @@ export default async function MeLayout({ children }: LayoutProps<"/">) {
       signOutAction={signOut}
       propose={
         branch && isInBranch(user, branch.id) && (await branchMayCreateEvents(branch.id, user.isOwner))
-          ? { branchId: branch.id, branchSlug: branch.slug, canApproveNow: canManageBranch(user, branch.id) }
+          ? { branchId: branch.id, branchSlug: branch.slug, canApproveNow: user.isOwner }
           : undefined
       }
     >

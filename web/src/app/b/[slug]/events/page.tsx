@@ -35,8 +35,8 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/b
             <QuickEventDialog
               branchId={branch.id}
               branchSlug={branch.slug}
-              canApproveNow={ctx.isAdmin}
-              label={ctx.isAdmin ? "New event" : "Propose an event"}
+              canApproveNow={user.isOwner}
+              label={user.isOwner ? "New event" : "Propose an event"}
             />
           ) : null
         }
@@ -100,7 +100,7 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/b
                     <Users className="size-3.5" /> {ocSize}
                   </span>
                   <span className="ml-auto inline-flex items-center gap-2">
-                    {lead ? (
+                    {lead && !ctx.volunteerOnly ? (
                       <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary" title={`Lead: ${fullName(lead)}`}>
                         <Avatar user={lead} size="xs" /> {lead.firstName}
                       </span>
@@ -118,8 +118,8 @@ export default async function EventsPage({ params, searchParams }: PageProps<"/b
           <EmptyState
             icon={<CalendarDays />}
             title={status === "open" ? "No open events" : `No ${status === "all" ? "" : status + " "}events`}
-            description={ctx.canCreateEvent ? "Propose the next one. It starts as a proposal for the ExCom to approve." : ctx.canPropose ? "This branch needs an active Pilott subscription before new events can be proposed." : "Events appear here once someone proposes one."}
-            action={ctx.canCreateEvent ? <QuickEventDialog branchId={branch.id} branchSlug={branch.slug} canApproveNow={ctx.isAdmin} appearance="empty" /> : undefined}
+            description={ctx.canCreateEvent ? "Propose the next one. It waits for the Student Branch account to approve." : ctx.canPropose ? "This branch needs an active Pilott subscription before new events can be proposed." : "Events appear here once someone proposes one."}
+            action={ctx.canCreateEvent ? <QuickEventDialog branchId={branch.id} branchSlug={branch.slug} canApproveNow={user.isOwner} appearance="empty" /> : undefined}
           />
         </Card>
       )}

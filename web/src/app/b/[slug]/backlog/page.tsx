@@ -11,6 +11,7 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { MoveButtons } from "@/components/features/task-card";
 import { TaskDialog } from "@/components/features/task-dialog";
 import { TaskFilters } from "@/components/features/task-filters";
+import { redirect } from "next/navigation";
 import { getBranchContext } from "@/lib/branch-context";
 import { TASK_PRIORITY_COLORS, TASK_PRIORITY_LABELS, TASK_STATUS_COLORS, TASK_STATUS_LABELS, type ChipColor } from "@/lib/constants";
 import { canEditTask } from "@/lib/permissions";
@@ -23,6 +24,7 @@ export default async function BacklogPage({ params, searchParams }: PageProps<"/
   const sp = await searchParams;
   const ctx = await getBranchContext(slug);
   const { branch, base, user } = ctx;
+  if (ctx.volunteerOnly) redirect(base);
   const status = (STATUS_FILTERS as readonly string[]).includes(String(sp.status)) ? (sp.status as (typeof STATUS_FILTERS)[number]) : "open";
   const eventId = typeof sp.event === "string" && sp.event ? sp.event : null;
   const teamId = typeof sp.team === "string" && sp.team ? sp.team : null;

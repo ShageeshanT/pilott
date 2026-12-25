@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { CalendarDays, UsersRound } from "lucide-react";
 import { listBranchChapters } from "@/data/chapters";
 import { branchPeopleOptions } from "@/data/people";
@@ -16,6 +17,7 @@ export default async function TeamsPage({ params }: PageProps<"/b/[slug]/teams">
   const { slug } = await params;
   const ctx = await getBranchContext(slug);
   const { branch, base } = ctx;
+  if (ctx.volunteerOnly) redirect(base);
   const [teams, chapters, people] = await Promise.all([
     listTeams(branch.id),
     ctx.isManager ? listBranchChapters(branch.id) : Promise.resolve([]),

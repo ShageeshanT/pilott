@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { GitHubIcon, GlobeIcon, InstagramIcon, LinkedInIcon, XIcon } from "@/components/ui/social-icons";
 import { requireUser } from "@/lib/auth";
 import { describeRole, EVENT_STATUS_COLORS, EVENT_STATUS_LABELS } from "@/lib/constants";
+import { RANK, rankOf } from "@/lib/permissions";
 import { formatDate, fullName, pluralize } from "@/lib/utils";
 
 export default async function PublicProfilePage(props: PageProps<"/u/[userId]">) {
@@ -17,6 +18,8 @@ export default async function PublicProfilePage(props: PageProps<"/u/[userId]">)
   const { userId } = await props.params;
   const profile = await getUserProfile(userId);
   if (!profile) notFound();
+  const myRank = me.isOwner ? RANK.owner : Math.max(0, ...me.roles.map(rankOf));
+  if (me.id !== profile.user.id && myRank <= RANK.volunteer) notFound();
   const { user, member, roles, ledEvents, stats, branches } = profile;
   // The volunteering record across every branch the person is in. Only verified work shows hours and skills.
   const record = await getVolunteerRecord(user.id);

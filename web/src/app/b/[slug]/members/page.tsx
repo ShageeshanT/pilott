@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Database } from "lucide-react";
 import { listBranchChapters } from "@/data/chapters";
 import { listBranchPeople, listBranchRoster } from "@/data/people";
@@ -23,6 +24,7 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
   const sp = await searchParams;
   const ctx = await getBranchContext(slug);
   const { branch, base } = ctx;
+  if (!ctx.canSeePeople) notFound();
   const tab = sp.tab === "registry" && ctx.isManager ? "registry" : "people";
 
   const [people, teams, chapters] = await Promise.all([listBranchPeople(branch.id), teamOptions(branch.id), listBranchChapters(branch.id)]);

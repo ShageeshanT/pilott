@@ -26,7 +26,7 @@ export function nextStatuses(ev: Event, canApprove: boolean, canManage: boolean)
 }
 
 const NEXT_HINT: Partial<Record<EventStatus, string>> = {
-  proposed: "Waiting for an officer to approve.",
+  proposed: "Waiting for the Student Branch account to approve.",
   approved: "Approved. Start planning when the committee is ready.",
   planning: "The committee and its teams are working through the board.",
   scheduled: "On the calendar. Mark it completed when it is over, then file the report.",

@@ -23,7 +23,7 @@ import { TeamDialog } from "@/components/features/team-dialogs";
 import { getBranchContext } from "@/lib/branch-context";
 import { chapterLogo } from "@/lib/chapter-logos";
 import { EVENT_STATUS_COLORS, EVENT_STATUS_LABELS, EVENT_TYPE_LABELS, type ChipColor } from "@/lib/constants";
-import { canManageChapter } from "@/lib/permissions";
+import { canApproveEvent, canManageChapter } from "@/lib/permissions";
 import { cn, formatDate, fullName } from "@/lib/utils";
 
 export default async function ChapterPage({ params }: PageProps<"/b/[slug]/chapters/[chapterSlug]">) {
@@ -148,7 +148,7 @@ export default async function ChapterPage({ params }: PageProps<"/b/[slug]/chapt
                     branchId={branch.id}
                     branchSlug={branch.slug}
                     chapterId={chapter.id}
-                    canApproveNow={canManage}
+                    canApproveNow={user.isOwner}
                     appearance="chapter"
                     label="New"
                   />
@@ -165,7 +165,9 @@ export default async function ChapterPage({ params }: PageProps<"/b/[slug]/chapt
                         {EVENT_TYPE_LABELS[e.type]} · {formatDate(e.startsAt)}
                       </span>
                     </Link>
-                    {canManage && e.status === "proposed" ? <ApproveEventButton eventId={e.id} /> : null}
+                    {e.status === "proposed" && canApproveEvent(user, { branchId: branch.id, chapterId: chapter.id }) ? (
+                      <ApproveEventButton eventId={e.id} />
+                    ) : null}
                     {canManage && e.status === "completed" ? (
                       <ReportEventDialog event={{ id: e.id, title: e.title, attendeeCount: null, guestCount: null, budgetActual: null, reportNotes: null, reportSubmittedAt: null }} />
                     ) : (

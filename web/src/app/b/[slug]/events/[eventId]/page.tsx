@@ -26,7 +26,7 @@ import type { InvitePerson } from "@/components/features/volunteer/event-dialogs
 import { FeedbackCard, SeatNotice, VolunteersCard, type Participant } from "@/components/features/volunteer/event-volunteers";
 import { getBranchContext } from "@/lib/branch-context";
 import { DONE_EVENT_STATUSES, EVENT_STATUS_COLORS, EVENT_STATUS_LABELS, EVENT_TYPE_COLORS, EVENT_TYPE_LABELS, OPEN_EVENT_STATUSES, type ChipColor } from "@/lib/constants";
-import { canApproveEvent, canEditTask, canManageEvent, isEventExcom, isTeamMember } from "@/lib/permissions";
+import { canApproveEvent, canEditTask, canManageEvent, canSeeEventPeople, isEventExcom, isTeamMember } from "@/lib/permissions";
 import { chapterShort, cn, formatDateTime, fullName, pluralize } from "@/lib/utils";
 
 function money(v: string | null) {
@@ -77,8 +77,8 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
   const open = OPEN_EVENT_STATUSES.includes(event.status);
   const done = DONE_EVENT_STATUSES.includes(event.status);
   const [tasks, options, seatRows, record, myFeedback, feedbackRows] = await Promise.all([
-    listTasks(branch.id, { eventId: event.id, status: "all" }),
-    branchOptions(branch.id),
+    ctx.volunteerOnly ? Promise.resolve([]) : listTasks(branch.id, { eventId: event.id, status: "all" }),
+    ctx.volunteerOnly ? Promise.resolve({ people: [], events: [], teams: [], teamsFull: [] }) : branchOptions(branch.id),
     getEventVolunteers(event.id),
     getVolunteerRecord(user.id, branch.id),
     getMyFeedback(event.id, user.id),
@@ -97,7 +97,9 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
   const invitable = everyone.filter((p) => !participants.has(p.id) && !pending.has(p.id));
   const onCommittee = isEventExcom(user, event.id);
   const onATeam = teams.some((t) => isTeamMember(user, t.team.id));
-  const canAddTasks = canManage || onCommittee || onATeam || ctx.canContribute;
+  const onThisOc = onCommittee || onATeam || mySeat?.status === "registered";
+  const seePeople = canSeeEventPeople(user, scope, onThisOc);
+  const canAddTasks = canManage || onCommittee || onATeam;
   const showReport = event.status === "completed" || event.status === "reported";
   const boardRows = tasks.map((r) => ({ ...r, editable: canEditTask(user, r.task, event.leadUserId) }));
   const hasChair = committee.some((s) => s.positionTitle === "Chair");
@@ -209,6 +211,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
           />
           <CardContent className="space-y-1 pt-0">
             {committee.length ? (
+              seePeople ? (
               committee.map((s) => (
                 <div key={s.assignmentId} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-hover">
                   <Avatar user={s.user} size="sm" />
@@ -224,8 +227,11 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
                   {canManage ? <RemoveRoleButton assignmentId={s.assignmentId} label="Remove from committee" confirm={`Remove ${fullName(s.user)} as ${s.positionTitle ?? "committee member"}?`} /> : null}
                 </div>
               ))
+              ) : (
+                <p className="px-2 py-4 text-sm text-ink-secondary">{pluralize(committee.length, "committee seat")} filled. Names are visible to the OC.</p>
+              )
             ) : (
-              <p className="px-2 py-4 text-sm text-ink-secondary">No committee yet.{canManage ? "Appoint a Chair to start." : ""}</p>
+              <p className="px-2 py-4 text-sm text-ink-secondary">No committee yet.{canManage ? " Appoint a Chair to start." : ""}</p>
             )}
           </CardContent>
         </Card>
@@ -257,8 +263,9 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
               {teams.map(({ team, members }) => {
                 const leads = members.filter((m) => m.role === "lead");
                 const rest = members.filter((m) => m.role !== "lead");
-                return (
-                  <Link key={team.id} href={`${base}/teams/${team.id}`} className="card-hover flex flex-col card bg-surface p-4">
+                const cardClass = "card-hover flex flex-col card bg-surface p-4";
+                const inner = (
+                  <>
                     <div className="flex items-start gap-3">
                       <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", chipClass(team.color as ChipColor))}>
                         <UsersRound className="size-4" />
@@ -266,16 +273,25 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
                       <div className="min-w-0 flex-1">
                         <h3 className="truncate text-[17px] leading-snug">{team.name}</h3>
                         <div className="mt-0.5 truncate text-xs text-ink-muted">
-                          {leads.length ? `Led by ${leads.map((l) => l.user.firstName).join("&")}` : "No lead yet"}
+                          {seePeople ? (leads.length ? `Led by ${leads.map((l) => l.user.firstName).join("&")}` : "No lead yet") : "Event team"}
                           {rest.length ? ` · ${pluralize(rest.length, "member")}` : ""}
                         </div>
                       </div>
                     </div>
                     {team.description ? <p className="mt-3 line-clamp-2 text-sm text-ink-secondary">{team.description}</p> : null}
                     <div className="mt-3 flex items-center justify-between border-t border-line pt-3">
-                      {members.length ? <AvatarStack users={members.map((m) => m.user)} /> : <span className="text-xs text-ink-muted">Nobody yet</span>}
-                      <span className="text-xs font-medium text-ink-muted">{pluralize(members.length, "person", "people")}</span>
+                      {seePeople && members.length ? <AvatarStack users={members.map((m) => m.user)} /> : <span className="text-xs text-ink-muted">{members.length ? pluralize(members.length, "person", "people") : "Nobody yet"}</span>}
+                      {seePeople ? <span className="text-xs font-medium text-ink-muted">{pluralize(members.length, "person", "people")}</span> : null}
                     </div>
+                  </>
+                );
+                return ctx.volunteerOnly ? (
+                  <div key={team.id} className={cardClass}>
+                    {inner}
+                  </div>
+                ) : (
+                  <Link key={team.id} href={`${base}/teams/${team.id}`} className={cardClass}>
+                    {inner}
                   </Link>
                 );
               })}
@@ -292,10 +308,11 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
       </div>
 
       <div className="mt-6 space-y-4">
-        <VolunteersCard eventId={event.id} rows={seatRows} canManage={canManage} canInvite={canManage && event.status !== "cancelled" && event.status !== "proposed"} people={invitable} />
+        <VolunteersCard eventId={event.id} rows={seePeople ? seatRows : []} canManage={canManage} canInvite={canManage && event.status !== "cancelled" && event.status !== "proposed"} people={invitable} />
         {canManage && done ? <FeedbackCard participants={[...participants.values()]} rows={feedbackRows} viewerId={user.id} /> : null}
       </div>
 
+      {canAddTasks || onATeam || onCommittee ? (
       <div className="mt-6">
         <Section
           title="Tasks"
@@ -318,6 +335,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/b/
           <Board rows={boardRows} branchId={branch.id} options={options} canCreate={canAddTasks} defaults={{ eventId: event.id, teamId: null }} />
         </Section>
       </div>
+      ) : null}
 
       {showReport ? (
         <Card className="mt-6">

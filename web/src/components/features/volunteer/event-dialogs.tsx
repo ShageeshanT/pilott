@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { BadgeCheck, HandHeart, UserPlus } from "lucide-react";
-import { askToVolunteer, inviteVolunteer, verifyFeedback } from "@/actions/volunteering";
+import { askToLeaveOc, askToVolunteer, inviteVolunteer, verifyFeedback } from "@/actions/volunteering";
 import { ActionForm, FormError, useFieldError } from "@/components/ui/action-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,6 +38,35 @@ export function AskToVolunteerDialog({ eventId, eventTitle, disabled, disabledRe
               Cancel
             </Button>
             <SubmitButton pendingText="Sending…">Ask to join</SubmitButton>
+          </DialogFooter>
+        </ActionForm>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** A registered volunteer asks to leave, with a reason an officer must accept. */
+export function LeaveOcDialog({ eventId, eventTitle }: { eventId: string; eventTitle: string }) {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="ghost">
+          Leave the OC
+        </Button>
+      </DialogTrigger>
+      <DialogContent title="Ask to leave this OC" description={eventTitle}>
+        <ActionForm key={String(open)} action={askToLeaveOc} className="space-y-4" onSuccess={() => setOpen(false)}>
+          <input type="hidden" name="eventId" value={eventId} />
+          <FormError />
+          <Field name="reason" label="Why do you need to leave?" hint="An officer reads this before they remove you. You stay on the OC until they approve.">
+            <Textarea rows={4} minLength={10} maxLength={400} required placeholder="I have an exam clash that week…" autoFocus />
+          </Field>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setOpen(false)}>
+              Stay
+            </Button>
+            <SubmitButton pendingText="Sending…">Send leave request</SubmitButton>
           </DialogFooter>
         </ActionForm>
       </DialogContent>

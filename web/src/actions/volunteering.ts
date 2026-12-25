@@ -99,7 +99,7 @@ export async function respondToInvite(fd: FormData): Promise<ActionState> {
   return succeed("You are on the OC. See you there.");
 }
 
-/** Take back a request, or leave an OC joined through the registry. Frees the slot. */
+/** Take back a join request that has not been accepted yet. Leaving a registered seat needs a reason (askToLeaveOc). */
 export async function withdrawFromEvent(fd: FormData): Promise<ActionState> {
   const me = await getCurrentUser();
   if (!me) return fail("Sign in first.");
@@ -109,13 +109,52 @@ export async function withdrawFromEvent(fd: FormData): Promise<ActionState> {
   const mine = and(eq(eventVolunteers.eventId, ev.id), eq(eventVolunteers.userId, me.id));
   const [seat] = await db.select().from(eventVolunteers).where(mine).limit(1);
   if (!seat || seat.status === "invited") return fail("You are not registered for this event.");
-  if (seat.status === "registered" && DONE_EVENT_STATUSES.includes(ev.status)) return fail("This event is over, so it stays on your record.");
+  if (seat.status === "registered") return fail("Ask to leave with a reason. An officer has to approve it.");
   await db.delete(eventVolunteers).where(mine);
-  if (seat.status === "registered") {
-    await logActivity(db, { branchId: ev.branchId, actorUserId: me.id, action: "oc.withdrew", entityType: "event", entityId: ev.id, summary: `${fullName(me)} left the OC of "${ev.title}"` });
-  }
   revalidatePath("/", "layout");
-  return succeed(seat.status === "registered" ? "You have left this OC." : "Request withdrawn.");
+  return succeed("Request withdrawn.");
+}
+
+const leaveSchema = z.object({
+  reason: z.string().min(10, "Say why, in a sentence or two").max(400, "Keep it under 400 characters"),
+});
+
+/** A registered volunteer asks to leave. They stay on the OC until an officer accepts. */
+export async function askToLeaveOc(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const me = await getCurrentUser();
+  if (!me) return fail("Sign in first.");
+  const ev = await loadEvent(str(fd, "eventId"));
+  if (!ev) return fail("Event not found.");
+  const parsed = leaveSchema.safeParse({ reason: str(fd, "reason") });
+  if (!parsed.success) return fromZod(parsed.error);
+  if (DONE_EVENT_STATUSES.includes(ev.status)) return fail("This event is over, so it stays on your record.");
+  const db = await getDb();
+  const mine = and(eq(eventVolunteers.eventId, ev.id), eq(eventVolunteers.userId, me.id));
+  const [seat] = await db.select().from(eventVolunteers).where(mine).limit(1);
+  if (!seat || seat.status !== "registered") return fail("You are not on this OC.");
+  if (seat.leaveReason) return succeed("Your leave request is already with the officers.");
+  await db.update(eventVolunteers).set({ leaveReason: parsed.data.reason, updatedAt: new Date() }).where(eq(eventVolunteers.id, seat.id));
+  await logActivity(db, { branchId: ev.branchId, actorUserId: me.id, action: "oc.leave_asked", entityType: "event", entityId: ev.id, summary: `${fullName(me)} asked to leave the OC of "${ev.title}"` });
+  revalidatePath("/", "layout");
+  return succeed("Request sent. You stay on the OC until an officer approves it.");
+}
+
+/** Officer accepts a leave request (removes them) or declines it (they stay). */
+export async function reviewLeaveRequest(fd: FormData): Promise<ActionState> {
+  const ctx = await loadManagedSeat(str(fd, "seatId"));
+  if ("error" in ctx) return ctx.error!;
+  const { me, db, seat, ev } = ctx;
+  if (seat.status !== "registered" || !seat.leaveReason) return fail("There is no leave request to review.");
+  const name = await personName(seat.userId);
+  if (str(fd, "answer") !== "accept") {
+    await db.update(eventVolunteers).set({ leaveReason: null, updatedAt: new Date() }).where(eq(eventVolunteers.id, seat.id));
+    revalidatePath("/", "layout");
+    return succeed(`${name} stays on the OC.`);
+  }
+  await db.delete(eventVolunteers).where(eq(eventVolunteers.id, seat.id));
+  await logActivity(db, { branchId: ev.branchId, actorUserId: me.id, action: "oc.leave_accepted", entityType: "event", entityId: ev.id, summary: `${name} left the OC of "${ev.title}"` });
+  revalidatePath("/", "layout");
+  return succeed(`${name} has been removed from the OC.`);
 }
 
 // ---------- Project registry: the organisers' side ----------

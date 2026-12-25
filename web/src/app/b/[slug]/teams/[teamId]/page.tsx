@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { CalendarDays, Pencil, Plus, Trash2, UsersRound } from "lucide-react";
 import { deleteTeam } from "@/actions/teams";
 import { branchOptions } from "@/data/options";
@@ -24,6 +24,7 @@ export default async function TeamPage({ params }: PageProps<"/b/[slug]/teams/[t
   const { slug, teamId } = await params;
   const ctx = await getBranchContext(slug);
   const { branch, base, user } = ctx;
+  if (ctx.volunteerOnly) redirect(base);
   const data = await getTeam(branch.id, teamId);
   if (!data) notFound();
   const { team, members, eventTitle, eventId, chapterName, chapterSlug, chapterIds } = data;

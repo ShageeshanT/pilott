@@ -57,17 +57,19 @@ export async function branchNav(user: CurrentUser, branch: { id: string; slug: s
   ]);
   const proposed = proposedRow?.n ?? 0;
 
-  const groups: NavGroup[] = [
-    {
-      items: [
-        { href: base, label: "Home", icon: "home", exact: true },
-        { href: `${base}/events`, label: "Events", icon: "calendar", badge: proposed || undefined },
-        { href: `${base}/board`, label: "Tasks", icon: "board" },
-        { href: `${base}/teams`, label: "Teams", icon: "teams" },
-        { href: `${base}/members`, label: "People", icon: "users" },
-      ],
-    },
+  const volunteerOnly = !user.isOwner && branchRank(user, branch.id) <= RANK.volunteer;
+  const mainItems = [
+    { href: base, label: "Home", icon: "home" as const, exact: true, badge: waiting.toVerify || undefined },
+    { href: `${base}/events`, label: "Events", icon: "calendar" as const, badge: proposed || undefined },
   ];
+  if (!volunteerOnly) {
+    mainItems.push(
+      { href: `${base}/board`, label: "Tasks", icon: "board" },
+      { href: `${base}/teams`, label: "Teams", icon: "teams" },
+      { href: `${base}/members`, label: "People", icon: "users" },
+    );
+  }
+  const groups: NavGroup[] = [{ items: mainItems }];
   // The branch account is the branch itself: it has no record of its own and asks for no letters.
   const volunteering: NavGroup = { label: "Volunteering", items: [] };
   if (!user.isOwner) volunteering.items.push({ href: `${base}/volunteer`, label: "My volunteering", icon: "heart", badge: waiting.feedbackDue || undefined });

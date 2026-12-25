@@ -26,6 +26,7 @@ export function EventForm({
   chapterIds,
   canApproveBranchWide = false,
   approvableChapterIds = [],
+  pickChair = true,
   cancelHref,
 }: {
   branchId: string;
@@ -39,6 +40,8 @@ export function EventForm({
   canApproveBranchWide?: boolean;
   /** Chapter ids whose ExCom this person sits on. */
   approvableChapterIds?: string[];
+  /** Officers pick a chair. Volunteers who propose are not seated as Chair. */
+  pickChair?: boolean;
   cancelHref: string;
 }) {
   const e = event;
@@ -123,6 +126,7 @@ export function EventForm({
         <Card>
           <CardHeader title="Committee" />
           <CardContent className="space-y-4 pt-0">
+            {pickChair ? (
             <Field name="leadUserId" label="Event chair" hint="Chairs the organizing committee. Defaults to you.">
               <Select defaultValue={e?.leadUserId ?? ""}>
                 <option value="">Me</option>
@@ -133,16 +137,17 @@ export function EventForm({
                 ))}
               </Select>
             </Field>
+            ) : (
+              <p className="text-xs text-ink-muted">You are proposing this event. The Student Branch account approves it and appoints the Chair. You are not seated as Chair.</p>
+            )}
             <Field name="budgetEstimate" label="Estimated budget (LKR)" optional>
               <Input defaultValue={e?.budgetEstimate ?? ""} inputMode="decimal" placeholder="45000" />
             </Field>
             {approveNow ? (
               <div className="rounded-2xl bg-raised/60 p-4">
                 <Switch name="approveNow" label={<span className="font-semibold">Approve immediately</span>} />
-                <p className="mt-1.5 pl-[3.1rem] text-xs text-ink-muted">Otherwise it starts as a proposal for the ExCom to approve.</p>
+                <p className="mt-1.5 pl-[3.1rem] text-xs text-ink-muted">Otherwise it starts as a proposal for the Student Branch account to approve.</p>
               </div>
-            ) : !e && !canApproveBranchWide && approvableChapterIds.length ? (
-              <p className="text-xs text-ink-muted">Pick a chapter you run to approve it now. A branch-wide event waits for the SB ExCom.</p>
             ) : null}
           </CardContent>
           <CardFooter>

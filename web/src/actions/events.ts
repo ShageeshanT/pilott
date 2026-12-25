@@ -10,7 +10,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { fail, fromZod, str, succeed, type ActionState } from "@/lib/action-state";
 import { EVENT_STATUS_LABELS } from "@/lib/constants";
 import { branchMayCreateEvents } from "@/lib/billing";
-import { canApproveEvent, canManageEvent, canPropose } from "@/lib/permissions";
+import { canApproveEvent, canManageEvent, canPropose, isVolunteerOnly } from "@/lib/permissions";
 import { logActivity } from "@/lib/activity";
 import { branchChapterIds, setEventChapters, withChapters } from "@/lib/event-chapters";
 import { clearEventSeats, setEventChair } from "@/lib/event-committee";
@@ -84,14 +84,14 @@ export async function createEvent(_prev: ActionState, fd: FormData): Promise<Act
       venue: e.venue || null,
       isOnline: e.isOnline,
       budgetEstimate: e.budgetEstimate || null,
-      leadUserId: e.leadUserId || me.id,
+      leadUserId: isVolunteerOnly(me, branchId) ? null : e.leadUserId || me.id,
       createdById: me.id,
     })
     .returning();
 
   await setEventChapters(db, event.id, chapterIds);
-  // The Chair is the first seat on the organizing committee; the committee adds Vice Chairs and teams later.
-  await setEventChair(db, event.id, event.leadUserId!, me.id);
+  // Volunteers who propose are not made Chair. Officers appoint the committee after approval.
+  if (event.leadUserId) await setEventChair(db, event.id, event.leadUserId, me.id);
 
   await logActivity(db, { branchId, actorUserId: me.id, action: "event.created", entityType: "event", entityId: event.id, summary: `Event "${event.title}" ${approveNow ? "created and approved" : "proposed"}` });
   revalidatePath("/", "layout");
@@ -211,7 +211,7 @@ export async function deleteEvent(fd: FormData): Promise<ActionState> {
   const db = await getDb();
   const [ev] = await db.select().from(events).where(eq(events.id, eventId)).limit(1);
   if (!ev) return fail("Event not found.");
-  if (!canApproveEvent(me, await withChapters(db, ev))) return fail("Only the SB ExCom or the chapter's ExCom can delete events.");
+  if (!canApproveEvent(me, await withChapters(db, ev))) return fail("Only the Student Branch account can delete events.");
   const eventTeams = await db.select({ id: teams.id }).from(teams).where(eq(teams.eventId, eventId));
   await clearEventSeats(db, eventId, eventTeams.map((t) => t.id));
   await db.delete(events).where(eq(events.id, eventId));

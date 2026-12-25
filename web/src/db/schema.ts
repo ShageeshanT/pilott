@@ -409,6 +409,8 @@ export const eventVolunteers = pgTable(
     status: ocStatusEnum("status").notNull().default("invited"),
     // The volunteer's line when asking to join ("I can help with design").
     note: text("note"),
+    // Set when a registered volunteer asks to leave. They stay on the OC until an officer accepts.
+    leaveReason: text("leave_reason"),
     invitedById: uuid("invited_by_id").references(() => users.id, { onDelete: "set null" }),
     ...timestamps,
   },

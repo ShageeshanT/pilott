@@ -10,7 +10,7 @@ import type { CurrentUser } from "./auth";
  *       └ Event committee (event · excom, Chair / Vice Chair / …)  that event, its teams and tasks
  *         └ Team lead (team · lead)     that team's members and tasks
  *           └ Team member (team · member)  tasks in the team
- *   Volunteer (branch · volunteer)      can look around and propose events
+ *   Volunteer (branch · volunteer)      propose events; no directory, no tasks, no auto-chair
  */
 export const RANK = { owner: 100, sbExcom: 80, chapterExcom: 60, eventExcom: 40, lead: 30, member: 20, volunteer: 10 } as const;
 
@@ -86,17 +86,17 @@ function onAChapterExcom(u: CurrentUser, scope: ChapterScoped) {
 
 /** Runs the event: SB ExCom, the ExCom of a chapter organising it, or the event's own committee. */
 export function canManageEvent(u: CurrentUser, ev: ChapterScoped & { id: string; branchId: string; leadUserId: string | null }) {
-  return canManageBranch(u, ev.branchId) || onAChapterExcom(u, ev) || isEventExcom(u, ev.id) || ev.leadUserId === u.id;
-}
-
-/** Approving, cancelling or deleting an event is for the ExCom above it, not the event's own committee. */
-export function canApproveEvent(u: CurrentUser, ev: ChapterScoped & { branchId: string }) {
+  if (isEventExcom(u, ev.id) || ev.leadUserId === u.id) return true;
+  if (isVolunteerOnly(u, ev.branchId)) return false;
   return canManageBranch(u, ev.branchId) || onAChapterExcom(u, ev);
 }
 
-/** Chapter ids this person can approve events for. Empty unless they sit on a chapter ExCom. */
-export function chapterIdsUserCanApprove(u: CurrentUser, chapterIds: string[]) {
-  return chapterIds.filter((id) => isChapterExcom(u, id));
+/**
+ * Approving, cancelling or deleting an event is only the Student Branch account.
+ * SB and chapter ExCom may propose and then run the event; they cannot approve their own (or anyone else's) proposal.
+ */
+export function canApproveEvent(u: CurrentUser, _ev?: ChapterScoped & { branchId: string }) {
+  return u.isOwner;
 }
 
 export function canManageTeam(u: CurrentUser, team: ChapterScoped & { id: string; branchId: string; eventId?: string | null }) {
@@ -108,9 +108,32 @@ export function canManageTeam(u: CurrentUser, team: ChapterScoped & { id: string
   );
 }
 
-/** Anyone in the branch can propose an event; it waits for the ExCom to approve it. */
+/** Anyone in the branch can propose an event; it waits for the Student Branch account to approve it. */
 export function canPropose(u: CurrentUser, branchId: string) {
   return isInBranch(u, branchId);
+}
+
+/** No team, chapter, or branch seat — only the default volunteer row (or nothing but membership). */
+export function isVolunteerOnly(u: CurrentUser, branchId: string) {
+  return !u.isOwner && branchRank(u, branchId) <= RANK.volunteer;
+}
+
+/** The People directory, roster, and other members' profiles. */
+export function canSeePeopleDirectory(u: CurrentUser, branchId: string) {
+  return !isVolunteerOnly(u, branchId);
+}
+
+/**
+ * Names on an event's committee, teams, and registry OC.
+ * Managers always see them. A volunteer only sees them after they are on that OC.
+ */
+export function canSeeEventPeople(
+  u: CurrentUser,
+  ev: ChapterScoped & { id: string; branchId: string; leadUserId?: string | null },
+  onThisOc: boolean,
+) {
+  if (u.isOwner || canManageBranch(u, ev.branchId) || onAChapterExcom(u, ev) || isEventExcom(u, ev.id) || ev.leadUserId === u.id) return true;
+  return onThisOc;
 }
 
 /** Adding tasks and the like needs a real seat: team member or above. */
