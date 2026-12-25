@@ -61,7 +61,7 @@ export function WelcomeSteps({
         ) : (
           <ActionForm action={linkMemberNumber} className="mt-2 flex items-start gap-2" onSuccess={() => router.refresh()}>
             <Field name="memberNumber" label="IEEE member number" hideLabel hint="It's on your IEEE card and in your IEEE account. We match it with the branch roster." className="flex-1">
-              <Input value={memberNumber} onChange={(e) => setMemberNumber(e.target.value.replace(/[^0-9a-z]/gi, "").slice(0, 20))} inputMode="numeric" placeholder="Member number, e.g. 100804391" autoFocus />
+              <Input value={memberNumber} onChange={(e) => setMemberNumber(e.target.value.replace(/[^0-9a-z]/gi, "").slice(0, 20))} inputMode="numeric" placeholder="Member number, e.g. 12345678" autoFocus />
             </Field>
             <SubmitButton variant="secondary" pendingText="Checking…" disabled={!memberNumber}>
               Verify
